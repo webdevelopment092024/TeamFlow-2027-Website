@@ -50,9 +50,15 @@ async function openForm(cfg){
  }
  $('#form-fields').innerHTML=cfg.fields.map(([key,label,type='text',required=false,opts])=>{
    if(page==='assignments'&&key==='project_id')return `<label>${label}<select name="project_id" required><option value="">Select project…</option>${projectOpts.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>`;
-   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<select name="member_id" multiple size="5" required style="min-height:120px">${memberOpts.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select><small class="muted">Select multiple members: hold Ctrl (Windows) or Command (Mac) while clicking. Each selected member gets an individual assignment.</small></label>`;
+   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<details class="member-multi" style="position:relative"><summary class="member-multi-summary" style="list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:white;color:var(--text);display:flex;justify-content:space-between;align-items:center"><span data-member-summary>Select team members…</span><span aria-hidden="true">▾</span></summary><div class="member-multi-options" style="position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:220px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(15,23,42,.14)">${memberOpts.map(o=>`<label style="display:flex;gap:9px;align-items:center;padding:8px 6px;cursor:pointer;font-weight:400"><input type="checkbox" name="member_id" value="${esc(o.value)}" style="width:auto;margin:0"><span>${esc(o.label)}</span></label>`).join('')}</div></details><small class="muted">Choose one or more members. Selected members will appear in this field; each gets an individual assignment.</small></label>`;
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option>${o}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3"></textarea>`:`<input name="${key}" type="${type}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
+ const memberPicker=document.querySelector('.member-multi');
+ if(memberPicker){
+   const summary=memberPicker.querySelector('[data-member-summary]');
+   const updateMemberSummary=()=>{const chosen=[...memberPicker.querySelectorAll('input[name="member_id"]:checked')];summary.textContent=chosen.length?chosen.map(x=>x.parentElement.querySelector('span').textContent).join(', '):'Select team members…';};
+   memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>cb.addEventListener('change',updateMemberSummary));
+ }
  $('#form-message').textContent='';$('#modal').classList.add('open');
  $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
    if(page==='assignments'){
