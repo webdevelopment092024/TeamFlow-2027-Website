@@ -20,8 +20,7 @@ async function deleteRecord(table,key,value){
  if(!value)return alert('This record has no usable primary key. Refresh the page and try again.');
  const row=(window.__rows||[]).find(r=>String(r[key])===String(value));
  const name=row?.project_name||row?.full_name||row?.title||row?.client_name||row?.assignment_id||row?.member_id||value;
- const warning=table==='projects'?'\\nRelated assignments, tasks, work logs and delivery submissions will also be deleted. Payment records are protected and must be handled separately.':table==='assignments'?'\\nDelivery submissions for this assignment will also be deleted. Related task/work-log assignment links will be cleared by the database.':'';
- if(!confirm(`Delete ${name}? This cannot be undone.${warning}`))return;
+ if(!confirm('Are you sure you want to delete this item?'))return;
  try{
    if(table==='projects'){
      const projectId=row?.project_id||row?.project_code;
