@@ -123,3 +123,76 @@ Storage is private. Members can upload only into their own assignment folder and
 ## 7. Project-by-project delivery management
 
 Admins can open **Projects** and use the **Manage Delivery** button on any project row. The Deliveries page then opens scoped to that project, showing only its assignments, member submissions, review actions, and delivery KPIs. Use **All project deliveries** to return to the full delivery register. Each project remains isolated by its `project_id`; no database migration is required for this UI enhancement.
+
+
+## Admin delivery submission
+
+Admins can now submit work for assignments linked to their own Team Member profile from the Deliveries page, in the **My assigned work** panel. The Admin account must have a `profile.member_id` that matches the `members.member_id` assigned to the work. Admin file uploads also require the SQL policy in `sql/admin-delivery-upload.sql`; run that script once in Supabase SQL Editor. Link-only submissions use the existing `delivery_submissions` admin policy.
+
+
+## Automatic project completion status
+
+On the Projects page, a project is automatically changed to **Completed** in the database when it has at least one assignment and every assignment has `delivery_status` equal to `Delivered` or `Approved`. Projects with no assignments are not automatically completed. This uses the existing `Completed` status option and requires no SQL migration.
+
+
+## Assign one project to multiple team members
+
+In Assignments → Add new, the Team member field now supports multi-selection. On Windows, hold Ctrl while clicking each member; on macOS, hold Command. On touch devices, use the native multi-select control to select multiple entries. The app creates one separate `assignments` row per selected member, sharing the project and assignment details while retaining a unique assignment ID per member. No database migration is required.
+
+
+## Admin delete controls
+
+Admin users now see a per-row **Delete** action in Projects, Assignments, Tasks, Team Members, Work Log, Payments and Clients. Admins also see Delete for individual delivery submissions. Each action asks for confirmation. Deleting an assignment first removes its delivery submissions; deleting a project removes its related assignments, delivery submissions, tasks and work logs, but refuses to proceed while project payment records exist to protect financial history. There is no bulk "delete everything" button; records are deleted individually to reduce accidental data loss. No database migration is required.
+
+
+## Individual member overview
+
+Admin users can open Team Members and click **View Overview** for any member. The overview shows assigned project count, assignment totals, delivered/approved and pending delivery counts, agreed payment totals, paid and outstanding recorded payments, task completion, work-log history, project-wise performance, assignment history, and payment history. Use the **All Members** link to return to the member list. No database migration is required.
+
+
+## Edit records across modules
+
+Admin users now have an **Edit** action beside Delete in Projects, Team Members, Tasks, Assignments, Work Log, Payments, and Clients. Edit opens the existing add form pre-filled with the selected record; saving updates that same database row. Assignment editing changes one selected member's assignment only; multi-member selection remains available when creating new assignments. No database migration is required.
+
+
+## Separate limited-access team member login
+
+The app supports two roles in `public.profiles`: `admin` and `member`. A `member` login is limited to:
+- Dashboard with only rows allowed by Row Level Security (RLS)
+- Projects assigned to that member
+- Their own assignments and tasks
+- Deliveries: submit their own work and view their own submission feedback
+- Their own work logs and payment records (read-only)
+
+Members cannot access Team Members, Clients, Reports, Receipts, Import Data or Settings. They do not see Add, Edit or Delete controls. Directly opening blocked pages redirects to the member dashboard. Admin navigation and controls remain unchanged.
+
+### Create a separate member login
+
+1. In Supabase Dashboard → Authentication → Users, create a user with that person's email and a temporary password (or send an invite).
+2. Copy the new user's UUID from Authentication → Users.
+3. In `public.members`, make sure the matching member row exists and copy its exact `member_id`.
+4. In SQL Editor, replace the placeholders below and run:
+
+```sql
+-- Replace all placeholders before running.
+INSERT INTO public.profiles (id, full_name, role, member_id)
+VALUES (
+  'AUTH_USER_UUID',
+  'TEAM_MEMBER_NAME',
+  'member',
+  'EXACT_MEMBER_ID'
+)
+ON CONFLICT (id) DO UPDATE
+SET full_name = EXCLUDED.full_name,
+    role = 'member',
+    member_id = EXCLUDED.member_id;
+
+UPDATE public.members
+SET auth_user_id = 'AUTH_USER_UUID',
+    email = 'MEMBER_EMAIL'
+WHERE member_id = 'EXACT_MEMBER_ID';
+```
+
+5. Ask the member to sign in using their own email and password. They will only see their own assigned work and permitted personal records.
+
+Important: keep the profile role as `member`, never `admin`, for a limited-access account. Existing RLS policies in `sql/schema.sql` and `sql/delivery-system.sql` enforce row-level access in the database; hiding navigation is not the only protection. Run those SQL files if their policies have not yet been installed.
