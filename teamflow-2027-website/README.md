@@ -106,3 +106,20 @@ A project can have multiple team members. Add one assignment row per member unde
 For an existing Supabase database, run `sql/delivery-upgrade.sql` once in **Supabase → SQL Editor → New query**. For a brand-new database, the updated `sql/schema.sql` already includes these columns. Then upload the updated website files to the connected GitHub repository and commit the changes so Cloudflare deploys the new version.
 
 A project with no assigned members displays 0% and 0 / 0 delivered. Each team member should be assigned only once per project to keep the percentage accurate.
+
+
+## 6. Member file + Google Drive / Dropbox delivery workflow
+
+1. Run `sql/delivery-system.sql` once in Supabase SQL Editor. Run it after `schema.sql` and `sql/delivery-upgrade.sql`.
+2. The migration creates `delivery_submissions`, RLS policies, a private `team-deliveries` Storage bucket (50 MB per file), and a trigger that syncs each assignment's delivery status.
+3. Commit and deploy the updated website files. The new **Deliveries** page appears in the sidebar.
+4. Members sign in and open **Deliveries**. They can upload a file, paste an HTTPS Google Drive/Dropbox/OneDrive share link, or provide both. A file or link is required.
+5. Admins open **Deliveries** to download uploaded files using short-lived signed URLs, open external links, and Approve / Request revision / Reject submissions with feedback.
+6. Members can submit a new version after feedback. Each submission is retained as history; the latest submission controls the assignment delivery state.
+
+Storage is private. Members can upload only into their own assignment folder and read their own uploaded files. Admins can review all submissions. Do not make the bucket public or expose a service-role key in browser code. For external links, ensure the member has set the Drive/Dropbox sharing permission so the intended reviewers can open it.
+
+
+## 7. Project-by-project delivery management
+
+Admins can open **Projects** and use the **Manage Delivery** button on any project row. The Deliveries page then opens scoped to that project, showing only its assignments, member submissions, review actions, and delivery KPIs. Use **All project deliveries** to return to the full delivery register. Each project remains isolated by its `project_id`; no database migration is required for this UI enhancement.
