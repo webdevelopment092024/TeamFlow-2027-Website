@@ -1,0 +1,85 @@
+-- TeamFlow 2027: member file + external-link delivery workflow
+-- Run once in Supabase SQL Editor after schema.sql and delivery-upgrade.sql.
+
+create table if not exists public.delivery_submissions (
+  submission_id uuid primary key default gen_random_uuid(),
+  assignment_id text not null references public.assignments(assignment_id) on delete cascade,
+  member_id text not null references public.members(member_id) on delete restrict,
+  file_path text,
+  file_name text,
+  external_url text,
+  notes text,
+  status text not null default 'Pending Review'
+    check (status in ('Pending Review','Approved','Revision Requested','Rejected')),
+  submitted_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id),
+  review_notes text,
+  constraint delivery_has_content check (file_path is not null or external_url is not null)
+);
+
+create index if not exists idx_delivery_submissions_assignment on public.delivery_submissions(assignment_id, submitted_at desc);
+create index if not exists idx_delivery_submissions_member on public.delivery_submissions(member_id, submitted_at desc);
+
+alter table public.delivery_submissions enable row level security;
+drop policy if exists "admin manages delivery submissions" on public.delivery_submissions;
+drop policy if exists "member reads own delivery submissions" on public.delivery_submissions;
+drop policy if exists "member submits own assignment delivery" on public.delivery_submissions;
+create policy "admin manages delivery submissions" on public.delivery_submissions
+  for all using (public.is_admin()) with check (public.is_admin());
+create policy "member reads own delivery submissions" on public.delivery_submissions
+  for select using (exists(select 1 from public.members m where m.member_id=delivery_submissions.member_id and m.auth_user_id=auth.uid()));
+create policy "member submits own assignment delivery" on public.delivery_submissions
+  for insert with check (
+    exists(select 1 from public.members m join public.assignments a on a.member_id=m.member_id
+      where m.auth_user_id=auth.uid() and m.member_id=delivery_submissions.member_id
+        and a.assignment_id=delivery_submissions.assignment_id)
+    and status='Pending Review' and reviewed_at is null and reviewed_by is null
+  );
+
+-- Keep the existing assignment delivery field synchronized for project progress.
+create or replace function public.sync_assignment_delivery_from_submission()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  update public.assignments
+  set delivery_status = case
+      when new.status='Approved' then 'Approved'
+      when new.status='Rejected' then 'Rejected'
+      when new.status='Revision Requested' then 'Pending'
+      else 'Delivered' end,
+      delivered_at = case when new.status in ('Pending Review','Approved') then current_date else delivered_at end
+  where assignment_id=new.assignment_id;
+  return new;
+end; $$;
+drop trigger if exists trg_sync_assignment_delivery_submission on public.delivery_submissions;
+create trigger trg_sync_assignment_delivery_submission
+after insert or update of status on public.delivery_submissions
+for each row execute function public.sync_assignment_delivery_from_submission();
+
+-- Private Storage bucket. 50 MB per file; adjust if your workload requires it.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('team-deliveries','team-deliveries',false,52428800,null)
+on conflict (id) do update set public=false,file_size_limit=52428800;
+
+drop policy if exists "admin reads team delivery files" on storage.objects;
+drop policy if exists "members upload own assignment files" on storage.objects;
+drop policy if exists "members read own assignment files" on storage.objects;
+create policy "admin reads team delivery files" on storage.objects
+  for select using (bucket_id='team-deliveries' and public.is_admin());
+create policy "members upload own assignment files" on storage.objects
+  for insert with check (
+    bucket_id='team-deliveries'
+    and (storage.foldername(name))[1]=auth.uid()::text
+    and exists(select 1 from public.members m join public.assignments a on a.member_id=m.member_id
+      where m.auth_user_id=auth.uid() and a.assignment_id=(storage.foldername(name))[2])
+  );
+create policy "members read own assignment files" on storage.objects
+  for select using (
+    bucket_id='team-deliveries' and (
+      public.is_admin() or (
+        (storage.foldername(name))[1]=auth.uid()::text
+        and exists(select 1 from public.members m join public.assignments a on a.member_id=m.member_id
+          where m.auth_user_id=auth.uid() and a.assignment_id=(storage.foldername(name))[2])
+      )
+    )
+  );
