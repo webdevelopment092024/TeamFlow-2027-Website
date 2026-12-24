@@ -80,6 +80,11 @@ create table if not exists public.assignments (
   agreed_payment numeric(14,2) default 0,
   approved_payment numeric(14,2) default 0,
   status text default 'Assigned',
+  delivery_status text not null default 'Pending' check (delivery_status in ('Pending','Delivered','Approved','Rejected')),
+  delivered_at date,
+  submission_link text,
+  delivery_notes text,
+  reviewed_at timestamptz,
   notes text,
   created_at timestamptz not null default now()
 );

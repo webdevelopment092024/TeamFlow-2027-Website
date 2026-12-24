@@ -95,3 +95,14 @@ Because this uses JavaScript modules, serve the folder with a local web server (
 ## Current build scope
 
 This is a working first version / foundation, not a fully audited production ERP. It provides sign-in, database-backed list views, admin record creation, role-based read access and legacy data import. Advanced edit/delete workflows, charts, PDF receipt printing, scheduled email notifications, audit logs and detailed financial reconciliation are sensible next development steps.
+
+
+## Project team delivery tracking (upgrade)
+
+A project can have multiple team members. Add one assignment row per member under **Assignments**; choose the project and member from dropdowns rather than typing IDs. Each row tracks an individual delivery state (`Pending`, `Delivered`, `Approved`, `Rejected`), delivery date, submission link and notes. The Projects page calculates delivery as:
+
+`(members marked Delivered or Approved ÷ total assigned members) × 100`
+
+For an existing Supabase database, run `sql/delivery-upgrade.sql` once in **Supabase → SQL Editor → New query**. For a brand-new database, the updated `sql/schema.sql` already includes these columns. Then upload the updated website files to the connected GitHub repository and commit the changes so Cloudflare deploys the new version.
+
+A project with no assigned members displays 0% and 0 / 0 delivered. Each team member should be assigned only once per project to keep the percentage accurate.
