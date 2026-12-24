@@ -50,13 +50,21 @@ async function openForm(cfg){
  }
  $('#form-fields').innerHTML=cfg.fields.map(([key,label,type='text',required=false,opts])=>{
    if(page==='assignments'&&key==='project_id')return `<label>${label}<select name="project_id" required><option value="">Select project…</option>${projectOpts.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>`;
-   if(page==='assignments'&&key==='member_id')return `<label>${label}<select name="member_id" required><option value="">Select team member…</option>${memberOpts.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>`;
+   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<select name="member_id" multiple size="5" required style="min-height:120px">${memberOpts.map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select><small class="muted">Select multiple members: hold Ctrl (Windows) or Command (Mac) while clicking. Each selected member gets an individual assignment.</small></label>`;
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option>${o}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3"></textarea>`:`<input name="${key}" type="${type}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
  $('#form-message').textContent='';$('#modal').classList.add('open');
- $('#record-form').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget).entries());for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
-   if(page==='assignments'&&data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
-   const {error}=await supabase.from(cfg.table).insert(data);if(error){$('#form-message').textContent=error.message;return;}
+ $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
+   if(page==='assignments'){
+     const selectedMemberIds=formData.getAll('member_id').filter(Boolean);
+     if(!selectedMemberIds.length){$('#form-message').textContent='Select at least one team member.';return;}
+     delete data.member_id;
+     if(data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
+     const rows=selectedMemberIds.map(member_id=>({...data,member_id}));
+     const {error}=await supabase.from(cfg.table).insert(rows);if(error){$('#form-message').textContent=error.message;return;}
+   }else{
+     const {error}=await supabase.from(cfg.table).insert(data);if(error){$('#form-message').textContent=error.message;return;}
+   }
    $('#modal').classList.remove('open');await records();
  };
 }
