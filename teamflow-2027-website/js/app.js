@@ -40,7 +40,7 @@ async function deleteRecord(table,key,value){
      const {error:subErr}=await supabase.from('delivery_submissions').delete().eq('assignment_id',value);if(subErr)throw subErr;
    }
    const {error}=await supabase.from(table).delete().eq(key,value);if(error)throw error;
-   alert('Record deleted successfully.');await records();
+   await records();
  }catch(err){alert(err.message||String(err));}
 }
 async function records(){
