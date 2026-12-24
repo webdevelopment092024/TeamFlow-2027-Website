@@ -60,15 +60,57 @@ async function records(){
      newlyCompleted.forEach(p=>p.status='Completed');
    }
  }
+ if(page==='members'){
+   const overviewId=new URLSearchParams(location.search).get('member');
+   if(overviewId){await memberOverview(overviewId);return;}
+ }
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Team delivery</th><th>Delivery management</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const d=pct(p);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status((()=>{const d=pct(p);return d.total>0&&d.delivered===d.total?'Completed':p.status;})())}</td><td>${esc(p.price_usd??'—')}</td><td style="min-width:155px"><b>${d.pct}%</b><div style="height:7px;background:#e8edf5;border-radius:9px;margin:6px 0;overflow:hidden"><div style="height:7px;width:${d.pct}%;background:#16a34a"></div></div><small class="muted">${d.delivered} / ${d.total} delivered</small></td><td><button class="btn primary" data-manage-delivery="${esc(p.project_id)}">Manage Delivery</button></td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
  const assignmentTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Team member</th><th>Assigned date</th><th>Due date</th><th>Delivery</th><th>Delivery date</th><th>Submission</th><th>Action</th></tr></thead><tbody>${arr.map(a=>`<tr><td>${esc(projectName(a.project_id))}</td><td>${esc(memberName(a.member_id))}</td><td>${esc(a.assigned_date||'—')}</td><td>${esc(a.due_date||'—')}</td><td>${status(a.delivery_status||'Pending')}</td><td>${esc(a.delivered_at||'—')}</td><td>${a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</td>${deleteCell('assignments',a)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team assignments yet. Add a member to a project to begin tracking delivery.</div>';
- const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):renderTable(arr,columns[page]);
+ const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
+ const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
  $('#page-content').innerHTML=`<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${rows.length} records</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
- if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();
- $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();};
+ const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
+ if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();if(page==='members')bindMemberOverview();
+ $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();if(page==='members')bindMemberOverview();};
  if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
+}
+async function memberOverview(memberId){
+ const [{data:member,error:memberError},{data:assignments,error:assignmentError},{data:projects,error:projectError},{data:payments,error:paymentError},{data:logs,error:logError},{data:tasks,error:taskError}] = await Promise.all([
+   supabase.from('members').select('*').eq('member_id',memberId).single(),
+   supabase.from('assignments').select('*').eq('member_id',memberId).order('created_at',{ascending:false}),
+   supabase.from('projects').select('*'),
+   supabase.from('payments').select('*').eq('member_id',memberId).order('payment_date',{ascending:false}),
+   supabase.from('work_logs').select('*').eq('member_id',memberId).order('work_date',{ascending:false}),
+   supabase.from('tasks').select('*').eq('owner_member_id',memberId).order('created_at',{ascending:false})
+ ]);
+ const err=memberError||assignmentError||projectError||paymentError||logError||taskError;if(err)throw err;
+ const projectName=id=>projects.find(p=>String(p.project_id)===String(id)||String(p.project_code)===String(id))?.project_name||id||'—';
+ const approved=assignments.filter(a=>a.delivery_status==='Approved').length;
+ const delivered=assignments.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
+ const pending=assignments.filter(a=>!['Delivered','Approved'].includes(a.delivery_status)).length;
+ const agreed=assignments.reduce((n,a)=>n+Number(a.agreed_payment||0),0);
+ const paid=payments.filter(p=>p.status==='Paid').reduce((n,p)=>n+Number(p.amount||0),0);
+ const payable=payments.filter(p=>!['Paid','Cancelled'].includes(p.status)).reduce((n,p)=>n+Number(p.amount||0),0);
+ const doneTasks=tasks.filter(t=>['Done','Completed'].includes(t.status)).length;
+ const projectIds=[...new Set(assignments.map(a=>a.project_id))];
+ const projectRows=projectIds.map(id=>{const p=projects.find(x=>String(x.project_id)===String(id)||String(x.project_code)===String(id));const rows=assignments.filter(a=>String(a.project_id)===String(id));return {id,name:projectName(id),status:p?.status||'—',count:rows.length,approved:rows.filter(a=>a.delivery_status==='Approved').length,delivered:rows.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length};});
+ $('#page-content').innerHTML=`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(member.full_name)}</h2><small class="muted">${esc(member.member_id)} · ${esc(member.role||'Team Member')} · ${esc(member.status||'')}</small></div><a class="btn ghost" href="members.html">← All Members</a></div>
+ <div class="grid kpis">
+  <div class="card"><div class="kpi-label">ASSIGNED PROJECTS</div><div class="kpi-value">${projectIds.length}</div></div>
+  <div class="card"><div class="kpi-label">TOTAL ASSIGNMENTS</div><div class="kpi-value">${assignments.length}</div></div>
+  <div class="card"><div class="kpi-label">DELIVERED / APPROVED</div><div class="kpi-value">${delivered}</div><div class="kpi-foot">${approved} approved</div></div>
+  <div class="card"><div class="kpi-label">PENDING DELIVERY</div><div class="kpi-value">${pending}</div></div>
+  <div class="card"><div class="kpi-label">AGREED PAYMENT</div><div class="kpi-value">${money(agreed)}</div></div>
+  <div class="card"><div class="kpi-label">PAID</div><div class="kpi-value">${money(paid)}</div></div>
+  <div class="card"><div class="kpi-label">OUTSTANDING PAYMENTS</div><div class="kpi-value">${money(payable)}</div></div>
+  <div class="card"><div class="kpi-label">WORK LOGS / TASKS DONE</div><div class="kpi-value">${logs.length} / ${doneTasks}</div><div class="kpi-foot">${tasks.length} total tasks</div></div>
+ </div>
+ <div class="card" style="margin-top:14px"><div class="card-head"><h3>Project-wise overview</h3><span>${projectRows.length} projects</span></div>${projectRows.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project status</th><th>Assignments</th><th>Delivered</th><th>Approved</th></tr></thead><tbody>${projectRows.map(p=>`<tr><td>${esc(p.name)}</td><td>${status(p.status)}</td><td>${p.count}</td><td>${p.delivered}</td><td>${p.approved}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No projects assigned to this member.</div>'}</div>
+ <div class="card" style="margin-top:14px"><div class="card-head"><h3>Assignment & delivery history</h3><span>${assignments.length} records</span></div>${assignments.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Assigned</th><th>Due</th><th>Delivery</th><th>Agreed payment</th></tr></thead><tbody>${assignments.map(a=>`<tr><td>${esc(projectName(a.project_id))}</td><td>${esc(a.assigned_date||'—')}</td><td>${esc(a.due_date||'—')}</td><td>${status(a.delivery_status)}</td><td>${money(a.agreed_payment)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assignments yet.</div>'}</div>
+ <div class="card" style="margin-top:14px"><div class="card-head"><h3>Payment history</h3><span>${payments.length} records</span></div>${payments.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Project ID</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead><tbody>${payments.map(p=>`<tr><td>${esc(p.payment_date||'—')}</td><td>${esc(p.project_id||'—')}</td><td>${esc(p.payment_type||'—')}</td><td>${money(p.amount)}</td><td>${esc(p.method||'—')}</td><td>${status(p.status)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment records.</div>'}</div>
+ <div class="card" style="margin-top:14px"><div class="card-head"><h3>Recent work logs</h3><span>${logs.length} records</span></div>${logs.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Project</th><th>Description</th><th>Hours / Qty</th><th>Approval</th><th>Calculated pay</th></tr></thead><tbody>${logs.slice(0,30).map(l=>`<tr><td>${esc(l.work_date||'—')}</td><td>${esc(projectName(l.project_id))}</td><td>${esc(l.description||'—')}</td><td>${esc(l.quantity??'—')} ${esc(l.unit||'')}</td><td>${status(l.approval_status)}</td><td>${money(l.calculated_pay)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No work logs.</div>'}</div>`;
 }
 async function openForm(cfg){
  $('#modal-title').textContent='Add '+cfg.title;
