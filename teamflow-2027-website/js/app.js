@@ -70,13 +70,27 @@ async function records(){
    if(myAssignmentsError)throw myAssignmentsError;
    const assignedIds=[...new Set((myAssignments||[]).map(a=>String(a.project_id||'').trim()).filter(Boolean))];
    if(assignedIds.length){
-     // Match legacy assignment keys against project_id, project_code, or UUID id.
-     const quoted=assignedIds.map(v=>'"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"').join(',');
-     const filter=`project_id.in.(${quoted}),project_code.in.(${quoted}),id.in.(${quoted})`;
-     const {data,error}=await supabase.from('projects').select(projectFields).or(filter);
-     if(error)throw error;
+     // Text project keys (project_id/project_code) must never be sent to the UUID id column.
+     const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+     const uuidIds=assignedIds.filter(v=>uuidPattern.test(v));
+     const textIds=assignedIds.filter(v=>!uuidPattern.test(v));
+     const lookups=[];
+     if(textIds.length){
+       const [byProjectId,byProjectCode]=await Promise.all([
+         supabase.from('projects').select(projectFields).in('project_id',textIds),
+         supabase.from('projects').select(projectFields).in('project_code',textIds)
+       ]);
+       if(byProjectId.error)throw byProjectId.error;
+       if(byProjectCode.error)throw byProjectCode.error;
+       lookups.push(...(byProjectId.data||[]),...(byProjectCode.data||[]));
+     }
+     if(uuidIds.length){
+       const {data,error}=await supabase.from('projects').select(projectFields).in('id',uuidIds);
+       if(error)throw error;
+       lookups.push(...(data||[]));
+     }
      const unique=new Map();
-     (data||[]).forEach(p=>{const key=String(p.id||p.project_id||p.project_code);if(key)unique.set(key,p);});
+     lookups.forEach(p=>{const key=String(p.id||p.project_id||p.project_code);if(key)unique.set(key,p);});
      memberAssignedProjects=[...unique.values()].sort((a,b)=>String(a.project_name||'').localeCompare(String(b.project_name||'')));
    }
  }
