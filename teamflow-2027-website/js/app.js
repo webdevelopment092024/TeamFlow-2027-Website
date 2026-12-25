@@ -62,26 +62,33 @@ async function records(){
    if(overviewId){await memberOverview(overviewId);return;}
  }
  let memberAssignedProjects=[];
- if(page==='tasks'&&profile.role!=='admin'){
+ if(page==='tasks'){
+   // Show projects linked to the signed-in profile for both Admin/Owner and Members.
+   // Include the UUID row id as a fallback because legacy projects may have a NULL project_id.
+   const projectFields='id,project_id,project_name,project_code,status,owner_member_id';
    const [{data:myAssignments,error:myAssignmentsError},{data:ownedProjects,error:ownedProjectsError}]=await Promise.all([
      supabase.from('assignments').select('project_id').eq('member_id',profile.member_id),
-     supabase.from('projects').select('project_id,project_name,project_code,status,owner_member_id').eq('owner_member_id',profile.member_id)
+     supabase.from('projects').select(projectFields).eq('owner_member_id',profile.member_id)
    ]);
    if(myAssignmentsError)throw myAssignmentsError;if(ownedProjectsError)throw ownedProjectsError;
    const assignedIds=[...new Set((myAssignments||[]).map(a=>a.project_id).filter(Boolean))];
    let assignedProjects=[];
    if(assignedIds.length){
-     const {data,error}=await supabase.from('projects').select('project_id,project_name,project_code,status,owner_member_id').in('project_id',assignedIds);
+     const {data,error}=await supabase.from('projects').select(projectFields).in('project_id',assignedIds);
      if(error)throw error;assignedProjects=data||[];
    }
-   const byId=new Map();[...assignedProjects,...(ownedProjects||[])].forEach(p=>{if(p.project_id)byId.set(String(p.project_id),p);});
+   const byId=new Map();
+   [...assignedProjects,...(ownedProjects||[])].forEach(p=>{
+     const key=p.project_id||p.id||p.project_code||p.project_name;
+     if(key)byId.set(String(key),p);
+   });
    memberAssignedProjects=[...byId.values()].sort((a,b)=>String(a.project_name||'').localeCompare(String(b.project_name||'')));
  }
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Project Owner</th><th>Assigned Members</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const assigned=assignments.filter(a=>String(a.project_id)===String(p.project_id));const names=assigned.map(a=>memberName(a.member_id)).filter(Boolean);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status(p.status||'—')}</td><td>${esc(p.price_usd??'—')}</td><td>${esc(members.find(m=>String(m.member_id)===String(p.owner_member_id))?.full_name||'—')}</td><td>${names.length?names.map(esc).join(', '):'<span class="muted">No one has been assigned yet.</span>'}</td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
  const assignmentTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Team member</th><th>Assigned date</th><th>Due date</th><th>Delivery</th><th>Delivery date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead><tbody>${arr.map(a=>`<tr><td>${esc(projectName(a.project_id))}</td><td>${esc(memberName(a.member_id))}</td><td>${esc(a.assigned_date||'—')}</td><td>${esc(a.due_date||'—')}</td><td>${status(a.delivery_status||'Pending')}</td><td>${esc(a.delivered_at||'—')}</td><td>${a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</td>${deleteCell('assignments',a)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team assignments yet. Add a member to a project to begin tracking delivery.</div>';
  const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='tasks'&&profile.role!=='admin'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Projects (Assigned + Owned)</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${status(p.status||'—')}</td><td>${String(p.owner_member_id||'')===String(profile.member_id)?'Project Owner':'Assigned'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${rows.length} records</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Projects (Assigned + Owned)</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td>${String(p.owner_member_id||'')===String(profile.member_id)?'Project Owner':'Assigned'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${rows.length} records</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
