@@ -631,6 +631,15 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-temp-worker-card label{display:block;font-size:11px;color:#475569;font-weight:600}
     .adv-temp-worker-card input{margin-top:5px;background:#fff}
     .adv-temp-worker-remove{white-space:nowrap}
+    .adv-temp-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+    .adv-temp-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+    .adv-temp-confirmed{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:10px 12px;border:1px solid #bbf7d0;border-radius:8px;background:#f0fdf4}
+    .adv-temp-confirmed[hidden],.adv-temp-fields[hidden],.adv-temp-actions[hidden]{display:none!important}
+    .adv-temp-confirmed>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+    .adv-temp-confirmed strong{font-size:13px;color:#166534;overflow-wrap:anywhere}
+    .adv-temp-confirmed small{font-size:11px;color:#64748b}
+    .adv-temp-worker-card.is-submitted{background:#f7fdf8;border-color:#bbf7d0}
+
     @media(max-width:700px){.adv-temp-worker-card{grid-template-columns:1fr}.adv-temp-worker-card .adv-temp-heading{grid-column:1}}
     .adv-worker-picker{position:relative;margin-top:8px}
     .adv-worker-picker-toggle{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1f2937;text-align:left;font-size:13px;font-weight:600;cursor:pointer}
@@ -729,9 +738,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    renderWorkerPicker();updateAmounts();
   };
   const addTemporaryWorker=()=>{
-   const id=makeTemporaryDraftId(),draft={id,name:'',phone:''};temporaryDrafts.set(id,draft);
+   const id=makeTemporaryDraftId(),draft={id,name:'',phone:'',submitted:false,normalizedPhone:''};temporaryDrafts.set(id,draft);
    const editor=document.createElement('div');editor.className='adv-temp-worker-card';editor.dataset.tempWorkerEditor=id;
-   editor.innerHTML=`<div class="adv-temp-heading"><span>Temporary Member #${temporaryDraftCounter}</span><button type="button" class="btn ghost adv-temp-worker-remove" data-temp-remove="${esc(id)}">Remove</button></div><label>Member Name<input type="text" data-temp-name="${esc(id)}" placeholder="Enter temporary member name" required></label><label>Mobile Number<input type="tel" data-temp-phone="${esc(id)}" placeholder="01XXXXXXXXX" inputmode="numeric" maxlength="14" required></label><div class="muted" style="grid-column:1/-1;font-size:11px">This temporary worker will be saved separately for this project.</div>`;
+   editor.innerHTML=`<div class="adv-temp-heading"><span>Temporary Member #${temporaryDraftCounter}</span><button type="button" class="btn ghost adv-temp-worker-remove" data-temp-remove="${esc(id)}">Remove</button></div><div class="adv-temp-fields" data-temp-fields="${esc(id)}"><label>Member Name<input type="text" data-temp-name="${esc(id)}" placeholder="Enter temporary member name" required></label><label>Mobile Number<input type="tel" data-temp-phone="${esc(id)}" placeholder="01XXXXXXXXX" inputmode="numeric" maxlength="14" required></label></div><div class="adv-temp-actions" data-temp-actions="${esc(id)}"><div class="muted">This temporary worker will be saved separately for this project.</div><button type="button" class="btn primary" data-temp-submit="${esc(id)}">Submit</button></div><div class="adv-temp-confirmed" data-temp-confirmed="${esc(id)}" hidden><div><strong data-temp-confirmed-name></strong><small data-temp-confirmed-phone></small></div><button type="button" class="btn ghost" data-temp-edit="${esc(id)}">Edit</button></div>`;
    tempWorkerHost.appendChild(editor);
    const option=document.createElement('label');option.className='adv-worker-option is-selected';option.dataset.tempDraft=id;option.dataset.workerSearch='temporary member';
    option.innerHTML=`<input type="checkbox" name="worker_ids" checked value="${esc(id)}"> <span><strong>Temporary Member (Name required)</strong><small>Enter name and mobile below</small></span>`;
@@ -739,6 +748,10 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const syncDraft=()=>{
     draft.name=editor.querySelector(`[data-temp-name="${id}"]`).value.trim();
     draft.phone=editor.querySelector(`[data-temp-phone="${id}"]`).value.trim();
+    draft.submitted=false;
+    editor.querySelector(`[data-temp-fields="${id}"]`).hidden=false;
+    editor.querySelector(`[data-temp-actions="${id}"]`).hidden=false;
+    editor.querySelector(`[data-temp-confirmed="${id}"]`).hidden=true;
     const label=draftWorkerLabel(draft);
     option.querySelector('strong').textContent=label;option.querySelector('small').textContent='Temporary worker';
     option.dataset.workerSearch=`${label} ${draft.name} ${draft.phone}`.toLowerCase();
@@ -775,8 +788,43 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    if(input){input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));}
   });
   tempWorkerHost.addEventListener('click',e=>{
-   const btn=e.target.closest('[data-temp-remove]');
-   if(btn)removeTemporaryWorker(btn.dataset.tempRemove);
+   const submitBtn=e.target.closest('[data-temp-submit]');
+   if(submitBtn){
+    const id=submitBtn.dataset.tempSubmit,draft=temporaryDrafts.get(id),editor=tempWorkerHost.querySelector(`[data-temp-worker-editor="${id}"]`);
+    if(!draft||!editor)return;
+    draft.name=editor.querySelector(`[data-temp-name="${id}"]`).value.trim();
+    draft.phone=editor.querySelector(`[data-temp-phone="${id}"]`).value.trim();
+    const digits=draft.phone.replace(/\D/g,'').replace(/^880/,'0');
+    if(!draft.name){$('#adv-form-message').textContent='Enter a name for this Temporary Member.';editor.querySelector(`[data-temp-name="${id}"]`).focus();return;}
+    if(!/^01[3-9]\d{8}$/.test(digits)){$('#adv-form-message').textContent='Enter a valid 11-digit Bangladesh mobile number.';editor.querySelector(`[data-temp-phone="${id}"]`).focus();return;}
+    draft.normalizedPhone=digits;draft.submitted=true;
+    const confirmed=editor.querySelector(`[data-temp-confirmed="${id}"]`);
+    confirmed.querySelector('[data-temp-confirmed-name]').textContent=`Temporary Member (${draft.name})`;
+    confirmed.querySelector('[data-temp-confirmed-phone]').textContent=draft.phone;
+    editor.querySelector(`[data-temp-fields="${id}"]`).hidden=true;
+    editor.querySelector(`[data-temp-actions="${id}"]`).hidden=true;
+    confirmed.hidden=false;
+    editor.classList.add('is-submitted');
+    const option=workerOptions.querySelector(`[data-temp-draft="${id}"]`);
+    if(option){option.querySelector('strong').textContent=draftWorkerLabel(draft);option.dataset.workerSearch=`${draftWorkerLabel(draft)} ${draft.name} ${draft.phone}`.toLowerCase();}
+    renderWorkerPicker();
+    return;
+   }
+   const editBtn=e.target.closest('[data-temp-edit]');
+   if(editBtn){
+    const id=editBtn.dataset.tempEdit,editor=tempWorkerHost.querySelector(`[data-temp-worker-editor="${id}"]`);
+    if(!editor)return;
+    const draft=temporaryDrafts.get(id);
+    if(draft)draft.submitted=false;
+    editor.querySelector(`[data-temp-fields="${id}"]`).hidden=false;
+    editor.querySelector(`[data-temp-actions="${id}"]`).hidden=false;
+    editor.querySelector(`[data-temp-confirmed="${id}"]`).hidden=true;
+    editor.classList.remove('is-submitted');
+    editor.querySelector(`[data-temp-name="${id}"]`).focus();
+    return;
+   }
+   const removeBtn=e.target.closest('[data-temp-remove]');
+   if(removeBtn)removeTemporaryWorker(removeBtn.dataset.tempRemove);
   });
   document.addEventListener('click',e=>{
    if(workerPickerPanel&&!workerPickerPanel.hidden&&!workerPicker.contains(e.target)&&!tempWorkerHost.contains(e.target)){
@@ -889,6 +937,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    form.querySelector('#adv-modal-title')?.focus({preventScroll:true});
   form.onsubmit=async e=>{e.preventDefault();const msg=$('#adv-form-message'),fd=new FormData(form);let workerIds=fd.getAll('worker_ids');const tempDraftRows=[...temporaryDrafts.values()];if(!workerIds.length){msg.textContent='Select at least one assigned worker.';return;}
    for(const draft of tempDraftRows){
+    if(!draft.submitted){msg.textContent=`Please click Submit for Temporary Member (${draft.name||'Name required'}) before creating the project.`;tempWorkerHost.querySelector(`[data-temp-submit="${draft.id}"]`)?.focus();return;}
     const digits=String(draft.phone||'').replace(/\D/g,'').replace(/^880/,'0');
     if(!draft.name.trim()){msg.textContent='Enter a name for every Temporary Member.';form.querySelector(`[data-temp-name="${draft.id}"]`)?.focus();return;}
     if(!/^01[3-9]\d{8}$/.test(digits)){msg.textContent=`Enter a valid 11-digit Bangladesh mobile number for Temporary Member (${draft.name}).`;form.querySelector(`[data-temp-phone="${draft.id}"]`)?.focus();return;}
