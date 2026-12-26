@@ -440,9 +440,11 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-section-pricing .adv-field-subgroup{background:#fff}
     .adv-section-object{border-color:#bfdbfe;background:#f8fbff}
     .adv-object-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-    .adv-object-total{grid-column:1 / -1;width:calc(50% - 6px);justify-self:center}
+    .adv-object-total{grid-column:1 / -1;width:50%;max-width:520px;justify-self:center;margin-inline:auto;display:flex;flex-direction:column;align-items:center;text-align:center}
+    .adv-object-total .adv-field{display:block;width:100%;text-align:center}
+    .adv-object-total .adv-field input{display:block;width:100%;box-sizing:border-box;text-align:center;margin-inline:auto}
     .adv-object-footer{margin-top:14px}
-    @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;justify-self:stretch}}
+    @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;max-width:none;justify-self:stretch}.adv-object-total .adv-field input{width:100%}}
     .adv-section-summary{border:2px solid #2563eb;background:#eff6ff}
     .adv-section-summary>h3{color:#1d4ed8}
     .adv-section-summary .adv-field{font-weight:700}
