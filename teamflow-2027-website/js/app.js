@@ -60,7 +60,7 @@ function enhanceDateInputs(root=document){
 const dateOnlyFields=new Set(['start_date','end_date','assigned_date','due_date','delivered_at','work_date','payment_date','fund_clearance_date','withdrawing_date']);
 const dateTimeFields=new Set(['created_at','updated_at','submitted_at','reviewed_at']);
 function formatFieldValue(key,value){if(dateTimeFields.has(key))return formatDateTimeDisplay(value);if(dateOnlyFields.has(key))return formatDateDisplay(value);return value;}
-function status(v){let c=['completed','paid','approved','done','active'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid'].includes(String(v||'').toLowerCase())?'amber':['overdue','rejected','cancelled','blocked'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
+function status(v){let c=['completed','paid','approved','done','active'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid'].includes(String(v||'').toLowerCase())?'amber':['overdue','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
 
 function openRecordView(title,row,extra={}){
  const record={...(row||{}),...extra};
@@ -169,6 +169,24 @@ async function advancedProjects(){
  const err=pr.error||mr.error||ar.error||wr.error;if(err)throw err;
  const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[];window.__rows=projects;
  const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>members.find(m=>m.member_id===id)?.full_name||id||'—';
+ const projectRefs=p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String);
+ const projectAllocations=p=>{const refs=projectRefs(p);return workerPays.filter(w=>refs.includes(String(w.project_id)));};
+ const projectAssignments=p=>{const refs=projectRefs(p);return assignments.filter(a=>refs.includes(String(a.project_id)));};
+ const projectPaymentWeather=p=>{
+  const allocations=projectAllocations(p),assignedRows=projectAssignments(p);
+  const memberIds=[...new Set([...assignedRows.map(a=>a.member_id),...allocations.map(w=>w.member_id)].filter(Boolean).map(String))];
+  if(!memberIds.length)return 'Unpaid';
+  const byMember=new Map(allocations.map(w=>[String(w.member_id),w]));
+  const hasAnyPayment=allocations.some(w=>Number(w.paid_amount||0)>0);
+  if(!hasAnyPayment)return 'Unpaid';
+  const everyonePaid=memberIds.every(id=>{
+   const row=byMember.get(id);
+   return !!row&&Number(row.paid_amount||0)+0.005>=Number(row.assigned_amount||0);
+  });
+  if(everyonePaid)return 'Paid';
+  return 'Partial Paid';
+ };
+ const paymentWeatherPriority={'Partial Paid':0,'Unpaid':1,'Paid':2};
   const dateYear=value=>{const raw=String(value||'').trim();if(raw.includes('/')){const p=raw.split('/');if(p.length===3&&p[2].length===4)return Number(p[2]);}const y=Number(raw.slice(0,4));return Number.isFinite(y)&&y>=1900&&y<=9999?y:new Date().getFullYear();};
   const projectYear=p=>{const m=String(p.project_id||'').match(/^(\d{4})-\d+$/);return m?Number(m[1]):dateYear(p.start_date||p.created_at);};
   const projectTime=p=>{const c=Date.parse(p.created_at||'');if(Number.isFinite(c))return c;const raw=String(p.start_date||'');if(raw.includes('/')){const [d,m,y]=raw.split('/').map(Number);return new Date(y,m-1,d).getTime()||0;}return Date.parse(raw)||0;};
@@ -186,6 +204,9 @@ async function advancedProjects(){
 const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'Cancelled':4};
   const renderRows=list=>{
    const ordered=[...list].sort((a,b)=>{
+    const wa=paymentWeatherPriority[projectPaymentWeather(a)]??99;
+    const wb=paymentWeatherPriority[projectPaymentWeather(b)]??99;
+    if(wa!==wb)return wa-wb;
     const sa=projectStatusPriority[String(a.status||'').trim()]??99;
     const sb=projectStatusPriority[String(b.status||'').trim()]??99;
     if(sa!==sb)return sa-sb;
@@ -193,7 +214,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     const db=Date.parse(b.created_at||b.updated_at||b.start_date||'')||0;
     return db-da;
    });
-   return ordered.length?`<div class="table-wrap"><table><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=assignments.filter(a=>String(a.project_id)===String(key));return `<tr><td>${esc(serialLabels.get(String(p.id))||`${projectYear(p)}-01`)}</td><td>${esc(p.project_name)}</td><td>${esc(p.project_code||key)}</td><td>${status(p.status||'—')}</td><td>${esc(p.project_type||'—')}</td><td>${esc(p.price_usd||0)}</td><td>${advMoney(p.total_get_project_bdt)}</td><td>${advMoney(p.total_payment_bdt)}</td><td>${advMoney(p.my_income_bdt)}</td><td>${aa.map(a=>esc(memberName(a.member_id))).join(', ')||'—'}</td><td>${aa.map(a=>esc(a.member_id)).join(', ')||'—'}</td><td><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button> <button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button> <button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
+   return ordered.length?`<div class="table-wrap"><table><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),weather=projectPaymentWeather(p);return `<tr><td>${esc(serialLabels.get(String(p.id))||`${projectYear(p)}-01`)}</td><td>${esc(p.project_name)}</td><td>${esc(p.project_code||key)}</td><td>${status(p.status||'—')}</td><td>${status(weather)}</td><td>${esc(p.project_type||'—')}</td><td>${esc(p.price_usd||0)}</td><td>${advMoney(p.total_get_project_bdt)}</td><td>${advMoney(p.total_payment_bdt)}</td><td>${advMoney(p.my_income_bdt)}</td><td>${aa.map(a=>esc(memberName(a.member_id))).join(', ')||'—'}</td><td>${aa.map(a=>esc(a.member_id)).join(', ')||'—'}</td><td><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button> <button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button> <button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${projects.length}</div></div><div class="card"><div class="kpi-label">TOTAL PROJECT VALUE</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">MY INCOME</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
 
@@ -328,6 +349,8 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      if(!txError){paymentTransactionsByAllocation.set(String(row.id),txRows||[]);}
      closePaidModal();
      render();
+     const projectTable=$('#adv-project-table');
+     if(projectTable){projectTable.innerHTML=renderRows(projects);bindProjectActions();}
     };
    });
    overlay.querySelectorAll('[data-worker-history]').forEach(b=>b.onclick=async()=>{
