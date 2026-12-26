@@ -220,21 +220,26 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
 
  const showProjectDetails=p=>{
   const key=projectKey(p);
-  const assignedRows=assignments.filter(a=>String(a.project_id)===String(key));
-  const paymentRows=workerPays.filter(w=>String(w.project_id)===String(key));
+  const assignedRows=projectAssignments(p);
+  const paymentRows=projectAllocations(p);
   const paymentTransactionsByAllocation=new Map();
   const allocationIds=paymentRows.map(w=>w.id).filter(Boolean);
-  const serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`;
-  const detailRecord={...p,serial_number:serial,assigned_worker_names:assignedRows.map(a=>memberName(a.member_id)).join(', '),assigned_worker_ids:assignedRows.map(a=>a.member_id).join(', ')};
-  const labelFor=k=>labels[k]||k.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
-  const valueFor=(k,v)=>{
-   if(v===null||v===undefined||v==='')return '<span class="muted">—</span>';
-   if(typeof v==='object'){try{return `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:inherit">${esc(JSON.stringify(v,null,2))}</pre>`;}catch(_){return esc(String(v));}}
-   if(dateOnlyFields.has(k)||dateTimeFields.has(k))return esc(formatFieldValue(k,v));
-   const text=String(v);
-   if(/^https?:\/\//i.test(text))return `<a href="${esc(text)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
-   return esc(text).replace(/\n/g,'<br>');
+  const serial=serialLabels.get(String(p.id))||String(p.project_id||`${projectYear(p)}-01`);
+  const workerIds=[...new Set([...assignedRows.map(a=>a.member_id),...paymentRows.map(w=>w.member_id)].filter(Boolean).map(String))];
+  const detailField=(label,value,kind='text',hideZero=false)=>{
+   if(value===null||value===undefined||String(value).trim()==='')return '';
+   if(hideZero&&Number(value)===0)return '';
+   let rendered='';
+   if(kind==='money')rendered=advMoney(value);
+   else if(kind==='usd')rendered=`$${Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+   else if(kind==='percent')rendered=`${Number(value||0).toLocaleString('en-US',{maximumFractionDigits:2})}%`;
+   else if(kind==='date')rendered=esc(formatFieldValue('start_date',value));
+   else if(kind==='url'&&/^https?:\/\//i.test(String(value)))rendered=`<a href="${esc(value)}" target="_blank" rel="noopener noreferrer">${esc(value)}</a>`;
+   else rendered=esc(String(value)).replace(/\n/g,'<br>');
+   return `<div class="pd-field"><div class="pd-label">${esc(label)}</div><div class="pd-value">${rendered}</div></div>`;
   };
+  const detailFields=items=>items.map(x=>detailField(x[0],p[x[1]],x[2]||'text',!!x[3])).join('');
+  const paymentWeather=projectPaymentWeather(p);
   const overlay=document.createElement('div');
   overlay.className='modal-backdrop open';
   overlay.style.zIndex='12500';
@@ -242,13 +247,105 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const totalAssigned=paymentRows.reduce((n,w)=>n+Number(w.assigned_amount||0),0);
    const totalPaid=paymentRows.reduce((n,w)=>n+Number(w.paid_amount||0),0);
    const totalDue=totalAssigned-totalPaid;
-   overlay.innerHTML=`<div class="modal project-details-modal" role="dialog" aria-modal="true" style="width:min(1160px,96vw);max-height:92vh;overflow:auto">
-    <div class="modal-head"><div><h2 style="margin:0">Project Details</h2><small class="muted">${esc(p.project_name||'')}</small></div><button type="button" class="btn ghost" data-project-view-close>✕</button></div>
-    <div class="view-record-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0 20px">
-     ${Object.entries(detailRecord).map(([k,v])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:6px">${esc(labelFor(k))}</div><div style="overflow-wrap:anywhere;line-height:1.5">${valueFor(k,v)}</div></div>`).join('')}
+   const activeObjectTypes=[
+    {name:'Type I',count:'type_i_count',rate:'type_i_rate_bdt',total:'type_i_total_bdt'},
+    {name:'Type II',count:'type_ii_count',rate:'type_ii_rate_bdt',total:'type_ii_total_bdt'},
+    {name:'Type III',count:'type_iii_count',rate:'type_iii_rate_bdt',total:'type_iii_total_bdt'},
+    {name:'Type IV',count:'type_iv_count',rate:'type_iv_rate_bdt',total:'type_iv_total_bdt'},
+    {name:'Type V',count:'type_v_count',rate:'type_v_rate_bdt',total:'type_v_total_bdt'}
+   ].filter(t=>Number(p[t.count]||0)>0||Number(p[t.rate]||0)>0||Number(p[t.total]||0)>0);
+   const overviewHtml=detailFields([
+    ['Project Code','project_code'],['G Code','g_code'],['Project Type','project_type'],['Project From','source_platform'],
+    ['Category','category'],['Client','client_name'],['Project Start Date','start_date','date'],['Project End Date','end_date','date'],
+    ['Payment Timespan','payment_timespan']
+   ]);
+   const pricingHtml=detailFields([
+    ['Project Price (USD)','price_usd','usd'],['Commission','commission_percent','percent'],
+    ['Price After Commission (USD)','price_after_commission_usd','usd'],['Promotion Deduction','deduct_for_promote_percent','percent'],
+    ['Promotion Deducted from Price (USD)','promote_deduct_price_usd','usd'],['Bonus (USD)','bonus_usd','usd',true],
+    ['Bonus After Commission (USD)','bonus_after_commission_usd','usd',true],['Promotion Deducted from Bonus (USD)','promote_deduct_bonus_usd','usd',true],
+    ['USD to BDT Rate','usd_to_bdt_rate'],['Total Project Get (BDT)','total_get_project_bdt','money']
+   ]);
+   const entitlementHtml=detailFields([
+    ['Payment Percentage','payment_percent','percent'],['Payment Should (BDT)','payment_should_bdt','money'],
+    ['Bonus Percentage','bonus_percent','percent',true],['Bonus Should (BDT)','bonus_should_bdt','money',true],
+    ['Main + Bonus Should (BDT)','main_bonus_should_bdt','money']
+   ]);
+   const objectTypeHtml=activeObjectTypes.map(t=>`<div class="pd-object-type"><h4>${t.name}</h4><div class="pd-object-grid">
+     ${detailField('Number of Objects',p[t.count])}
+     ${detailField('Payment Per Object',p[t.rate],'money')}
+     <div class="pd-object-total">${detailField('Total Payment',p[t.total],'money')}</div>
+    </div></div>`).join('');
+   const objectFooterHtml=[
+    detailField('Fixed Payment for Fixed Price Project',p.fixed_payment_bdt,'money',true),
+    detailField('Bonus Payment',p.bonus_payment_bdt,'money',true)
+   ].join('');
+   const projectSummaryHtml=[
+    ['Total Payment (BDT)',advMoney(p.total_payment_bdt)],
+    ['% Provide',`${Number(p.provide_percent||0).toFixed(2)}%`],
+    ['My Income (BDT)',advMoney(p.my_income_bdt)]
+   ].map(([label,value])=>`<div class="pd-summary-card"><div>${label}</div><strong>${value}</strong></div>`).join('');
+   const assignedNamesHtml=workerIds.length?workerIds.map((id,i)=>`<div class="pd-worker-chip"><span>${i+1}</span><strong>${esc(memberName(id))}</strong></div>`).join(''):'<div class="pd-empty">No workers assigned.</div>';
+   const assignedIdsHtml=workerIds.length?workerIds.map((id,i)=>`<div class="pd-worker-chip pd-worker-id"><span>${i+1}</span><code>${esc(id)}</code></div>`).join(''):'<div class="pd-empty">No worker IDs available.</div>';
+   overlay.innerHTML=`<style>
+    .project-details-modal{width:min(1220px,96vw)!important;max-height:92vh;overflow:auto;padding:22px}
+    .pd-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+    .pd-header h2{margin:0 0 5px;font-size:21px;color:#172b4d}
+    .pd-subtitle{color:#64748b;font-size:13px;overflow-wrap:anywhere}
+    .pd-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .pd-serial{display:inline-flex;padding:5px 10px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800}
+    .pd-section{margin:14px 0;padding:16px;border:1px solid #e5eaf2;border-radius:13px;background:#fff}
+    .pd-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px;font-size:15px;color:#172b4d}
+    .pd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:9px}
+    .pd-field{min-width:0;border:1px solid #edf0f5;border-radius:9px;padding:10px 12px;background:#fbfcfe}
+    .pd-label{font-size:10px;letter-spacing:.02em;color:#7b8798;margin-bottom:6px}
+    .pd-value{font-size:14px;color:#1f2937;line-height:1.5;overflow-wrap:anywhere}
+    .pd-field a{color:#2563eb;text-decoration:underline;overflow-wrap:anywhere}
+    .pd-object-section{background:#f8fbff;border-color:#bfdbfe}
+    .pd-object-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+    .pd-object-type{padding:12px;border:1px solid #e5eaf2;border-radius:10px;background:#fff}
+    .pd-object-type h4{margin:0 0 10px;font-size:13px;color:#334155}
+    .pd-object-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .pd-object-total{grid-column:1 / -1;width:70%;justify-self:center;text-align:center}
+    .pd-object-total .pd-field{text-align:center;background:#eff6ff;border-color:#bfdbfe}
+    .pd-object-total .pd-value{font-weight:800}
+    .pd-object-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+    .pd-summary{border:2px solid #bfdbfe;background:#eff6ff}
+    .pd-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .pd-summary-card{padding:14px;border-radius:10px;background:#fff;border:1px solid #dbeafe}
+    .pd-summary-card div{font-size:10px;color:#64748b;margin-bottom:8px}
+    .pd-summary-card strong{display:block;font-size:20px;color:#172b4d;overflow-wrap:anywhere}
+    .pd-workers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .pd-worker-card{border:1px solid #dbe4f0;border-radius:11px;padding:13px;background:#fbfcff}
+    .pd-worker-card h4{font-size:12px;letter-spacing:.04em;color:#64748b;margin:0 0 10px}
+    .pd-worker-list{display:grid;gap:7px}
+    .pd-worker-chip{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;background:#fff;border:1px solid #e8edf5;border-radius:8px}
+    .pd-worker-chip span{flex:0 0 22px;width:22px;height:22px;display:grid;place-items:center;background:#eff6ff;color:#2563eb;border-radius:50%;font-size:10px;font-weight:800}
+    .pd-worker-chip strong{font-size:13px;color:#1f2937;overflow-wrap:anywhere}
+    .pd-worker-id code{font-size:12px;color:#334155;overflow-wrap:anywhere;white-space:normal}
+    .pd-empty{padding:12px;color:#94a3b8;font-size:12px}
+    @media(max-width:700px){.project-details-modal{padding:13px!important}.pd-header{gap:8px}.pd-summary-grid{grid-template-columns:1fr}.pd-workers{grid-template-columns:1fr}.pd-object-footer{grid-template-columns:1fr}.pd-object-total{width:100%}.pd-section{padding:12px}}
+   </style>
+   <div class="modal project-details-modal" role="dialog" aria-modal="true">
+    <div class="pd-header">
+     <div><h2>Project Details</h2><div class="pd-subtitle">${esc(p.project_name||'')}</div>
+      <div class="pd-badges"><span class="pd-serial">${esc(serial)}</span>${status(p.status||'—')}${status(paymentWeather)}</div>
+     </div>
+     <button type="button" class="btn ghost" data-project-view-close aria-label="Close">✕</button>
     </div>
-    <section style="border-top:1px solid var(--line);padding-top:16px">
-     <div class="card-head"><h3 style="margin:0">Project Worker Payments</h3><span>${paymentRows.length} allocations</span></div>
+    <section class="pd-section"><h3 class="pd-section-title">Project Overview</h3><div class="pd-grid">${overviewHtml}${detailField('Platform Link',p.project_link,'url')}${detailField('Related Links',p.related_links)}</div></section>
+    <section class="pd-section"><h3 class="pd-section-title">Price, Commission & Promotion</h3><div class="pd-grid">${pricingHtml}</div></section>
+    <section class="pd-section"><h3 class="pd-section-title">Payment Entitlement</h3><div class="pd-grid">${entitlementHtml}</div></section>
+    <section class="pd-section pd-object-section"><h3 class="pd-section-title">Object Payment <span class="pd-subtitle">${Number(p.total_objects||0).toLocaleString('en-US')} total objects</span></h3>
+     ${objectTypeHtml?`<div class="pd-object-types">${objectTypeHtml}</div>`:'<div class="pd-empty">No object-based payment entries.</div>'}
+     ${objectFooterHtml?`<div class="pd-object-footer">${objectFooterHtml}</div>`:''}
+    </section>
+    <section class="pd-section pd-summary"><h3 class="pd-section-title">Project Financial Summary</h3><div class="pd-summary-grid">${projectSummaryHtml}</div></section>
+    <section class="pd-section"><h3 class="pd-section-title">Assigned Workers</h3><div class="pd-workers">
+     <div class="pd-worker-card"><h4>ASSIGNED WORKER NAMES</h4><div class="pd-worker-list">${assignedNamesHtml}</div></div>
+     <div class="pd-worker-card"><h4>ASSIGNED WORKER IDS</h4><div class="pd-worker-list">${assignedIdsHtml}</div></div>
+    </div></section>
+    <section class="pd-section" style="border-top:3px solid #2563eb"><div class="card-head"><h3 style="margin:0">Project Worker Payments</h3><span>${paymentRows.length} allocations</span></div>
      <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:12px 0">
       <div class="card"><div class="kpi-label">TOTAL ASSIGNED</div><div class="kpi-value">${advMoney(totalAssigned)}</div></div>
       <div class="card"><div class="kpi-label">TOTAL PAID</div><div class="kpi-value">${advMoney(totalPaid)}</div></div>
@@ -257,7 +354,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
       ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${workerDue<=0?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
-     
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
    </div>`;
