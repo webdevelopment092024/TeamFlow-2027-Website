@@ -287,3 +287,25 @@
 .assignment-project-actions-full{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,30px)}
 .assignment-project-actions-full .btn.danger{grid-column:1 / -1;width:100%;background:#fff1f2;color:#c24151;border:1px solid #fbd5da}
 .assignment-project-actions-full .btn.danger:hover{background:#ffe4e6}
+
+/* Multiple Related Links on Project Assignment forms */
+.related-links-field{grid-column:1/-1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fbfcfe}
+.related-links-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.related-links-heading>div{display:flex;flex-direction:column;gap:4px}
+.related-links-heading strong{font-size:12px;color:var(--text)}
+.related-links-heading small{font-size:10px;color:var(--muted)}
+.related-links-heading .btn{white-space:nowrap;font-size:11px;padding:7px 10px}
+.related-links-list{display:grid;gap:8px}
+.related-link-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0}
+.related-link-row input{width:100%;min-width:0}
+.related-link-row .btn{font-size:10px;padding:8px 10px;color:#b94b56;background:#fff1f2}
+.assignment-view-related-links{border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin:14px 0;background:#fff}
+.assignment-related-link-view-list{display:grid;gap:7px}
+.assignment-related-link-view-list a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 11px;border:1px solid #edf0f4;border-radius:9px;background:#fbfcfe;color:#245fc7;font-size:11px;text-decoration:none}
+.assignment-related-link-view-list a span:first-child{overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.assignment-related-link-view-list a span:last-child{white-space:nowrap;font-weight:700}
+@media(max-width:560px){
+ .related-links-heading{align-items:flex-start}
+ .related-link-row{grid-template-columns:minmax(0,1fr) auto}
+ .assignment-related-link-view-list a{align-items:flex-start}
+}
