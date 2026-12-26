@@ -62,7 +62,7 @@ const dateTimeFields=new Set(['created_at','updated_at','submitted_at','reviewed
 function formatFieldValue(key,value){if(dateTimeFields.has(key))return formatDateTimeDisplay(value);if(dateOnlyFields.has(key))return formatDateDisplay(value);return value;}
 function status(v){let c=['completed','paid','approved','done','active'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid'].includes(String(v||'').toLowerCase())?'amber':['overdue','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
 
-function openRecordView(title,row,extra={}){
+async function openRecordView(title,row,extra={}){
  const record={...(row||{}),...extra};
  const labelFor=k=>labels[k]||k.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
  const valueFor=(k,v)=>{
@@ -73,23 +73,35 @@ function openRecordView(title,row,extra={}){
   if(/^https?:\/\//i.test(text))return `<a href="${esc(text)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
   return esc(text).replace(/\n/g,'<br>');
  };
- const fields=Object.entries(record);
+ const fields=Object.entries(record).filter(([k])=>k!=='photo_link');
+ const hasMemberPhoto=!!record.photo_link;
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop open';
  overlay.style.zIndex='12000';
- overlay.innerHTML=`<div class="modal view-record-modal" role="dialog" aria-modal="true" style="width:min(900px,94vw);max-height:88vh;overflow:auto"><div class="modal-head"><h2>${esc(title||'View Details')}</h2><button type="button" class="btn ghost" data-view-close>✕</button></div><div class="view-record-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">${fields.map(([k,v])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:6px">${esc(labelFor(k))}</div><div style="overflow-wrap:anywhere;line-height:1.5">${valueFor(k,v)}</div></div>`).join('')}</div><div class="modal-actions"><button type="button" class="btn primary" data-view-close>Close</button></div></div>`;
+ overlay.innerHTML=`<div class="modal view-record-modal" role="dialog" aria-modal="true" style="width:min(900px,94vw);max-height:88vh;overflow:auto"><div class="modal-head"><h2>${esc(title||'View Details')}</h2><button type="button" class="btn ghost" data-view-close>✕</button></div>${hasMemberPhoto?`<div class="member-photo-view" style="margin-bottom:16px"><img data-member-photo-view alt="Member profile photo" style="display:none;max-width:180px;max-height:180px;object-fit:cover;border-radius:14px;border:1px solid var(--line)"><span class="muted" data-member-photo-loading>Loading member photo…</span></div>`:'' }<div class="view-record-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">${fields.map(([k,v])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:6px">${esc(labelFor(k))}</div><div style="overflow-wrap:anywhere;line-height:1.5">${valueFor(k,v)}</div></div>`).join('')}</div><div class="modal-actions"><button type="button" class="btn primary" data-view-close>Close</button></div></div>`;
  document.body.appendChild(overlay);
  const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
  const onKey=e=>{if(e.key==='Escape')close();};
  overlay.querySelectorAll('[data-view-close]').forEach(b=>b.addEventListener('click',close));
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ if(hasMemberPhoto){
+  const image=overlay.querySelector('[data-member-photo-view]'),loading=overlay.querySelector('[data-member-photo-loading]');
+  const photoPath=String(record.photo_link||'');
+  let photoUrl=/^https?:\/\//i.test(photoPath)?photoPath:null;
+  if(!photoUrl){
+   const {data,error}=await supabase.storage.from('member-photos').createSignedUrl(photoPath,3600);
+   if(!error)photoUrl=data?.signedUrl||null;
+  }
+  if(photoUrl&&image){image.src=photoUrl;image.style.display='block';loading?.remove();}
+  else if(loading)loading.textContent='Member photo is unavailable.';
+ }
  document.addEventListener('keydown',onKey);
 }
 
 function layout(){const [baseTitle,baseSub]=titles[page]||titles.dashboard;const isMember=profile?.role!=='admin';const title=isMember&&page==='dashboard'?'My Overview':baseTitle;const sub=isMember&&page==='dashboard'?'Your personal work and project overview.':baseSub;const memberNavKeys=['dashboard','tasks'];const visibleNav=profile?.role==='admin'?nav:nav.filter(n=>memberNavKeys.includes(n[0])).map(n=>n[0]==='dashboard'?[n[0],'Overview',n[2],n[3]]:n);const workspaceNav=visibleNav.filter(n=>['dashboard','projects','tasks','assignments','deliveries','members','work_logs'].includes(n[0]));const financeNav=visibleNav.filter(n=>['payments','project_payments'].includes(n[0]));document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY FINANCE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#logout').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};$('#close-modal').onclick=$('#cancel-modal').onclick=()=>$('#modal').classList.remove('open');}
-const configs={projects:{table:'projects',title:'Project',fields:[['project_name','Project name','text',true],['project_code','Project code'],['source_platform','Project From','select',true,['Fiverr','Upwork','Freelancer.com','PeoplePerHour','Out Of Marketplace']],['category','Category'],['client_name','Client'],['owner_member_id','Project owner','select',false,[]],['status','Status','select',true,['Planned','Ongoing','On Hold','Completed','Cancelled']],['start_date','Start date','date'],['end_date','End date','date'],['price_usd','Project price (USD)','number'],['price_bdt','Project value (BDT)','number'],['notes','Notes','textarea']]},members:{table:'members',title:'Team member',fields:[['member_id','Member ID','text',true],['full_name','Full name','text',true],['role','Role / occupation'],['district','District'],['phone','Phone'],['email','Email','email'],['bkash_number','bKash number'],['nagad_number','Nagad number'],['status','Member status','select',true,['Active','Inactive','On Leave']],['available_hours','Available hours per day','number']]},tasks:{table:'tasks',title:'Task',fields:[['project_id','Project ID','text',true],['title','Task / deliverable','text',true],['owner_member_id','Owner member ID'],['priority','Priority','select',true,['Critical','High','Normal','Low']],['status','Status','select',true,['Not Started','In Progress','Blocked','Review','Done']],['start_date','Start date','date'],['due_date','Due date','date'],['estimated_hours','Estimated hours','number'],['progress','Progress %','number'],['blocker','Blocker / dependency','textarea']]},assignments:{table:'assignments',title:'Project team member',fields:[['project_id','Project','select',true,[]],['member_id','Team member','select',true,[]],['assigned_date','Assigned date','date'],['due_date','Due date','date'],['agreed_payment','Agreed payment (BDT)','number'],['status','Assignment status','select',true,['Assigned','In Progress','Submitted','Approved','Rejected']],['delivery_status','Individual delivery','select',true,['Pending','Delivered','Approved','Rejected']],['delivered_at','Delivery date','date'],['submission_link','Submission link','url'],['delivery_notes','Delivery notes','textarea'],['notes','Assignment notes','textarea']]},work_logs:{table:'work_logs',title:'Work entry',fields:[['assignment_id','Assignment ID'],['project_id','Project ID'],['member_id','Member ID','text',true],['work_date','Work date','date',true],['category','Work category'],['description','Task / description','textarea',true],['quantity','Quantity','number'],['unit','Unit'],['quality_score','Quality score (1–5)','number'],['approval_status','Approval status','select',true,['Pending','Approved','Rejected']],['rate_bdt','Rate (BDT)','number'],['calculated_pay','Calculated pay (BDT)','number']]},payments:{table:'payments',title:'Payment',fields:[['member_id','Member ID','text',true],['project_id','Project ID'],['payment_date','Payment date','date',true],['payment_type','Payment type','select',true,['Task Payment','Monthly Salary','Bonus','Manager']],['amount','Amount','number',true],['currency','Currency','select',true,['BDT','USD']],['method','Payment method','select',true,['Bank Transfer','bKash','Nagad','Cash']],['transaction_reference','Transaction reference'],['status','Payment status','select',true,['Pending','Paid','Partially Paid','Cancelled']],['notes','Notes','textarea']]},clients:{table:'clients',title:'Client',fields:[['client_name','Client / company name','text',true],['contact_person','Contact person'],['email','Email','email'],['phone','Phone'],['country','Country'],['platform','Platform'],['website','Website','url'],['billing_currency','Billing currency','select',true,['USD','BDT','EUR','GBP']],['payment_terms','Payment terms'],['status','Client status','select',true,['Active','Inactive','Lead']],['notes','Notes','textarea']]}};
+const configs={projects:{table:'projects',title:'Project',fields:[['project_name','Project name','text',true],['project_code','Project code'],['source_platform','Project From','select',true,['Fiverr','Upwork','Freelancer.com','PeoplePerHour','Out Of Marketplace']],['category','Category'],['client_name','Client'],['owner_member_id','Project owner','select',false,[]],['status','Status','select',true,['Planned','Ongoing','On Hold','Completed','Cancelled']],['start_date','Start date','date'],['end_date','End date','date'],['price_usd','Project price (USD)','number'],['price_bdt','Project value (BDT)','number'],['notes','Notes','textarea']]},members:{table:'members',title:'Team member',fields:[['member_id','Member ID','text',true],['full_name','Full name','text',true],['education','Educational Qualification'],['role','Role / occupation'],['district','District'],['phone','Phone'],['whatsapp_number','WhatsApp Number'],['email','Email','email'],['facebook_link','FB ID Link','url'],['bkash_number','bKash number'],['nagad_number','Nagad number'],['upay_number','Upay Number'],['nid_birth_certificate_number','NID / Birth Certificate Number'],['status','Member status','select',true,['Active','Inactive','On Leave']],['available_hours','Available hours per day','number']]},tasks:{table:'tasks',title:'Task',fields:[['project_id','Project ID','text',true],['title','Task / deliverable','text',true],['owner_member_id','Owner member ID'],['priority','Priority','select',true,['Critical','High','Normal','Low']],['status','Status','select',true,['Not Started','In Progress','Blocked','Review','Done']],['start_date','Start date','date'],['due_date','Due date','date'],['estimated_hours','Estimated hours','number'],['progress','Progress %','number'],['blocker','Blocker / dependency','textarea']]},assignments:{table:'assignments',title:'Project team member',fields:[['project_id','Project','select',true,[]],['member_id','Team member','select',true,[]],['assigned_date','Assigned date','date'],['due_date','Due date','date'],['agreed_payment','Agreed payment (BDT)','number'],['status','Assignment status','select',true,['Assigned','In Progress','Submitted','Approved','Rejected']],['delivery_status','Individual delivery','select',true,['Pending','Delivered','Approved','Rejected']],['delivered_at','Delivery date','date'],['submission_link','Submission link','url'],['delivery_notes','Delivery notes','textarea'],['notes','Assignment notes','textarea']]},work_logs:{table:'work_logs',title:'Work entry',fields:[['assignment_id','Assignment ID'],['project_id','Project ID'],['member_id','Member ID','text',true],['work_date','Work date','date',true],['category','Work category'],['description','Task / description','textarea',true],['quantity','Quantity','number'],['unit','Unit'],['quality_score','Quality score (1–5)','number'],['approval_status','Approval status','select',true,['Pending','Approved','Rejected']],['rate_bdt','Rate (BDT)','number'],['calculated_pay','Calculated pay (BDT)','number']]},payments:{table:'payments',title:'Payment',fields:[['member_id','Member ID','text',true],['project_id','Project ID'],['payment_date','Payment date','date',true],['payment_type','Payment type','select',true,['Task Payment','Monthly Salary','Bonus','Manager']],['amount','Amount','number',true],['currency','Currency','select',true,['BDT','USD']],['method','Payment method','select',true,['Bank Transfer','bKash','Nagad','Cash']],['transaction_reference','Transaction reference'],['status','Payment status','select',true,['Pending','Paid','Partially Paid','Cancelled']],['notes','Notes','textarea']]},clients:{table:'clients',title:'Client',fields:[['client_name','Client / company name','text',true],['contact_person','Contact person'],['email','Email','email'],['phone','Phone'],['country','Country'],['platform','Platform'],['website','Website','url'],['billing_currency','Billing currency','select',true,['USD','BDT','EUR','GBP']],['payment_terms','Payment terms'],['status','Client status','select',true,['Active','Inactive','Lead']],['notes','Notes','textarea']]}};
 const columns={projects:['project_name','project_code','source_platform','status','price_usd'],members:['member_id','full_name','role','phone','email','status'],tasks:['title','project_id','owner_member_id','priority','status','due_date','progress'],assignments:['project_id','member_id','assigned_date','due_date','agreed_payment','status'],work_logs:['work_date','member_id','project_id','description','quantity','approval_status','calculated_pay'],payments:['payment_date','member_id','project_id','payment_type','amount','method','status'],clients:['client_name','contact_person','email','platform','status']};
-const labels={project_name:'Project',project_code:'Code',source_platform:'Platform',status:'Status',price_usd:'Price (USD)',member_id:'Member ID',full_name:'Name',role:'Role',phone:'Phone',email:'Email',title:'Task',project_id:'Project ID',owner_member_id:'Owner',priority:'Priority',due_date:'Due date',progress:'Progress',assigned_date:'Assigned',agreed_payment:'Agreed pay',work_date:'Date',description:'Description',quantity:'Qty',approval_status:'Approval',calculated_pay:'Pay (BDT)',payment_date:'Date',payment_type:'Type',amount:'Amount',method:'Method',client_name:'Client',contact_person:'Contact',platform:'Platform'};
+const labels={project_name:'Project',project_code:'Code',source_platform:'Platform',status:'Status',price_usd:'Price (USD)',member_id:'Member ID',full_name:'Name',education:'Educational Qualification',role:'Role',phone:'Phone',whatsapp_number:'WhatsApp Number',email:'Email',facebook_link:'FB ID Link',bkash_number:'bKash Number',nagad_number:'Nagad Number',upay_number:'Upay Number',nid_birth_certificate_number:'NID / Birth Certificate Number',photo_link:'Image',title:'Task',project_id:'Project ID',owner_member_id:'Owner',priority:'Priority',due_date:'Due date',progress:'Progress',assigned_date:'Assigned',agreed_payment:'Agreed pay',work_date:'Date',description:'Description',quantity:'Qty',approval_status:'Approval',calculated_pay:'Pay (BDT)',payment_date:'Date',payment_type:'Type',amount:'Amount',method:'Method',client_name:'Client',contact_person:'Contact',platform:'Platform'};
 async function query(table){let q=supabase.from(table).select('*').order('created_at',{ascending:false}).limit(300);if(profile.role!=='admin'){if(table==='members')q=q.eq('auth_user_id',session.user.id);else if(table==='tasks')q=q.eq('owner_member_id',profile.member_id);else if(['assignments','work_logs','payments'].includes(table))q=q.eq('member_id',profile.member_id);else if(table==='projects'){}else q=q.limit(0);}const {data,error}=await q;if(error)throw error;return data||[];}
 function recordKey(table){return ({projects:'id',members:'member_id',tasks:'task_id',assignments:'assignment_id',work_logs:'work_entry_id',payments:'payment_id',clients:'client_id'})[table];}
 function deleteCell(table,row){const key=recordKey(table),value=row?.[key],view=`<button class="btn ghost" data-view-record="${esc(table)}" data-view-id="${esc(value??'')}" data-view-key="${esc(key)}">View</button>`;if(profile?.role!=='admin')return `<td>${view}</td>`;return `<td>${view} <button class="btn ghost" data-edit-record="${esc(table)}" data-edit-id="${esc(value??'')}">Edit</button> <button class="btn danger" data-delete-record="${esc(table)}" data-delete-id="${esc(value??'')}" data-delete-key="${esc(key)}">Delete</button></td>`;}
@@ -1272,6 +1284,7 @@ async function memberOverview(memberId){
 }
 async function openForm(cfg,editRow=null){
  $('#modal-title').textContent=(editRow?'Edit ':'Add ')+cfg.title;
+ const recordModal=$('#modal').querySelector('.modal');if(recordModal)recordModal.style.width=page==='members'?'min(900px,100%)':'';
  let projectOpts=[],memberOpts=[];
  if(page==='projects'||page==='assignments'){
    const mr=await supabase.from('members').select('member_id,full_name,status').order('full_name');
@@ -1283,7 +1296,8 @@ async function openForm(cfg,editRow=null){
    if(pr.error){$('#form-message').textContent=pr.error.message;return;}
    projectOpts=(pr.data||[]).map(p=>({value:p.project_id,label:`${p.project_name} (${p.project_code||p.project_id})`}));
  }
- $('#form-fields').innerHTML=cfg.fields.map(([key,label,type='text',required=false,opts])=>{
+ const memberPhotoMarkup=page==='members'?`<div class="member-photo-field wide"><div><strong>Image</strong><small class="muted" style="display:block">Upload member profile photo. JPG, PNG, WEBP or GIF; max 5 MB.</small></div><div class="member-photo-field-control"><img id="member-photo-preview" alt="Member photo preview" style="display:none"><div><input id="member-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><input type="hidden" name="photo_link" value="${esc(editRow?.photo_link||'')}"><small class="muted" id="member-photo-status">${editRow?.photo_link?'Current image saved. Choose a new image to replace it.':'No image selected.'}</small></div></div></div>`:'';
+ $('#form-fields').innerHTML=memberPhotoMarkup+cfg.fields.map(([key,label,type='text',required=false,opts])=>{
    if(page==='projects'&&key==='owner_member_id')return `<label>${label}<select name="owner_member_id"><option value="">No project owner</option>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.owner_member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='project_id')return `<label>${label}<select name="project_id" required><option value="">Select project…</option>${projectOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.project_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='member_id'&&editRow)return `<label class="wide">${label}<select name="member_id" required>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${String(editRow.member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
@@ -1292,6 +1306,25 @@ async function openForm(cfg,editRow=null){
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(val)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3">${esc(val)}</textarea>`:`<input name="${key}" type="${type}" value="${esc(val)}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
  enhanceDateInputs($('#record-form'));
+ if(page==='members'){
+  const preview=$('#member-photo-preview'),statusEl=$('#member-photo-status'),fileInput=$('#member-photo-file');
+  const existingPhoto=String(editRow?.photo_link||'');
+  if(existingPhoto){
+   let previewUrl=/^https?:\/\//i.test(existingPhoto)?existingPhoto:null;
+   if(!previewUrl){
+    const {data,error}=await supabase.storage.from('member-photos').createSignedUrl(existingPhoto,3600);
+    if(!error)previewUrl=data?.signedUrl||null;
+   }
+   if(previewUrl){preview.src=previewUrl;preview.style.display='block';}
+  }
+  fileInput.addEventListener('change',()=>{
+   const file=fileInput.files?.[0];
+   if(!file){statusEl.textContent=existingPhoto?'Current image saved.':'No image selected.';return;}
+   if(!file.type.startsWith('image/')){fileInput.value='';statusEl.textContent='Please choose an image file.';return;}
+   if(file.size>5*1024*1024){fileInput.value='';statusEl.textContent='Image must be 5 MB or smaller.';return;}
+   preview.src=URL.createObjectURL(file);preview.style.display='block';statusEl.textContent=`Selected: ${file.name}`;
+  });
+ }
  const memberPicker=document.querySelector('.member-multi');
  if(memberPicker){
    const summary=memberPicker.querySelector('[data-member-summary]');
@@ -1300,10 +1333,31 @@ async function openForm(cfg,editRow=null){
  }
  $('#form-message').textContent='';$('#modal').classList.add('open');
  $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
+  let uploadedMemberPhotoPath=null;
+  if(page==='members'){
+   const file=$('#member-photo-file')?.files?.[0];
+   if(file){
+    if(!file.type.startsWith('image/')){$('#form-message').textContent='Please select a valid image file.';return;}
+    if(file.size>5*1024*1024){$('#form-message').textContent='Member image must be 5 MB or smaller.';return;}
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const photoMemberId=String(data.member_id||editRow?.member_id||'member').replace(/[^a-zA-Z0-9_-]/g,'_');
+    const photoPath=`${photoMemberId}/${Date.now()}-${safeName}`;
+    const {data:uploadData,error:uploadError}=await supabase.storage.from('member-photos').upload(photoPath,file,{upsert:false,contentType:file.type});
+    if(uploadError){$('#form-message').textContent=uploadError.message;return;}
+    uploadedMemberPhotoPath=uploadData?.path||photoPath;
+    data.photo_link=uploadedMemberPhotoPath;
+   }
+  }
    if(editRow){
      const key=recordKey(cfg.table);
      const {error}=await supabase.from(cfg.table).update(data).eq(key,editRow[key]);
-     if(error){$('#form-message').textContent=error.message;return;}
+     if(error){
+      if(uploadedMemberPhotoPath)await supabase.storage.from('member-photos').remove([uploadedMemberPhotoPath]);
+      $('#form-message').textContent=error.message;return;
+     }
+     if(page==='members'&&uploadedMemberPhotoPath&&editRow.photo_link&&!/^https?:\/\//i.test(String(editRow.photo_link))&&editRow.photo_link!==uploadedMemberPhotoPath){
+      await supabase.storage.from('member-photos').remove([String(editRow.photo_link)]);
+     }
    }else if(page==='assignments'){
      const selectedMemberIds=formData.getAll('member_id').filter(Boolean);
      if(!selectedMemberIds.length){$('#form-message').textContent='Select at least one team member.';return;}
@@ -1312,7 +1366,10 @@ async function openForm(cfg,editRow=null){
      const rows=selectedMemberIds.map(member_id=>({...data,member_id}));
      const {error}=await supabase.from(cfg.table).insert(rows);if(error){$('#form-message').textContent=error.message;return;}
    }else{
-     const {error}=await supabase.from(cfg.table).insert(data);if(error){$('#form-message').textContent=error.message;return;}
+     const {error}=await supabase.from(cfg.table).insert(data);if(error){
+      if(uploadedMemberPhotoPath)await supabase.storage.from('member-photos').remove([uploadedMemberPhotoPath]);
+      $('#form-message').textContent=error.message;return;
+     }
    }
    $('#modal').classList.remove('open');await records();
  };
