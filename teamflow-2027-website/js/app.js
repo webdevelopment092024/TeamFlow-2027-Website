@@ -91,7 +91,7 @@ async function advancedProjects(){
  const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[];window.__rows=projects;
  const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>members.find(m=>m.member_id===id)?.full_name||id||'—';
   const serialForYear=year=>{const re=new RegExp('^'+year+'-(\\d+)$');const seq=projects.map(p=>String(p.project_id||'').match(re)).filter(Boolean).reduce((n,m)=>Math.max(n,Number(m[1])||0),0)+1;return `${year}-${String(seq).padStart(2,'0')}`;};
-  const dateYear=value=>{const raw=String(value||'');let m=raw.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);if(m)return Number(m[3]);m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);if(m)return Number(m[1]);return new Date().getFullYear();};
+  const dateYear=value=>{const raw=String(value||'').trim();if(raw.includes('/')){const p=raw.split('/');if(p.length===3&&p[2].length===4&&p.every(Boolean))return Number(p[2]);}if(raw.includes('-')){const y=Number(raw.slice(0,4));if(Number.isFinite(y)&&y>0)return y;}return new Date().getFullYear();};
 const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'Cancelled':4};
   const renderRows=list=>{
    const ordered=[...list].sort((a,b)=>{
