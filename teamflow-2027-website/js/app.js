@@ -60,7 +60,7 @@ function enhanceDateInputs(root=document){
 const dateOnlyFields=new Set(['start_date','end_date','assigned_date','due_date','delivered_at','work_date','payment_date','fund_clearance_date','withdrawing_date','join_date']);
 const dateTimeFields=new Set(['created_at','updated_at','submitted_at','reviewed_at']);
 function formatFieldValue(key,value){if(dateTimeFields.has(key))return formatDateTimeDisplay(value);if(dateOnlyFields.has(key))return formatDateDisplay(value);return value;}
-function status(v){let c=['completed','paid','approved','done','active'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid'].includes(String(v||'').toLowerCase())?'amber':['overdue','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
+function status(v){let c=['completed','paid','approved','done','active','delivered'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid','partially delivered','in revision'].includes(String(v||'').toLowerCase())?'amber':['overdue','late delivery','revision late','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
 
 async function openRecordView(title,row,extra={}){
  const record={...(row||{}),...extra};
@@ -1124,7 +1124,12 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const nextProjectSerial=edit&&!yearChanged&&currentSerial?edit.project_id:serialForYear(selectedYear,edit?.id||null);
    const oldProjectRefs=edit?[edit.project_id,edit.project_code].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
    payload.project_id=nextProjectSerial;
-   payload.project_code=payload.project_code||edit?.project_code||payload.project_id;
+   payload.project_code=String(payload.project_code||edit?.project_code||payload.project_id).trim();
+   if(!payload.project_code){msg.textContent='Project Code is required and must be unique.';return;}
+   const {data:existingCodes,error:existingCodesError}=await supabase.from('projects').select('id,project_code');
+   if(existingCodesError){msg.textContent=`Could not verify Project Code uniqueness: ${existingCodesError.message}`;return;}
+   const duplicateCode=(existingCodes||[]).find(p=>String(p.id)!==String(edit?.id||'')&&String(p.project_code||'').trim().toLowerCase()===payload.project_code.toLowerCase());
+   if(duplicateCode){msg.textContent=`Project Code "${payload.project_code}" is already used by another project. Enter a unique Project Code.`;return;}
    payload.status=payload.status||edit?.status||'Planned';
    msg.textContent='Saving project…';let saved;
    if(edit){
@@ -1232,9 +1237,16 @@ function startAssignmentCountdowns(){
     const phase=el.dataset.phase;
     const expiredLabel=phase==='revision'?'Revision Late':'Late Delivery';
     const assignmentId=el.dataset.assignmentId;
+    const projectGroup=el.dataset.projectGroup;
     el.outerHTML=`<span class="pill red">${expiredLabel}</span>`;
-    const statusCell=assignmentId?document.querySelector(`[data-assignment-status="${assignmentId}"]`):null;
-    if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
+    if(assignmentId){
+     const statusCell=document.querySelector(`[data-assignment-status="${assignmentId}"]`);
+     if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
+    }
+    if(projectGroup){
+     const statusCell=[...document.querySelectorAll('[data-project-status]')].find(x=>x.dataset.projectStatus===projectGroup);
+     if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
+    }
     return;
    }
    const seconds=Math.floor(left/1000),days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
@@ -1246,32 +1258,40 @@ function startAssignmentCountdowns(){
  if(window.__teamflowAssignmentClock)clearInterval(window.__teamflowAssignmentClock);
  window.__teamflowAssignmentClock=setInterval(render,1000);
 }
-async function setAssignmentDeadline(assignmentId,deadline,phase='delivery',revisionCount=0){
- const patch=phase==='revision'
-  ? {delivery_stage:'revision',revision_deadline_at:deadline,delivery_status:'Pending',delivered_at:null,revision_count:revisionCount+1}
-  : {delivery_stage:'delivery',delivery_deadline_at:deadline,revision_deadline_at:null,delivery_status:'Pending',delivered_at:null};
- const {error}=await supabase.from('assignments').update(patch).eq('assignment_id',assignmentId);
+async function setAssignmentDeadline(projectId,deadline,phase='delivery'){
+ const {data:groupRows,error:groupError}=await supabase.from('assignments')
+  .select('assignment_id,revision_count').eq('project_id',projectId);
+ if(groupError){alert(groupError.message);return false;}
+ if(!groupRows?.length){alert('No assignments were found for this project.');return false;}
+ let patch;
+ if(phase==='revision'){
+  const nextRevision=Math.max(0,...groupRows.map(x=>Number(x.revision_count||0)))+1;
+  patch={delivery_stage:'revision',revision_deadline_at:deadline,delivery_status:'Pending',delivered_at:null,revision_count:nextRevision};
+ }else{
+  patch={delivery_stage:'delivery',delivery_deadline_at:deadline,revision_deadline_at:null};
+ }
+ const {error}=await supabase.from('assignments').update(patch).eq('project_id',projectId);
  if(error){alert(error.message);return false;}
  return true;
 }
-async function promptAssignmentDeadline(a,phase='delivery'){
- const current=phase==='revision'?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date);
+async function promptAssignmentDeadline(projectId,groupRows,phase='delivery'){
+ const current=(groupRows||[]).map(a=>phase==='revision'?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date)).filter(Boolean).sort()[0];
  const d=current?new Date(current):new Date(Date.now()+24*60*60*1000);
  const local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
- const value=prompt(phase==='revision'?'Set revision deadline (YYYY-MM-DDTHH:MM). You can extend or reduce it.':'Set new delivery deadline (YYYY-MM-DDTHH:MM). You can extend or reduce it.',local);
+ const value=prompt(phase==='revision'?'Set the shared revision deadline (YYYY-MM-DDTHH:MM) for all members on this project:':'Set the shared project delivery deadline (YYYY-MM-DDTHH:MM) for all members on this project:',local);
  if(value===null)return;
  const parsed=new Date(value);
  if(Number.isNaN(parsed.getTime())){alert('Please enter a valid date and time.');return;}
- if(await setAssignmentDeadline(a.assignment_id,parsed.toISOString(),phase))await records();
+ if(await setAssignmentDeadline(projectId,parsed.toISOString(),phase))await records();
 }
-async function markAssignmentRevision(a){
+async function markAssignmentRevision(projectId){
  const defaultDate=new Date(Date.now()+24*60*60*1000);
  const local=new Date(defaultDate.getTime()-defaultDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
- const value=prompt('Set the new revision deadline (YYYY-MM-DDTHH:MM):',local);
+ const value=prompt('Set the shared revision deadline (YYYY-MM-DDTHH:MM) for all members on this project:',local);
  if(value===null)return;
  const parsed=new Date(value);
  if(Number.isNaN(parsed.getTime())){alert('Please enter a valid date and time.');return;}
- if(await setAssignmentDeadline(a.assignment_id,parsed.toISOString(),'revision',Number(a.revision_count||0)))await records();
+ if(await setAssignmentDeadline(projectId,parsed.toISOString(),'revision'))await records();
 }
 
 async function records(){
@@ -1292,6 +1312,7 @@ async function records(){
  }
  const projectName=id=>projects.find(p=>String(p.project_id)===String(id))?.project_name||id||'—';
  const memberName=id=>members.find(m=>String(m.member_id)===String(id))?.full_name||id||'—';
+ if(page==='assignments')rows.forEach(a=>{const p=projects.find(x=>String(x.project_id)===String(a.project_id));a._project_name=p?.project_name||'';a._project_code=p?.project_code||'';a._member_name=memberName(a.member_id);});
  const pct=p=>{const a=assignments.filter(x=>String(x.project_id)===String(p.project_id));const delivered=a.filter(x=>['Delivered','Approved'].includes(x.delivery_status)).length;return {total:a.length,delivered,pct:a.length?Math.round(delivered/a.length*100):0};};
  if(page==='members'){
    const overviewId=new URLSearchParams(location.search).get('member');
@@ -1333,7 +1354,7 @@ async function records(){
 
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Project Owner</th><th>Assigned Members</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const assigned=assignments.filter(a=>String(a.project_id)===String(p.project_id));const names=assigned.map(a=>memberName(a.member_id)).filter(Boolean);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status(p.status||'—')}</td><td>${esc(p.price_usd??'—')}</td><td>${esc(members.find(m=>String(m.member_id)===String(p.owner_member_id))?.full_name||'—')}</td><td>${names.length?names.map(esc).join(', '):'<span class="muted">No one has been assigned yet.</span>'}</td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
   const assignmentTable=arr=>{
-   if(!arr.length)return '<div class="empty">No team assignments yet. Add a member to a project to begin tracking delivery.</div>';
+   if(!arr.length)return '<div class="empty">No project assignments yet. Select Add new to assign a project to one or more members.</div>';
    const groups=new Map();
    arr.forEach(a=>{
     const projectKey=String(a.project_id||'').trim()||`__unlinked_${a.assignment_id}`;
@@ -1343,33 +1364,61 @@ async function records(){
    const grouped=[...groups.entries()].map(([key,items])=>({
     key,items:items.sort((a,b)=>String(memberName(a.member_id)).localeCompare(String(memberName(b.member_id))))
    })).sort((a,b)=>String(projectName(a.key)).localeCompare(String(projectName(b.key))));
-   const memberCell=(a,content)=>`<div class="assignment-member-line" data-assignment-line="${esc(a.assignment_id)}">${content}</div>`;
+   const displayDate=raw=>raw?formatDateDisplay(raw):'—';
    return `<div class="table-wrap assignment-project-table-wrap"><table class="assignment-project-table">
-    <thead><tr><th>Project</th><th>Team Members</th><th>Assigned Date</th><th>Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
+    <thead><tr><th>Project</th><th>Project ID</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
     <tbody>${grouped.map(group=>{
-     const items=group.items,first=items[0],displayProject=projectName(first.project_id),projectCount=items.length;
-     const stack=(renderItem)=>`<div class="assignment-project-stack">${items.map(a=>memberCell(a,renderItem(a))).join('')}</div>`;
+     const items=group.items,first=items[0],project=projects.find(p=>String(p.project_id)===String(first.project_id));
+     const projectId=project?.project_id||first.project_id||'—';
+     const projectCode=project?.project_code||'—';
+     const memberNames=[...new Set(items.map(a=>memberName(a.member_id)).filter(Boolean))];
+     const memberIds=[...new Set(items.map(a=>String(a.member_id||'')).filter(Boolean))];
+     const assignedDates=items.map(a=>a.assigned_date).filter(Boolean).sort();
+     const assignedDate=assignedDates[0]||null;
+     const inRevision=items.some(a=>a.delivery_stage==='revision');
+     const deadlineValues=items.map(a=>inRevision?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date)).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b);
+     const commonDeadline=deadlineValues[0]||null;
+     const allDelivered=items.every(a=>['Delivered','Approved'].includes(a.delivery_status));
+     const deliveredCount=items.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
+     const groupStatus=allDelivered?'Delivered':inRevision?'In Revision':commonDeadline&&commonDeadline.getTime()<Date.now()?'Late Delivery':deliveredCount?'Partially Delivered':items.every(a=>a.delivery_status==='Rejected')?'Rejected':'Pending';
+     const latestDelivery=items.map(a=>a.delivered_at).filter(Boolean).sort().at(-1)||null;
+     const submissions=items.filter(a=>a.submission_link).map(a=>({name:memberName(a.member_id),url:a.submission_link}));
+     const countdown=allDelivered?'<span class="pill green">Completed</span>':!commonDeadline?'<span class="muted">Deadline not set</span>':(()=>{
+      const remaining=commonDeadline.getTime()-Date.now();
+      if(remaining<=0)return `<span class="pill red">${inRevision?'Revision Late':'Late Delivery'}</span>`;
+      return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
+     })();
+     const submissionCell=submissions.length?`<div class="assignment-submission-links">${submissions.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(', ')}</div>`:'—';
+     const actionCell=profile?.role==='admin'&&first.project_id?`<div class="assignment-project-actions"><button class="btn ghost" data-project-deadline="${esc(first.project_id)}">Adjust Time</button><button class="btn ghost" data-project-revision="${esc(first.project_id)}">In Revision</button></div>`:'—';
      return `<tr>
-      <td class="assignment-project-name"><strong>${esc(displayProject)}</strong><small>${projectCount} assigned member${projectCount===1?'':'s'}</small></td>
-      <td>${stack(a=>`<span class="assignment-member-name" title="${esc(memberName(a.member_id))}">${esc(memberName(a.member_id))}</span>`)}</td>
-      <td>${stack(a=>esc(formatDateDisplay(a.assigned_date)))}</td>
-      <td>${stack(a=>esc(a.delivery_stage==='revision'?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):formatDateDisplay(a.due_date)))}</td>
-      <td>${stack(a=>assignmentClockMarkup(a))}</td>
-      <td>${stack(a=>`<span data-assignment-status="${esc(a.assignment_id)}">${status(a.delivery_stage==='revision'?'In Revision':a.delivery_status==='Delivered'||a.delivery_status==='Approved'?'Delivered':(assignmentDeadline(a)&&assignmentDeadline(a).getTime()<Date.now()?'Late Delivery':a.delivery_status||'Pending'))}</span>`)}</td>
-      <td>${stack(a=>esc(formatDateDisplay(a.delivered_at)))}</td>
-      ${profile?.role==='admin'?`<td>${stack(a=>a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Open link ↗</a>`:'—')}</td>
-       <td>${stack(a=>`<div class="assignment-actions"><button class="btn ghost" data-assignment-deadline="${esc(a.assignment_id)}">Adjust time</button><button class="btn ghost" data-assignment-revision="${esc(a.assignment_id)}">In Revision</button><button class="btn ghost" data-edit-record="assignments" data-edit-id="${esc(a.assignment_id)}">Edit</button><button class="btn danger" data-delete-record="assignments" data-delete-id="${esc(a.assignment_id)}" data-delete-key="assignment_id">Delete</button></div>`)}</td>`:''}
+      <td class="assignment-project-name"><strong title="${esc(project?.project_name||projectName(first.project_id))}">${esc(project?.project_name||projectName(first.project_id))}</strong></td>
+      <td>${esc(projectId)}</td>
+      <td>${esc(projectCode)}</td>
+      <td class="assignment-member-list" title="${esc(memberNames.join(', '))}">${esc(memberNames.join(', ')||'—')}</td>
+      <td class="assignment-member-ids" title="${esc(memberIds.join(', '))}">${esc(memberIds.join(', ')||'—')}</td>
+      <td>${esc(displayDate(assignedDate))}</td>
+      <td>${esc(commonDeadline?formatDateTimeDisplay(commonDeadline.toISOString()):'—')}</td>
+      <td>${countdown}</td>
+      <td><span data-project-status="${esc(first.project_id||'')}">${status(groupStatus)}</span></td>
+      <td>${esc(displayDate(latestDelivery))}</td>
+      ${profile?.role==='admin'?`<td>${submissionCell}</td><td>${actionCell}</td>`:''}
      </tr>`;
     }).join('')}</tbody>
    </table></div>`;
   };
- const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
+  const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
  $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Assigned Projects</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td>Assigned</td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
-  const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-assignment-deadline]').forEach(b=>b.onclick=()=>{const a=rows.find(x=>String(x.assignment_id)===String(b.dataset.assignmentDeadline));if(a)promptAssignmentDeadline(a,a.delivery_stage==='revision'?'revision':'delivery');});
-  const bindAssignmentRevisionButtons=()=>document.querySelectorAll('[data-assignment-revision]').forEach(b=>b.onclick=()=>{const a=rows.find(x=>String(x.assignment_id)===String(b.dataset.assignmentRevision));if(a)markAssignmentRevision(a);});
+  const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
+   const projectId=String(b.dataset.projectDeadline),groupRows=rows.filter(x=>String(x.project_id)===projectId);
+   if(groupRows.length)promptAssignmentDeadline(projectId,groupRows,groupRows.some(a=>a.delivery_stage==='revision')?'revision':'delivery');
+  });
+  const bindAssignmentRevisionButtons=()=>document.querySelectorAll('[data-project-revision]').forEach(b=>b.onclick=()=>{
+   const projectId=String(b.dataset.projectRevision);
+   if(rows.some(x=>String(x.project_id)===projectId))markAssignmentRevision(projectId);
+  });
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
@@ -1446,16 +1495,21 @@ async function openForm(cfg,editRow=null){
    memberOpts=(mr.data||[]).map(m=>({value:m.member_id,label:`${m.full_name} (${m.member_id})${m.status==='Inactive'?' — Inactive':''}`}));
  }
  if(page==='assignments'){
-   const pr=await supabase.from('projects').select('project_id,project_name,project_code').order('created_at',{ascending:false});
+   const [pr,assignedGroups]=await Promise.all([
+    supabase.from('projects').select('project_id,project_name,project_code').order('created_at',{ascending:false}),
+    supabase.from('assignments').select('project_id').eq('is_project_assignment_owner',true)
+   ]);
    if(pr.error){$('#form-message').textContent=pr.error.message;return;}
-   projectOpts=(pr.data||[]).map(p=>({value:p.project_id,label:`${p.project_name} (${p.project_code||p.project_id})`}));
- }
+   if(assignedGroups.error){$('#form-message').textContent=assignedGroups.error.message;return;}
+   const assignedProjectIds=new Set((assignedGroups.data||[]).map(x=>String(x.project_id||'')));
+   projectOpts=(pr.data||[]).filter(p=>(editRow&&String(p.project_id)===String(editRow.project_id))||!assignedProjectIds.has(String(p.project_id))).map(p=>({value:p.project_id,label:`${p.project_name} (${p.project_id} · ${p.project_code||'No Code'})`}));
+  }
  const memberPhotoMarkup=page==='members'?`<div class="member-photo-field wide"><div><strong>Image</strong><small class="muted" style="display:block">Upload member profile photo. JPG, PNG, WEBP or GIF; max 10 MB. Auto-resized to 512 × 512.</small></div><div class="member-photo-field-control"><img id="member-photo-preview" alt="Member photo preview" style="display:none"><div><input id="member-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><input type="hidden" name="photo_link" value="${esc(editRow?.photo_link||'')}"><small class="muted" id="member-photo-status">${editRow?.photo_link?'Current image saved. Choose a new image to replace it.':'No image selected.'}</small></div></div></div>`:'';
  $('#form-fields').innerHTML=memberPhotoMarkup+cfg.fields.map(([key,label,type='text',required=false,opts])=>{
    if(page==='projects'&&key==='owner_member_id')return `<label>${label}<select name="owner_member_id"><option value="">No project owner</option>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.owner_member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='project_id')return `<label>${label}<select name="project_id" required><option value="">Select project…</option>${projectOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.project_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='member_id'&&editRow)return `<label class="wide">${label}<select name="member_id" required>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${String(editRow.member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
-   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<details class="member-multi" style="position:relative"><summary class="member-multi-summary" style="list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:white;color:var(--text);display:flex;justify-content:space-between;align-items:center"><span data-member-summary>Select team members…</span><span aria-hidden="true">▾</span></summary><div class="member-multi-options" style="position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:220px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(15,23,42,.14)">${memberOpts.map(o=>`<label style="display:flex;gap:9px;align-items:center;padding:8px 6px;cursor:pointer;font-weight:400"><input type="checkbox" name="member_id" value="${esc(o.value)}" style="width:auto;margin:0"><span>${esc(o.label)}</span></label>`).join('')}</div></details><small class="muted">Choose one or more members. Selected members will appear in this field; each gets an individual assignment.</small></label>`;
+   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<details class="member-multi" style="position:relative"><summary class="member-multi-summary" style="list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:white;color:var(--text);display:flex;justify-content:space-between;align-items:center"><span data-member-summary>Select team members…</span><span aria-hidden="true">▾</span></summary><div class="member-multi-options" style="position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:220px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(15,23,42,.14)">${memberOpts.map(o=>`<label style="display:flex;gap:9px;align-items:center;padding:8px 6px;cursor:pointer;font-weight:400"><input type="checkbox" name="member_id" value="${esc(o.value)}" style="width:auto;margin:0"><span>${esc(o.label)}</span></label>`).join('')}</div></details><small class="muted">Choose all members for this project now. A project can only be assigned once; each selected member is linked under the same project assignment.</small></label>`;
    const rawVal=editRow?.[key]??'';const val=type==='datetime-local'&&rawVal?(()=>{const d=new Date(rawVal);return Number.isNaN(d.getTime())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);})():rawVal;
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(val)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3">${esc(val)}</textarea>`:`<input name="${key}" type="${type}" value="${esc(val)}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
@@ -1519,11 +1573,15 @@ async function openForm(cfg,editRow=null){
       await supabase.storage.from('member-photos').remove([String(editRow.photo_link)]);
      }
    }else if(page==='assignments'){
-     const selectedMemberIds=formData.getAll('member_id').filter(Boolean);
+     const selectedMemberIds=[...new Set(formData.getAll('member_id').filter(Boolean).map(String))];
      if(!selectedMemberIds.length){$('#form-message').textContent='Select at least one team member.';return;}
+     if(!data.project_id){$('#form-message').textContent='Select a project.';return;}
+     const {data:existingGroup,error:existingGroupError}=await supabase.from('assignments').select('assignment_id').eq('project_id',data.project_id).eq('is_project_assignment_owner',true).limit(1);
+     if(existingGroupError){$('#form-message').textContent=existingGroupError.message;return;}
+     if((existingGroup||[]).length){$('#form-message').textContent='This project has already been assigned. A project can be assigned only once; add all required members in the same assignment.';return;}
      delete data.member_id;
      if(data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
-     const rows=selectedMemberIds.map(member_id=>({...data,member_id,delivery_stage:'delivery'}));
+     const rows=selectedMemberIds.map((member_id,index)=>({...data,member_id,delivery_stage:'delivery',is_project_assignment_owner:index===0}));
      const {error}=await supabase.from(cfg.table).insert(rows);if(error){$('#form-message').textContent=error.message;return;}
    }else{
      const {error}=await supabase.from(cfg.table).insert(data);if(error){
