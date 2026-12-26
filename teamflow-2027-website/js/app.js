@@ -1318,7 +1318,6 @@ async function openProjectAssignmentView(projectId){
  overlay.innerHTML=`<section class="modal assignment-project-view-modal" role="dialog" aria-modal="true">
   <div class="modal-head"><div><h2>Project Assignment Details</h2><p class="muted">${esc(project?.project_name||projectId)}</p></div><button type="button" class="btn ghost" data-close>✕</button></div>
   <div class="assignment-view-summary">
-   <div><span>Project ID</span><strong>${esc(project?.project_id||projectId)}</strong></div>
    <div><span>Project Code</span><strong>${esc(project?.project_code||'—')}</strong></div>
    <div><span>Assigned Members</span><strong>${assignmentRows.length}</strong></div>
    <div><span>Delivery Status</span><strong>${status(groupStatus)}</strong></div>
