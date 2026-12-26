@@ -29,3 +29,15 @@
 .adv-cell-actions{display:flex;align-items:center;justify-content:flex-start;gap:5px;overflow:visible;white-space:nowrap}
 .adv-cell-actions .btn{flex:0 0 auto;white-space:nowrap}
 .adv-project-register-table td:first-child .adv-cell-scroll{display:none}
+
+
+/* Team Member extended profile form and photo preview */
+.member-photo-field{grid-column:1/-1;display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.3fr);gap:16px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.member-photo-field-copy{display:flex;flex-direction:column;gap:5px}
+.member-photo-field-copy strong,.member-photo-field>div>strong{font-size:13px;color:var(--text)}
+.member-photo-field-control{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;min-width:0}
+.member-photo-field-control img{width:104px;height:104px;object-fit:cover;border:1px solid var(--line);border-radius:12px;background:white}
+.member-photo-field-control input[type=file]{width:100%;max-width:100%;font-size:12px}
+.member-photo-field-control small{display:block;margin-top:6px}
+.member-photo-view img{display:block}
+@media(max-width:640px){.member-photo-field{grid-template-columns:1fr}.member-photo-field-control{grid-template-columns:88px minmax(0,1fr)}.member-photo-field-control img{width:88px;height:88px}}
