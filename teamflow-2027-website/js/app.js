@@ -185,19 +185,57 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    overlay.querySelectorAll('[data-project-paid]').forEach(b=>b.onclick=async()=>{
     const row=paymentRows.find(w=>String(w.id)===String(b.dataset.projectPaid));
     if(!row)return;
-    const next=prompt(`Paid amount so far (BDT). Due: ${(Number(row.assigned_amount||0)-Number(row.paid_amount||0)).toFixed(2)}`,String(row.paid_amount||0));
-    if(next===null)return;
-    const amount=Number(next);
-    if(!Number.isFinite(amount)||amount<0||amount>Number(row.assigned_amount||0)){
-     alert('Enter a valid amount between 0 and the assigned amount.');
-     return;
-    }
-    b.disabled=true;
-    b.textContent='Saving…';
-    const {error}=await supabase.from('project_worker_payments').update({paid_amount:amount}).eq('id',row.id);
-    if(error){alert(error.message);b.disabled=false;b.textContent='Update Paid';return;}
-    row.paid_amount=amount;
-    render();
+    const assigned=Number(row.assigned_amount||0),previous=Number(row.paid_amount||0),due=assigned-previous;
+    const paymentBackdrop=document.createElement('div');
+    paymentBackdrop.className='modal-backdrop open';
+    paymentBackdrop.style.zIndex='13000';
+    paymentBackdrop.innerHTML=`<div class="modal paid-update-modal" role="dialog" aria-modal="true" style="width:min(520px,94vw);max-height:90vh;overflow:auto">
+     <div class="modal-head"><div><h2 style="margin:0">Update Worker Payment</h2><small class="muted">${esc(memberName(row.member_id))} · ${esc(row.member_id)}</small></div><button type="button" class="btn ghost" data-paid-close>✕</button></div>
+     <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0">
+      <div class="card"><div class="kpi-label">ASSIGNED</div><div class="kpi-value" style="font-size:18px">${advMoney(assigned)}</div></div>
+      <div class="card"><div class="kpi-label">PREVIOUSLY PAID</div><div class="kpi-value" style="font-size:18px">${advMoney(previous)}</div></div>
+      <div class="card"><div class="kpi-label">DUE</div><div class="kpi-value" style="font-size:18px">${advMoney(due)}</div></div>
+     </div>
+     <form id="paid-update-form">
+      <label>New Total Paid Amount (BDT)<input id="paid-update-amount" name="paid_amount" type="number" min="0" max="${assigned}" step="0.01" value="${previous.toFixed(2)}" required></label>
+      <small class="muted">Enter the total amount paid to this worker so far, not just the latest installment.</small>
+      <div class="notice" id="paid-update-preview" style="margin-top:12px">Remaining Due: ${advMoney(due)}</div>
+      <p class="form-message" id="paid-update-message"></p>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-paid-close>Cancel</button><button type="submit" class="btn primary" id="paid-update-save">Save Payment</button></div>
+     </form>
+    </div>`;
+    document.body.appendChild(paymentBackdrop);
+    const paidInput=paymentBackdrop.querySelector('#paid-update-amount');
+    const preview=paymentBackdrop.querySelector('#paid-update-preview');
+    const msg=paymentBackdrop.querySelector('#paid-update-message');
+    const saveButton=paymentBackdrop.querySelector('#paid-update-save');
+    let saved=false;
+    const closePaidModal=()=>{if(paymentBackdrop.isConnected)paymentBackdrop.remove();document.removeEventListener('keydown',onPaidModalKey);};
+    const onPaidModalKey=e=>{if(e.key==='Escape')closePaidModal();};
+    paymentBackdrop.querySelectorAll('[data-paid-close]').forEach(x=>x.onclick=closePaidModal);
+    paymentBackdrop.addEventListener('click',e=>{if(e.target===paymentBackdrop)closePaidModal();});
+    document.addEventListener('keydown',onPaidModalKey);
+    paidInput.addEventListener('input',()=>{
+     const amount=Number(paidInput.value||0);
+     preview.textContent=`Remaining Due: ${advMoney(assigned-amount)}`;
+     preview.className=amount>assigned||amount<0?'notice error':'notice';
+    });
+    paidInput.focus();paidInput.select();
+    paymentBackdrop.querySelector('#paid-update-form').onsubmit=async e=>{
+     e.preventDefault();
+     const amount=Number(paidInput.value);
+     if(!Number.isFinite(amount)||amount<0||amount>assigned){
+      msg.textContent='Enter a valid total paid amount between 0 and the assigned amount.';
+      return;
+     }
+     saveButton.disabled=true;saveButton.textContent='Saving…';msg.textContent='';
+     const {error}=await supabase.from('project_worker_payments').update({paid_amount:amount}).eq('id',row.id);
+     if(error){msg.textContent=error.message;saveButton.disabled=false;saveButton.textContent='Save Payment';return;}
+     row.paid_amount=amount;
+     saved=true;
+     closePaidModal();
+     render();
+    };
    });
   };
   render();
