@@ -1218,10 +1218,10 @@ function assignmentClockMarkup(a){
  const left=deadline.getTime()-Date.now();
  if(phase==='revision'){
   if(left<=0)return '<span class="pill red">Revision Late</span>';
-  return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="revision">Revision · --</span>`;
+  return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="revision" data-assignment-id="${esc(a.assignment_id)}">Revision · --</span>`;
  }
  if(left<=0)return '<span class="pill red">Late Delivery</span>';
- return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="delivery">--</span>`;
+ return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="delivery" data-assignment-id="${esc(a.assignment_id)}">--</span>`;
 }
 function startAssignmentCountdowns(){
  const render=()=>{
@@ -1230,7 +1230,11 @@ function startAssignmentCountdowns(){
    if(!Number.isFinite(end))return;
    if(left<=0){
     const phase=el.dataset.phase;
-    el.outerHTML=`<span class="pill red">${phase==='revision'?'Revision Late':'Late Delivery'}</span>`;
+    const expiredLabel=phase==='revision'?'Revision Late':'Late Delivery';
+    const assignmentId=el.dataset.assignmentId;
+    el.outerHTML=`<span class="pill red">${expiredLabel}</span>`;
+    const statusCell=assignmentId?document.querySelector(`[data-assignment-status="${assignmentId}"]`):null;
+    if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
     return;
    }
    const seconds=Math.floor(left/1000),days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60),secs=seconds%60;
@@ -1328,13 +1332,43 @@ async function records(){
  }
 
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Project Owner</th><th>Assigned Members</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const assigned=assignments.filter(a=>String(a.project_id)===String(p.project_id));const names=assigned.map(a=>memberName(a.member_id)).filter(Boolean);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status(p.status||'—')}</td><td>${esc(p.price_usd??'—')}</td><td>${esc(members.find(m=>String(m.member_id)===String(p.owner_member_id))?.full_name||'—')}</td><td>${names.length?names.map(esc).join(', '):'<span class="muted">No one has been assigned yet.</span>'}</td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
-  const assignmentTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Team member</th><th>Assigned date</th><th>Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead><tbody>${arr.map(a=>`<tr><td>${esc(projectName(a.project_id))}</td><td>${esc(memberName(a.member_id))}</td><td>${esc(formatDateDisplay(a.assigned_date))}</td><td>${esc(a.delivery_stage==='revision'?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):formatDateDisplay(a.due_date))}</td><td>${assignmentClockMarkup(a)}</td><td>${status(a.delivery_stage==='revision'?'In Revision':a.delivery_status==='Delivered'||a.delivery_status==='Approved'?'Delivered':(assignmentDeadline(a)&&assignmentDeadline(a).getTime()<Date.now()?'Late Delivery':a.delivery_status||'Pending'))}</td><td>${esc(formatDateDisplay(a.delivered_at))}</td>${profile?.role==='admin'?`<td>${a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</td><td><div class="assignment-actions"><button class="btn ghost" data-assignment-deadline="${esc(a.assignment_id)}">Adjust time</button><button class="btn ghost" data-assignment-revision="${esc(a.assignment_id)}">In Revision</button><button class="btn ghost" data-edit-record="assignments" data-edit-id="${esc(a.assignment_id)}">Edit</button><button class="btn danger" data-delete-record="assignments" data-delete-id="${esc(a.assignment_id)}" data-delete-key="assignment_id">Delete</button></div></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team assignments yet. Add a member to a project to begin tracking delivery.</div>';
+  const assignmentTable=arr=>{
+   if(!arr.length)return '<div class="empty">No team assignments yet. Add a member to a project to begin tracking delivery.</div>';
+   const groups=new Map();
+   arr.forEach(a=>{
+    const projectKey=String(a.project_id||'').trim()||`__unlinked_${a.assignment_id}`;
+    if(!groups.has(projectKey))groups.set(projectKey,[]);
+    groups.get(projectKey).push(a);
+   });
+   const grouped=[...groups.entries()].map(([key,items])=>({
+    key,items:items.sort((a,b)=>String(memberName(a.member_id)).localeCompare(String(memberName(b.member_id))))
+   })).sort((a,b)=>String(projectName(a.key)).localeCompare(String(projectName(b.key))));
+   const memberCell=(a,content)=>`<div class="assignment-member-line" data-assignment-line="${esc(a.assignment_id)}">${content}</div>`;
+   return `<div class="table-wrap assignment-project-table-wrap"><table class="assignment-project-table">
+    <thead><tr><th>Project</th><th>Team Members</th><th>Assigned Date</th><th>Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
+    <tbody>${grouped.map(group=>{
+     const items=group.items,first=items[0],displayProject=projectName(first.project_id),projectCount=items.length;
+     const stack=(renderItem)=>`<div class="assignment-project-stack">${items.map(a=>memberCell(a,renderItem(a))).join('')}</div>`;
+     return `<tr>
+      <td class="assignment-project-name"><strong>${esc(displayProject)}</strong><small>${projectCount} assigned member${projectCount===1?'':'s'}</small></td>
+      <td>${stack(a=>`<span class="assignment-member-name">${esc(memberName(a.member_id))}</span>`)}</td>
+      <td>${stack(a=>esc(formatDateDisplay(a.assigned_date)))}</td>
+      <td>${stack(a=>esc(a.delivery_stage==='revision'?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):formatDateDisplay(a.due_date)))}</td>
+      <td>${stack(a=>assignmentClockMarkup(a))}</td>
+      <td>${stack(a=>`<span data-assignment-status="${esc(a.assignment_id)}">${status(a.delivery_stage==='revision'?'In Revision':a.delivery_status==='Delivered'||a.delivery_status==='Approved'?'Delivered':(assignmentDeadline(a)&&assignmentDeadline(a).getTime()<Date.now()?'Late Delivery':a.delivery_status||'Pending'))}</span>`)}</td>
+      <td>${stack(a=>esc(formatDateDisplay(a.delivered_at)))}</td>
+      ${profile?.role==='admin'?`<td>${stack(a=>a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Open link ↗</a>`:'—')}</td>
+       <td>${stack(a=>`<div class="assignment-actions"><button class="btn ghost" data-assignment-deadline="${esc(a.assignment_id)}">Adjust time</button><button class="btn ghost" data-assignment-revision="${esc(a.assignment_id)}">In Revision</button><button class="btn ghost" data-edit-record="assignments" data-edit-id="${esc(a.assignment_id)}">Edit</button><button class="btn danger" data-delete-record="assignments" data-delete-id="${esc(a.assignment_id)}" data-delete-key="assignment_id">Delete</button></div>`)}</td>`:''}
+     </tr>`;
+    }).join('')}</tbody>
+   </table></div>`;
+  };
  const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Assigned Projects</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td>Assigned</td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${rows.length} records</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Assigned Projects</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td>Assigned</td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
-  const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-assignment-deadline]').forEach(b=>b.onclick=()=>{const a=rows.find(x=>String(x.assignment_id)===String(b.dataset.assignmentDeadline));if(a)promptAssignmentDeadline(a,'delivery');});
+  const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-assignment-deadline]').forEach(b=>b.onclick=()=>{const a=rows.find(x=>String(x.assignment_id)===String(b.dataset.assignmentDeadline));if(a)promptAssignmentDeadline(a,a.delivery_stage==='revision'?'revision':'delivery');});
   const bindAssignmentRevisionButtons=()=>document.querySelectorAll('[data-assignment-revision]').forEach(b=>b.onclick=()=>{const a=rows.find(x=>String(x.assignment_id)===String(b.dataset.assignmentRevision));if(a)markAssignmentRevision(a);});
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
