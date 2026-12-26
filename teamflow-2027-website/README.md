@@ -254,3 +254,10 @@ The Tasks Board now lists only projects whose `assignments.member_id` matches th
 The commission, promotion, client payment/bonus entitlement and worker payment percentages are entered per project. Calculated fields are read-only in the form. All monetary calculations are stored in BDT to two decimal places, while USD inputs are stored in USD. Equal/individual worker allocations are stored in `project_worker_payments`; paid-to-date is cumulative and cannot exceed the worker's assigned amount. The selected worker assignments are also stored in the existing `assignments` table.
 
 **Important:** These formulas are explicit implementation assumptions based on the selected commission/payment options. Confirm that they match your client contract and workbook accounting definitions before using the totals for actual payroll or invoicing. This upgrade does not create bank/bKash/Nagad transfers; it records allocation and paid-to-date amounts.
+
+
+## Project Member Payments menu
+
+This update adds an Admin-only **Project Member Payments** menu. The administrator selects a project first; the member dropdown is then restricted to members assigned to that project. Project Name and Project Code are filled from the selected project.
+
+Run `sql/project-member-payments-upgrade.sql` in Supabase SQL Editor. Then deploy the complete website folder (including `project-payments.html`, updated `js/app.js`, and the SQL file). The payment form includes Type I–V counts/rates/totals, fixed payment, bonus, total payment, paid amount, fund clearance date, withdrawing date/weather, and payment date/weather. Total Payment is calculated as the sum of Type I–V totals + fixed payment + bonus payment; Due = Total Payment - Paid Amount.
