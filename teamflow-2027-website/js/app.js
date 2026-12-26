@@ -633,19 +633,20 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-worker-selected:empty{display:none}
     .adv-worker-selected-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:20px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700}
     .adv-worker-selected-chip button{border:0;background:transparent;color:#1d4ed8;font-size:14px;line-height:1;cursor:pointer;padding:0 1px}
-    .adv-worker-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0;max-height:230px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:5px}
+    .adv-worker-options-scroll{display:block;flex:0 0 220px;height:220px;min-height:120px;max-height:220px;min-width:0;overflow-y:scroll!important;overflow-x:hidden;overscroll-behavior-y:contain;touch-action:pan-y;scrollbar-gutter:stable;border:1px solid #e2e8f0;border-radius:9px;background:#fff;padding:6px 8px 6px 6px}
+    .adv-worker-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:5px;margin:0;min-height:100%;overflow:visible}
     .adv-worker-option{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #edf0f5;border-radius:8px;background:#fff;cursor:pointer;min-width:0}
     .adv-worker-option.is-selected{border-color:#bfdbfe;background:#f5f9ff}
     .adv-worker-option input{width:auto;flex:0 0 auto;margin:0}
     .adv-worker-option span{display:flex;flex-direction:column;gap:2px;min-width:0}
     .adv-worker-option strong{font-size:12px;color:#1f2937;overflow-wrap:anywhere}
     .adv-worker-option small{font-size:10px;color:#64748b;overflow-wrap:anywhere}
-    .adv-worker-options::-webkit-scrollbar{width:8px}
-    .adv-worker-options::-webkit-scrollbar-track{background:#f1f5f9;border-radius:8px}
-    .adv-worker-options::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:8px}
-    .adv-worker-options{scrollbar-width:thin;scrollbar-color:#94a3b8 #f1f5f9}
+    .adv-worker-options-scroll::-webkit-scrollbar{width:13px}
+    .adv-worker-options-scroll::-webkit-scrollbar-track{background:#e2e8f0;border-radius:8px}
+    .adv-worker-options-scroll::-webkit-scrollbar-thumb{background:#64748b;border:3px solid #e2e8f0;border-radius:8px}
+    .adv-worker-options-scroll{scrollbar-width:auto;scrollbar-color:#64748b #e2e8f0}
     .adv-worker-no-results{padding:14px;text-align:center;color:#64748b;font-size:12px}
-    @media(max-width:700px){.adv-worker-options{grid-template-columns:1fr;max-height:190px}.adv-worker-picker-panel{max-height:300px}}
+    @media(max-width:700px){.adv-worker-options{grid-template-columns:1fr}.adv-worker-options-scroll{flex-basis:180px;height:180px;max-height:180px;min-height:100px}.adv-worker-picker-panel{max-height:300px}}
     .adv-worker-object-card{margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
     .adv-worker-object-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid #edf1f6;margin-bottom:12px}
     .adv-worker-object-head h4{margin:0 0 4px;font-size:15px;color:#172b4d}
@@ -680,7 +681,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <div class="adv-worker-picker-panel" id="adv-worker-picker-panel" hidden>
       <input type="search" id="adv-worker-search" class="adv-worker-search" placeholder="Search by member name or ID…">
       <div class="adv-worker-selected" id="adv-worker-selected"></div>
-      <div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${m.full_name||''} ${m.member_id||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div>
+      <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${m.full_name||''} ${m.member_id||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
       <div class="adv-worker-no-results" id="adv-worker-no-results" hidden>No matching team members.</div>
      </div>
     </div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
