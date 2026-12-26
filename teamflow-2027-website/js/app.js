@@ -165,10 +165,13 @@ function advDateISO(value){if(!value)return null;const m=String(value).trim().ma
 function advDateMask(input){input.addEventListener('input',()=>{let v=input.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);input.value=v;});}
 async function advancedProjects(){
  if(profile.role!=='admin'){location.href='dashboard.html';return;}
- const [pr,mr,ar,wr]=await Promise.all([supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(1000),supabase.from('members').select('member_id,full_name,status').order('full_name'),supabase.from('assignments').select('*').limit(3000),supabase.from('project_worker_payments').select('*').limit(3000)]);
+ const [pr,mr,ar,wr]=await Promise.all([supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(1000),supabase.from('members').select('member_id,full_name,status,phone,role').order('full_name'),supabase.from('assignments').select('*').limit(3000),supabase.from('project_worker_payments').select('*').limit(3000)]);
  const err=pr.error||mr.error||ar.error||wr.error;if(err)throw err;
  const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[];window.__rows=projects;
- const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>members.find(m=>m.member_id===id)?.full_name||id||'—';
+ const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>{const m=members.find(x=>String(x.member_id)===String(id));return m?memberDisplayLabel(m):id||'—';};
+ const isTemporaryPlaceholder=m=>String(m?.full_name||'').trim().toLowerCase()==='temporary member';
+ const isTemporaryWorker=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').startsWith('Temporary Member (');
+ const memberDisplayLabel=m=>isTemporaryWorker(m)?`${m.full_name}${m.phone?`/${m.phone}`:''}`:String(m?.full_name||m?.member_id||'Unknown member');
  const projectRefs=p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String);
  const projectAllocations=p=>{const refs=projectRefs(p);return workerPays.filter(w=>refs.includes(String(w.project_id)));};
  const projectAssignments=p=>{const refs=projectRefs(p);return assignments.filter(a=>refs.includes(String(a.project_id)));};
@@ -622,6 +625,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-object-footer .adv-field{min-width:0}
     @media(max-width:700px){.adv-object-footer{grid-template-columns:1fr}}
     @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;max-width:none;justify-self:stretch}.adv-object-total .adv-field input{width:100%}}
+    .adv-temporary-workers{display:grid;gap:8px;margin-top:10px}
+    .adv-temp-worker-card{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;padding:12px;border:1px solid #f1d29a;border-radius:10px;background:#fffbeb}
+    .adv-temp-worker-card .adv-temp-heading{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#92400e;font-size:12px;font-weight:800}
+    .adv-temp-worker-card label{display:block;font-size:11px;color:#475569;font-weight:600}
+    .adv-temp-worker-card input{margin-top:5px;background:#fff}
+    .adv-temp-worker-remove{white-space:nowrap}
+    @media(max-width:700px){.adv-temp-worker-card{grid-template-columns:1fr}.adv-temp-worker-card .adv-temp-heading{grid-column:1}}
     .adv-worker-picker{position:relative;margin-top:8px}
     .adv-worker-picker-toggle{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1f2937;text-align:left;font-size:13px;font-weight:600;cursor:pointer}
     .adv-worker-picker-toggle:focus{outline:3px solid rgba(59,130,246,.16);border-color:#3b82f6}
@@ -681,13 +691,16 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <div class="adv-worker-picker-panel" id="adv-worker-picker-panel" hidden>
       <input type="search" id="adv-worker-search" class="adv-worker-search" placeholder="Search by member name or ID…">
       <div class="adv-worker-selected" id="adv-worker-selected"></div>
-      <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${m.full_name||''} ${m.member_id||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
+      <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${memberDisplayLabel(m)} ${m.member_id||''} ${m.phone||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(memberDisplayLabel(m))}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
       <div class="adv-worker-no-results" id="adv-worker-no-results" hidden>No matching team members.</div>
      </div>
-    </div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
+    </div><div id="adv-temporary-workers" class="adv-temporary-workers"></div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
-  const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results');
+  const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results'),tempWorkerHost=$('#adv-temporary-workers');
+  const temporaryDrafts=new Map();let temporaryDraftCounter=0,updateAmounts=()=>{};
+  const makeTemporaryDraftId=()=>`TEMP-DRAFT-${Date.now()}-${++temporaryDraftCounter}`;
+  const draftWorkerLabel=d=>`Temporary Member (${d.name.trim()||'Name required'})/${d.phone.trim()||'Mobile required'}`;
   const renderWorkerPicker=()=>{
    const options=[...workerOptions.querySelectorAll('.adv-worker-option')];
    const chosen=options.filter(option=>option.querySelector('input[name="worker_ids"]').checked);
@@ -709,23 +722,60 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    workerPickerLabel.textContent=chosen.length?`${chosen.length} member${chosen.length===1?'':'s'} selected`:'Select team members';
    workerNoResults.hidden=options.some(option=>!option.hidden);
   };
+  const removeTemporaryWorker=id=>{
+   temporaryDrafts.delete(id);
+   tempWorkerHost.querySelector(`[data-temp-worker-editor="${id}"]`)?.remove();
+   workerOptions.querySelector(`[data-temp-draft="${id}"]`)?.remove();
+   renderWorkerPicker();updateAmounts();
+  };
+  const addTemporaryWorker=()=>{
+   const id=makeTemporaryDraftId(),draft={id,name:'',phone:''};temporaryDrafts.set(id,draft);
+   const editor=document.createElement('div');editor.className='adv-temp-worker-card';editor.dataset.tempWorkerEditor=id;
+   editor.innerHTML=`<div class="adv-temp-heading"><span>Temporary Member #${temporaryDraftCounter}</span><button type="button" class="btn ghost adv-temp-worker-remove" data-temp-remove="${esc(id)}">Remove</button></div><label>Member Name<input type="text" data-temp-name="${esc(id)}" placeholder="Enter temporary member name" required></label><label>Mobile Number<input type="tel" data-temp-phone="${esc(id)}" placeholder="01XXXXXXXXX" inputmode="numeric" maxlength="14" required></label><div class="muted" style="grid-column:1/-1;font-size:11px">This temporary worker will be saved separately for this project.</div>`;
+   tempWorkerHost.appendChild(editor);
+   const option=document.createElement('label');option.className='adv-worker-option is-selected';option.dataset.tempDraft=id;option.dataset.workerSearch='temporary member';
+   option.innerHTML=`<input type="checkbox" name="worker_ids" checked value="${esc(id)}"> <span><strong>Temporary Member (Name required)</strong><small>Enter name and mobile below</small></span>`;
+   workerOptions.appendChild(option);
+   const syncDraft=()=>{
+    draft.name=editor.querySelector(`[data-temp-name="${id}"]`).value.trim();
+    draft.phone=editor.querySelector(`[data-temp-phone="${id}"]`).value.trim();
+    const label=draftWorkerLabel(draft);
+    option.querySelector('strong').textContent=label;option.querySelector('small').textContent='Temporary worker';
+    option.dataset.workerSearch=`${label} ${draft.name} ${draft.phone}`.toLowerCase();
+    const card=form.querySelector(`[data-worker-card="${id}"]`);
+    if(card){const h=card.querySelector('.adv-worker-object-head h4'),small=card.querySelector('.adv-worker-object-head small');if(h)h.textContent=`Temporary Member (${draft.name||'Name required'})`;if(small)small.textContent=draft.phone||'Mobile required';}
+    renderWorkerPicker();
+   };
+   editor.querySelector(`[data-temp-name="${id}"]`).addEventListener('input',syncDraft);
+   editor.querySelector(`[data-temp-phone="${id}"]`).addEventListener('input',syncDraft);
+   option.querySelector('input').addEventListener('change',()=>{if(!option.querySelector('input').checked)removeTemporaryWorker(id);});
+   
+   renderWorkerPicker();updateAmounts();
+   workerPickerPanel.hidden=false;workerPickerToggle.setAttribute('aria-expanded','true');workerSearch.focus();
+  };
   workerPickerToggle.addEventListener('click',()=>{
    workerPickerPanel.hidden=!workerPickerPanel.hidden;
    workerPickerToggle.setAttribute('aria-expanded',String(!workerPickerPanel.hidden));
    if(!workerPickerPanel.hidden)workerSearch.focus();
   });
   workerSearch.addEventListener('input',renderWorkerPicker);
-  workerOptions.querySelectorAll('input[name="worker_ids"]').forEach(input=>input.addEventListener('change',renderWorkerPicker));
+  workerOptions.querySelectorAll('input[name="worker_ids"]').forEach(input=>input.addEventListener('change',()=>{
+   const member=members.find(m=>String(m.member_id)===String(input.value));
+   if(input.checked&&isTemporaryPlaceholder(member)){input.checked=false;addTemporaryWorker();return;}
+   renderWorkerPicker();updateAmounts();
+  }));
   workerSelected.addEventListener('click',e=>{
-   const remove=e.target.closest('[data-worker-unselect]');
-   if(!remove)return;
+   const remove=e.target.closest('[data-worker-unselect]');if(!remove)return;
    const input=[...workerOptions.querySelectorAll('input[name="worker_ids"]')].find(item=>item.value===remove.dataset.workerUnselect);
    if(input){input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));}
   });
+  tempWorkerHost.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-temp-remove]');
+   if(btn)removeTemporaryWorker(btn.dataset.tempRemove);
+  });
   document.addEventListener('click',e=>{
-   if(workerPickerPanel&&!workerPickerPanel.hidden&&!workerPicker.contains(e.target)){
-    workerPickerPanel.hidden=true;
-    workerPickerToggle.setAttribute('aria-expanded','false');
+   if(workerPickerPanel&&!workerPickerPanel.hidden&&!workerPicker.contains(e.target)&&!tempWorkerHost.contains(e.target)){
+    workerPickerPanel.hidden=true;workerPickerToggle.setAttribute('aria-expanded','false');
    }
   });
   renderWorkerPicker();
@@ -773,16 +823,16 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     card.dataset.calculatedObjects=String(totalObjects);
     card.dataset.breakdownJson=JSON.stringify({...breakdown,total_objects:totalObjects,total_payment_bdt:totalPayment});
    };
-   const updateAmounts=()=>{
+   updateAmounts=()=>{
     const chosen=[...form.querySelectorAll('input[name="worker_ids"]:checked')],host=$('#adv-individual-amounts');
     if(form.elements.distribution_mode.value!=='individual'){host.innerHTML='';return;}
     host.innerHTML=chosen.map(cb=>{
-     const m=members.find(x=>x.member_id===cb.value),old=oldW.find(w=>w.member_id===cb.value);
+     const m=members.find(x=>x.member_id===cb.value),draft=temporaryDrafts.get(cb.value),old=oldW.find(w=>w.member_id===cb.value),workerLabel=draft?`Temporary Member (${draft.name||'Name required'})`:(m?.full_name||cb.value),workerSubline=draft?(draft.phone||'Mobile required'):(isTemporaryWorker(m)?(m.phone||cb.value):cb.value);
      const saved=readOldWorkerBreakdown(old);
      const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
      const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Enter object counts and rates to replace this older fixed allocation.</p>`:'';
      return `<div class="adv-worker-object-card" data-worker-card="${esc(cb.value)}">
-      <div class="adv-worker-object-head"><div><h4>${esc(m?.full_name||cb.value)}</h4><small>${esc(cb.value)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
+      <div class="adv-worker-object-head"><div><h4>${esc(workerLabel)}</h4><small>${esc(workerSubline)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
       ${legacyHint}
       <div class="adv-worker-object-types">${workerObjectTypes.map(t=>{
        const savedType=saved[`type_${t.key}`]||{};
@@ -820,7 +870,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      }
     });
    };
-  form.elements.distribution_mode.value=oldW[0]?.distribution_mode||'equal';form.querySelectorAll('input[name="worker_ids"]').forEach(cb=>cb.addEventListener('change',updateAmounts));form.elements.distribution_mode.addEventListener('change',updateAmounts);updateAmounts();fill();
+  form.elements.distribution_mode.value=oldW[0]?.distribution_mode||'equal';form.elements.distribution_mode.addEventListener('change',updateAmounts);updateAmounts();fill();
   const closeAdvModal=()=>{$('#adv-form-host').innerHTML='';document.removeEventListener('keydown',onAdvModalKey);};
    const onAdvModalKey=e=>{if(e.key==='Escape')closeAdvModal();};
    $('#adv-cancel').onclick=closeAdvModal;
@@ -832,8 +882,26 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    form.scrollTop=0;
    projectModal.scrollTop=0;
    form.querySelector('#adv-modal-title')?.focus({preventScroll:true});
-  form.onsubmit=async e=>{e.preventDefault();const msg=$('#adv-form-message'),fd=new FormData(form),workerIds=fd.getAll('worker_ids');if(!workerIds.length){msg.textContent='Select at least one assigned worker.';return;}
-   const c=calcAdvProject(fd),payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
+  form.onsubmit=async e=>{e.preventDefault();const msg=$('#adv-form-message'),fd=new FormData(form);let workerIds=fd.getAll('worker_ids');const tempDraftRows=[...temporaryDrafts.values()];if(!workerIds.length){msg.textContent='Select at least one assigned worker.';return;}
+   for(const draft of tempDraftRows){
+    const digits=String(draft.phone||'').replace(/\D/g,'').replace(/^880/,'0');
+    if(!draft.name.trim()){msg.textContent='Enter a name for every Temporary Member.';form.querySelector(`[data-temp-name="${draft.id}"]`)?.focus();return;}
+    if(!/^01[3-9]\d{8}$/.test(digits)){msg.textContent=`Enter a valid 11-digit Bangladesh mobile number for Temporary Member (${draft.name}).`;form.querySelector(`[data-temp-phone="${draft.id}"]`)?.focus();return;}
+    draft.normalizedPhone=digits;
+   }
+   const c=calcAdvProject(fd);
+    if((fd.get('distribution_mode')||'equal')==='individual'){
+     const preCards=[...form.querySelectorAll('[data-worker-card]')];
+     const preAmounts=new Map(preCards.map(card=>[card.dataset.workerCard,card.dataset.useLegacy==='true'?Number(card.dataset.legacyAssigned||0):Number(card.dataset.calculatedAssigned||0)]));
+     const previewAmounts=workerIds.map(id=>preAmounts.get(id)??Number(oldW.find(w=>String(w.member_id)===String(id))?.assigned_amount||0));
+     const previewTotal=Number(previewAmounts.reduce((sum,n)=>sum+n,0).toFixed(2));
+     if(previewTotal>Number(c.total_payment_bdt||0)+0.01){msg.textContent=`Worker object-based allocations ${previewTotal.toFixed(2)} exceed project worker payment pool ${Number(c.total_payment_bdt||0).toFixed(2)}.`;return;}
+     const emptyIndex=previewAmounts.findIndex(n=>n<=0);
+     if(emptyIndex>=0){const id=workerIds[emptyIndex],draft=temporaryDrafts.get(id),worker=members.find(m=>String(m.member_id)===String(id));msg.textContent=`Enter at least one object count and payment rate for ${draft?draft.name||'Temporary Member':worker?.full_name||id}.`;return;}
+     const paidConflict=workerIds.find((id,i)=>Number(oldW.find(w=>String(w.member_id)===String(id))?.paid_amount||0)>previewAmounts[i]+0.005);
+     if(paidConflict){msg.textContent='A worker’s new assigned amount cannot be lower than the amount already paid. Increase the allocation or review payment history.';return;}
+    }
+    const payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
    for(const k of ['start_date','end_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':'Project End Date'} must be a valid DD/MM/YYYY date.`;return;}}
    const selectedYear=Number(fd.get('serial_year')||2027);
    const currentSerial=String(edit?.project_id||'').match(/^(\d{4})-\d+$/);
@@ -854,6 +922,18 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     saved=r.data;
    }
    const projectId=saved.project_id||saved.project_code;
+   const temporaryIdMap=new Map();
+   if(tempDraftRows.length){
+    const temporaryMemberRows=tempDraftRows.map(draft=>{
+     const randomPart=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase():Math.random().toString(36).slice(2,12).toUpperCase();
+     const member_id=`TMP${new Date().getFullYear()}${randomPart}`;
+     temporaryIdMap.set(draft.id,member_id);
+     return {member_id,full_name:`Temporary Member (${draft.name.trim()})`,phone:draft.normalizedPhone,role:'Temporary Member',status:'Active',notes:`Temporary worker added for project ${projectId}.`};
+    });
+    const tm=await supabase.from('members').insert(temporaryMemberRows);
+    if(tm.error){msg.textContent=`Project saved, but Temporary Member creation failed: ${tm.error.message}`;return;}
+    workerIds=workerIds.map(id=>temporaryIdMap.get(id)||id);
+   }
    if(edit){
     for(const oldRef of oldProjectRefs){
      if(oldRef===String(projectId))continue;
@@ -870,7 +950,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     if(mode==='equal')alloc=workerIds.map(member_id=>({project_id:projectId,member_id,distribution_mode:mode,assigned_amount:Number((pool/workerIds.length).toFixed(2)),object_payment_breakdown:{},paid_amount:Number(oldW.find(w=>w.member_id===member_id)?.paid_amount||0)}));
     else{
      const cards=[...form.querySelectorAll('[data-worker-card]')];
-     const totalsByMember=new Map(cards.map(card=>[card.dataset.workerCard,{amount:Number(card.dataset.calculatedAssigned||0),breakdown:JSON.parse(card.dataset.breakdownJson||'{}'),useLegacy:card.dataset.useLegacy==='true',legacyAmount:Number(card.dataset.legacyAssigned||0)}]));
+     const totalsByMember=new Map(cards.map(card=>[temporaryIdMap.get(card.dataset.workerCard)||card.dataset.workerCard,{amount:Number(card.dataset.calculatedAssigned||0),breakdown:JSON.parse(card.dataset.breakdownJson||'{}'),useLegacy:card.dataset.useLegacy==='true',legacyAmount:Number(card.dataset.legacyAssigned||0)}]));
      alloc=workerIds.map(member_id=>{
       const entry=totalsByMember.get(member_id)||{amount:0,breakdown:{},useLegacy:false,legacyAmount:0};
       const old=oldW.find(w=>w.member_id===member_id);
