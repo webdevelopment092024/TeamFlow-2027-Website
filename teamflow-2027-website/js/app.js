@@ -765,7 +765,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <div class="adv-worker-picker-panel" id="adv-worker-picker-panel" hidden>
       <input type="search" id="adv-worker-search" class="adv-worker-search" placeholder="Search by member name or ID…">
       <div class="adv-worker-selected" id="adv-worker-selected"></div>
-      <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${memberDisplayLabel(m)} ${m.member_id||''} ${m.phone||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(memberDisplayLabel(m))}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
+      <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-temporary="${isTemporaryWorker(m)?'true':'false'}" data-worker-search="${esc(`${memberDisplayLabel(m)} ${m.member_id||''} ${m.phone||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(memberDisplayLabel(m))}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
       <div class="adv-worker-no-results" id="adv-worker-no-results" hidden>No matching team members.</div>
      </div>
     </div><div id="adv-temporary-workers" class="adv-temporary-workers"></div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
@@ -780,6 +780,11 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const chosen=options.filter(option=>option.querySelector('input[name="worker_ids"]').checked);
    const query=String(workerSearch.value||'').trim().toLowerCase();
    options.sort((a,b)=>{
+    // Temporary Members always have lowest priority and remain at the bottom,
+    // even when selected. Selected-member chips remain displayed separately above.
+    const at=a.dataset.workerTemporary==='true'?1:0;
+    const bt=b.dataset.workerTemporary==='true'?1:0;
+    if(at!==bt)return at-bt;
     const ac=a.querySelector('input[name="worker_ids"]').checked?0:1;
     const bc=b.querySelector('input[name="worker_ids"]').checked?0:1;
     if(ac!==bc)return ac-bc;
@@ -807,7 +812,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const editor=document.createElement('div');editor.className='adv-temp-worker-card';editor.dataset.tempWorkerEditor=id;
    editor.innerHTML=`<div class="adv-temp-heading"><span>Temporary Member #${temporaryDraftCounter}</span><button type="button" class="btn ghost adv-temp-worker-remove" data-temp-remove="${esc(id)}">Remove</button></div><div class="adv-temp-fields" data-temp-fields="${esc(id)}"><label>Member Name<input type="text" data-temp-name="${esc(id)}" placeholder="Enter temporary member name" required></label><label>Mobile Number<input type="tel" data-temp-phone="${esc(id)}" placeholder="01XXXXXXXXX" inputmode="numeric" maxlength="14" required></label></div><div class="adv-temp-actions" data-temp-actions="${esc(id)}"><div class="muted">This temporary worker will be saved separately for this project.</div><button type="button" class="btn primary" data-temp-submit="${esc(id)}">Submit</button></div><div class="adv-temp-confirmed" data-temp-confirmed="${esc(id)}" hidden><div><strong data-temp-confirmed-name></strong><small data-temp-confirmed-phone></small></div><button type="button" class="btn ghost" data-temp-edit="${esc(id)}">Edit</button></div>`;
    tempWorkerHost.appendChild(editor);
-   const option=document.createElement('label');option.className='adv-worker-option is-selected';option.dataset.tempDraft=id;option.dataset.workerSearch='temporary member';
+   const option=document.createElement('label');option.className='adv-worker-option is-selected';option.dataset.tempDraft=id;option.dataset.workerTemporary='true';option.dataset.workerSearch='temporary member';
    option.innerHTML=`<input type="checkbox" name="worker_ids" checked value="${esc(id)}"> <span><strong>Temporary Member (Name required)</strong><small>Enter name and mobile below</small></span>`;
    workerOptions.appendChild(option);
    const syncDraft=()=>{
@@ -1159,7 +1164,12 @@ async function records(){
  const cfg=configs[page];const rows=await query(cfg.table);
  if(page==='members'){
    const memberStatusOrder={active:0,inactive:1,'on leave':2};
-   rows.sort((a,b)=>(memberStatusOrder[String(a.status||'').trim().toLowerCase()]??99)-(memberStatusOrder[String(b.status||'').trim().toLowerCase()]??99)||String(a.full_name||'').localeCompare(String(b.full_name||'')));
+   const isTemporaryMember=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase().startsWith('temporary member (');
+   rows.sort((a,b)=>
+    Number(isTemporaryMember(a))-Number(isTemporaryMember(b))||
+    (memberStatusOrder[String(a.status||'').trim().toLowerCase()]??99)-(memberStatusOrder[String(b.status||'').trim().toLowerCase()]??99)||
+    String(a.full_name||'').localeCompare(String(b.full_name||''))
+   );
  }
  window.__rows=rows;
  let projects=[],members=[],assignments=[];
