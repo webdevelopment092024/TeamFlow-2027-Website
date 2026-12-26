@@ -763,7 +763,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
   const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results'),tempWorkerHost=$('#adv-temporary-workers');
-  const temporaryDrafts=new Map();let temporaryDraftCounter=0,updateAmounts=()=>{};
+  const temporaryDrafts=new Map(),workerObjectDrafts=new Map();let temporaryDraftCounter=0,updateAmounts=()=>{};
   const makeTemporaryDraftId=()=>`TEMP-DRAFT-${Date.now()}-${++temporaryDraftCounter}`;
   const draftWorkerLabel=d=>`Temporary Member (${d.name.trim()||'Name required'}${d.phone.trim()?`-${d.phone.trim()}`:''})`;
   const renderWorkerPicker=()=>{
@@ -934,14 +934,30 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    };
    updateAmounts=()=>{
     const chosen=[...form.querySelectorAll('input[name="worker_ids"]:checked')],host=$('#adv-individual-amounts');
+    // Save every currently rendered worker's object counts/rates before rebuilding the cards.
+    // This prevents a newly selected worker (especially a Temporary Member) from clearing
+    // values already entered for other selected workers.
+    host.querySelectorAll('[data-worker-card]').forEach(card=>{
+     updateWorkerCard(card);
+     let breakdown={};
+     try{breakdown=JSON.parse(card.dataset.breakdownJson||'{}');}catch(_){breakdown={};}
+     workerObjectDrafts.set(String(card.dataset.workerCard),{
+      breakdown,
+      calculatedAssigned:Number(card.dataset.calculatedAssigned||0),
+      calculatedObjects:Number(card.dataset.calculatedObjects||0),
+      useLegacy:card.dataset.useLegacy==='true',
+      legacyAssigned:Number(card.dataset.legacyAssigned||0)
+     });
+    });
     if(form.elements.distribution_mode.value!=='individual'){host.innerHTML='';return;}
     host.innerHTML=chosen.map(cb=>{
      const m=members.find(x=>x.member_id===cb.value),draft=temporaryDrafts.get(cb.value),old=oldW.find(w=>w.member_id===cb.value),workerLabel=draft?draftWorkerLabel(draft):(memberDisplayLabel(m)||cb.value),workerSubline=draft?'Temporary worker':(isTemporaryWorker(m)?(m.member_id||cb.value):cb.value);
-     const saved=readOldWorkerBreakdown(old);
+     const liveDraft=workerObjectDrafts.get(String(cb.value));
+     const saved=liveDraft?.breakdown||readOldWorkerBreakdown(old);
      const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
      const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Enter object counts and rates to replace this older fixed allocation.</p>`:'';
      return `<div class="adv-worker-object-card" data-worker-card="${esc(cb.value)}">
-      <div class="adv-worker-object-head"><div><h4>${esc(workerLabel)}</h4><small>${esc(workerSubline)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
+      <div class="adv-worker-object-head"><div><h4>${esc(workerLabel)}</h4><small>${esc(workerSubline)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
       ${legacyHint}
       <div class="adv-worker-object-types">${workerObjectTypes.map(t=>{
        const savedType=saved[`type_${t.key}`]||{};
@@ -955,17 +971,18 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
         </div>
        </div>`;
       }).join('')}</div>
-      <div class="adv-worker-object-footer"><label>Total Number of Objects<input type="number" readonly data-worker-total-objects value="${Number(saved.total_objects??workerObjectTypes.reduce((n,t)=>n+Number((saved[`type_${t.key}`]||{}).count??0),0))}"></label><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
+      <div class="adv-worker-object-footer"><label>Total Number of Objects<input type="number" readonly data-worker-total-objects value="${Number(saved.total_objects??workerObjectTypes.reduce((n,t)=>n+Number((saved[`type_${t.key}`]||{}).count??0),0))}"></label><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
      </div>`;
     }).join('');
     host.querySelectorAll('[data-worker-card]').forEach(card=>{
      const old=oldW.find(w=>w.member_id===card.dataset.workerCard);
-     const saved=readOldWorkerBreakdown(old);
+     const liveDraft=workerObjectDrafts.get(String(card.dataset.workerCard));
+     const saved=liveDraft?.breakdown||readOldWorkerBreakdown(old);
      const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
      updateWorkerCard(card);
-     if(!hasBreakdown&&old){
-      card.dataset.legacyAssigned=String(Number(old.assigned_amount||0));
-      card.dataset.useLegacy='true';
+     if((liveDraft?.useLegacy===true)||(!hasBreakdown&&old)){
+      card.dataset.legacyAssigned=String(Number(liveDraft?.legacyAssigned??old?.assigned_amount??0));
+      card.dataset.useLegacy=String(liveDraft?.useLegacy??true);
       const updateAssigned=()=>{
        const anyInput=[...card.querySelectorAll('[data-worker-field$="_count"],[data-worker-field$="_rate_bdt"]')].some(x=>Number(x.value||0)!==0);
        card.dataset.useLegacy=String(!anyInput);
