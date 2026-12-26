@@ -77,3 +77,8 @@
  .member-profile-fields{grid-template-columns:1fr}
  .member-profile-section{padding:13px}
 }
+
+/* Assignment delivery deadline and revision workflow */
+.assignment-countdown{display:inline-flex;align-items:center;padding:6px 9px;border-radius:8px;background:#eef4ff;color:#2458b8;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.assignment-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:210px}
+.assignment-actions .btn{font-size:11px;padding:7px 9px;white-space:nowrap}
