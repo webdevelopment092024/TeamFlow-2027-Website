@@ -1592,10 +1592,9 @@ async function records(){
    })).sort((a,b)=>String(projectName(a.key)).localeCompare(String(projectName(b.key))));
    const displayDate=raw=>raw?formatDateDisplay(raw):'—';
    return `<div class="table-wrap assignment-project-table-wrap"><table class="assignment-project-table">
-    <thead><tr><th>Project</th><th>Project ID</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
+    <thead><tr><th>Project</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
     <tbody>${grouped.map(group=>{
      const items=group.items,first=items[0],project=projects.find(p=>String(p.project_id)===String(first.project_id));
-     const projectId=project?.project_id||first.project_id||'—';
      const projectCode=project?.project_code||'—';
      const memberNames=[...new Set(items.map(a=>memberName(a.member_id)).filter(Boolean))];
      const memberIds=[...new Set(items.map(a=>String(a.member_id||'')).filter(Boolean))];
@@ -1615,10 +1614,9 @@ async function records(){
       return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
      })();
      const submissionCell=submissions.length?`<div class="assignment-submission-links">${submissions.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(', ')}</div>`:'—';
-     const actionCell=profile?.role==='admin'&&first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn ghost" data-project-deadline="${esc(first.project_id)}">Adjust Time</button><button class="btn ghost" data-project-revision="${esc(first.project_id)}">In Revision</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:'—';
+     const actionCell=profile?.role==='admin'&&first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:'—';
      return `<tr>
       <td class="assignment-project-name"><strong title="${esc(project?.project_name||projectName(first.project_id))}">${esc(project?.project_name||projectName(first.project_id))}</strong></td>
-      <td>${esc(projectId)}</td>
       <td>${esc(projectCode)}</td>
       <td class="assignment-member-list" title="${esc(memberNames.join(', '))}">${esc(memberNames.join(', ')||'—')}</td>
       <td class="assignment-member-ids" title="${esc(memberIds.join(', '))}">${esc(memberIds.join(', ')||'—')}</td>
