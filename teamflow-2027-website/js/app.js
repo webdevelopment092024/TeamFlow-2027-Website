@@ -411,14 +411,14 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     {title:'Commission & Promotion',fields:['commission_percent','deduct_for_promote_percent','promote_deduct_price_usd','promote_deduct_bonus_usd','usd_to_bdt_rate','total_get_project_bdt']}
    ]},
    {title:'Payment Entitlement',className:'adv-section-entitlement',fields:['payment_percent','payment_should_bdt','bonus_percent','bonus_should_bdt','main_bonus_should_bdt']},
-   {title:'Object Payment',className:'adv-section-object',subgroups:[
+   {title:'Object Payment',className:'adv-section-object',headerFields:['total_objects'],subgroups:[
     {title:'Type I',objectType:true,fields:['type_i_count','type_i_rate_bdt','type_i_total_bdt']},
     {title:'Type II',objectType:true,fields:['type_ii_count','type_ii_rate_bdt','type_ii_total_bdt']},
     {title:'Type III',objectType:true,fields:['type_iii_count','type_iii_rate_bdt','type_iii_total_bdt']},
     {title:'Type IV',objectType:true,fields:['type_iv_count','type_iv_rate_bdt','type_iv_total_bdt']},
     {title:'Type V',objectType:true,fields:['type_v_count','type_v_rate_bdt','type_v_total_bdt']}
-   ],footerFields:['total_objects']},
-   {title:'Worker Payment Setup',className:'adv-section-worker',fields:['worker_payment_percent','worker_percentage_payment_bdt','fixed_payment_bdt','bonus_payment_bdt']},
+   ],footerFields:['fixed_payment_bdt','bonus_payment_bdt']},
+   {title:'Worker Payment Setup',className:'adv-section-worker',fields:['worker_payment_percent','worker_percentage_payment_bdt']},
    {title:'Project Financial Summary',className:'adv-section-summary',fields:['total_payment_bdt','provide_percent','my_income_bdt']}
   ];
   const byKey=new Map(advProjectFields.map(f=>[f[0],f]));
@@ -439,11 +439,17 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-section-pricing{border-color:#cbd5e1;background:#fbfdff}
     .adv-section-pricing .adv-field-subgroup{background:#fff}
     .adv-section-object{border-color:#bfdbfe;background:#f8fbff}
+    .adv-object-header{width:50%;max-width:520px;margin:0 auto 16px;display:flex;justify-content:center;text-align:center}
+    .adv-object-header .adv-field{display:block;width:100%;text-align:center;font-weight:700}
+    .adv-object-header .adv-field input{width:100%;box-sizing:border-box;text-align:center;font-size:17px;font-weight:800;background:#fff;border:2px solid #93c5fd}
+    @media(max-width:700px){.adv-object-header{width:100%;max-width:none}}
     .adv-object-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .adv-object-total{grid-column:1 / -1;width:50%;max-width:520px;justify-self:center;margin-inline:auto;display:flex;flex-direction:column;align-items:center;text-align:center}
     .adv-object-total .adv-field{display:block;width:100%;text-align:center}
     .adv-object-total .adv-field input{display:block;width:100%;box-sizing:border-box;text-align:center;margin-inline:auto}
-    .adv-object-footer{margin-top:14px}
+    .adv-object-footer{margin-top:16px;padding:14px;border:1px solid #bfdbfe;border-radius:10px;background:#fff;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .adv-object-footer .adv-field{min-width:0}
+    @media(max-width:700px){.adv-object-footer{grid-template-columns:1fr}}
     @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;max-width:none;justify-self:stretch}.adv-object-total .adv-field input{width:100%}}
     .adv-worker-object-card{margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
     .adv-worker-object-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid #edf1f6;margin-bottom:12px}
@@ -473,7 +479,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    <div class="form-grid"><label>Year<select name="serial_year" id="adv-serial-year" ${edit?'disabled':''}>${[2026,2027,2028,2029,2030].map(y=>`<option value="${y}" ${String(edit&&[2026,2027,2028,2029,2030].includes(projectYear(edit))?projectYear(edit):2027)===String(y)?'selected':''}>${y}</option>`).join('')}</select></label></div>
    <section class="adv-status-panel"><div><div class="adv-status-label">IMPORTANT PROJECT CONTROL</div><h3>Project Status</h3><p>This status controls the project's workflow position and status-based sorting.</p></div><div><label style="font-weight:700">Current Project Status<select name="status"><option value="">Select Project Status…</option>${['Planned','Ongoing','On Hold','Completed','Cancelled'].map(o=>`<option value="${o}" ${String(val('status')||'')===o?'selected':''}>${o}</option>`).join('')}</select></label></div></section>
    <div class="notice">Commission is deducted from both Project Price and Bonus. Promotion deduction is then applied to both net values. Promotion deduction on Project Price is calculated from the original Project Price before commission. Bonus promotion deduction is calculated from the original Bonus amount.</div>
-   ${groups.map(group=>`<section class="adv-form-section ${group.className}"><h3>${group.title}</h3>${group.subgroups?group.subgroups.map(sub=>`<div class="adv-field-subgroup"><h4>${sub.title}</h4>${sub.objectType?`<div class="adv-object-fields"><div>${renderAdvField(sub.fields[0])}</div><div>${renderAdvField(sub.fields[1])}</div><div class="adv-object-total">${renderAdvField(sub.fields[2])}</div></div>`:`<div class="form-grid">${sub.fields.map(renderAdvField).join('')}</div>`}</div>`).join('')+(group.footerFields?`<div class="form-grid adv-object-footer">${group.footerFields.map(renderAdvField).join('')}</div>`:''):`<div class="form-grid">${group.fields.map(renderAdvField).join('')}</div>`}</section>`).join('')}
+   ${groups.map(group=>`<section class="adv-form-section ${group.className}"><h3>${group.title}</h3>${group.headerFields?`<div class="adv-object-header">${group.headerFields.map(renderAdvField).join('')}</div>`:''}${group.subgroups?group.subgroups.map(sub=>`<div class="adv-field-subgroup"><h4>${sub.title}</h4>${sub.objectType?`<div class="adv-object-fields"><div>${renderAdvField(sub.fields[0])}</div><div>${renderAdvField(sub.fields[1])}</div><div class="adv-object-total">${renderAdvField(sub.fields[2])}</div></div>`:`<div class="form-grid">${sub.fields.map(renderAdvField).join('')}</div>`}</div>`).join('')+(group.footerFields?`<div class="form-grid adv-object-footer">${group.footerFields.map(renderAdvField).join('')}</div>`:''):`<div class="form-grid">${group.fields.map(renderAdvField).join('')}</div>`}</section>`).join('')}
    <section class="adv-form-section"><h3>Assigned Workers & Payment Distribution</h3><label>Distribution method<select name="distribution_mode" id="adv-distribution"><option value="equal">Equal distribution</option><option value="individual">Individual Object Payment</option></select></label><div class="form-grid" id="adv-workers">${members.map(m=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''} style="width:auto">${esc(m.full_name)} (${esc(m.member_id)})</label>`).join('')}</div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
