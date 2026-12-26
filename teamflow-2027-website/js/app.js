@@ -1351,7 +1351,7 @@ async function records(){
      const stack=(renderItem)=>`<div class="assignment-project-stack">${items.map(a=>memberCell(a,renderItem(a))).join('')}</div>`;
      return `<tr>
       <td class="assignment-project-name"><strong>${esc(displayProject)}</strong><small>${projectCount} assigned member${projectCount===1?'':'s'}</small></td>
-      <td>${stack(a=>`<span class="assignment-member-name">${esc(memberName(a.member_id))}</span>`)}</td>
+      <td>${stack(a=>`<span class="assignment-member-name" title="${esc(memberName(a.member_id))}">${esc(memberName(a.member_id))}</span>`)}</td>
       <td>${stack(a=>esc(formatDateDisplay(a.assigned_date)))}</td>
       <td>${stack(a=>esc(a.delivery_stage==='revision'?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):formatDateDisplay(a.due_date)))}</td>
       <td>${stack(a=>assignmentClockMarkup(a))}</td>
