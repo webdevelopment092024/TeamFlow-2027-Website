@@ -259,7 +259,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <form id="paid-update-form">
       <label>New Installment Amount (BDT)<input id="paid-update-amount" name="amount" type="number" min="0.01" max="${due}" step="0.01" placeholder="Enter this payment amount" required></label>
       <label style="margin-top:12px">Payment Date<input id="paid-update-date" name="payment_date" type="date" required></label>
-      <label style="margin-top:12px">Payment Note (Optional)<textarea id="paid-update-notes" name="notes" rows="2" placeholder="e.g. bKash / Bank / Cash reference"></textarea></label>
+      <label style="margin-top:12px">Payment Gateway<select id="paid-update-gateway" name="payment_gateway" required><option value="">Select Payment Gateway…</option><option value="Bkash">Bkash</option><option value="Upay">Upay</option><option value="Nagad">Nagad</option><option value="Rocket">Rocket</option><option value="Bank">Bank</option><option value="Hand Cash">Hand Cash</option></select></label>
+      <label id="paid-update-transaction-wrap" style="margin-top:12px;display:none">Transaction ID (Optional)<input id="paid-update-transaction-id" name="transaction_id" type="text" maxlength="160" placeholder="Enter transaction/reference ID"></label>
+      <label style="margin-top:12px">Note (Optional)<textarea id="paid-update-notes" name="notes" rows="2" placeholder="Add an optional note"></textarea></label>
       <small class="muted">Enter only the new installment. It will be added to the previous Paid Amount automatically.</small>
       <div class="notice" id="paid-update-preview" style="margin-top:12px">Due after this payment: ${advMoney(due)}</div>
       <p class="form-message" id="paid-update-message"></p>
@@ -270,7 +272,17 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     enhanceDateInputs(paymentBackdrop.querySelector('#paid-update-form'));
     const paidInput=paymentBackdrop.querySelector('#paid-update-amount');
     const dateInput=paymentBackdrop.querySelector('#paid-update-date');
+    const gatewayInput=paymentBackdrop.querySelector('#paid-update-gateway');
+    const transactionWrap=paymentBackdrop.querySelector('#paid-update-transaction-wrap');
+    const transactionInput=paymentBackdrop.querySelector('#paid-update-transaction-id');
     const notesInput=paymentBackdrop.querySelector('#paid-update-notes');
+    const refreshTransactionField=()=>{
+     const showTransaction=['Bkash','Upay','Nagad','Rocket','Bank'].includes(gatewayInput.value);
+     transactionWrap.style.display=showTransaction?'':'none';
+     if(!showTransaction)transactionInput.value='';
+    };
+    gatewayInput.addEventListener('change',refreshTransactionField);
+    refreshTransactionField();
     const preview=paymentBackdrop.querySelector('#paid-update-preview');
     const msg=paymentBackdrop.querySelector('#paid-update-message');
     const saveButton=paymentBackdrop.querySelector('#paid-update-save');
@@ -295,10 +307,20 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      }
      if(!paymentDate){msg.textContent='Payment Date is required.';dateInput.focus();return;}
      saveButton.disabled=true;saveButton.textContent='Saving…';msg.textContent='';
+     const paymentGateway=gatewayInput.value;
+     if(!['Bkash','Upay','Nagad','Rocket','Bank','Hand Cash'].includes(paymentGateway)){
+      msg.textContent='Please select a Payment Gateway.';
+      gatewayInput.focus();
+      saveButton.disabled=false;saveButton.textContent='Save Installment';
+      return;
+     }
+     const transactionId=['Bkash','Upay','Nagad','Rocket','Bank'].includes(paymentGateway)?(transactionInput.value.trim()||null):null;
      const {data,error}=await supabase.rpc('record_project_worker_installment',{
       p_worker_payment_id:row.id,
       p_amount:amount,
       p_payment_date:paymentDate,
+      p_payment_gateway:paymentGateway,
+      p_transaction_id:transactionId,
       p_notes:notesInput.value.trim()||null
      });
      if(error){msg.textContent=error.message;saveButton.disabled=false;saveButton.textContent='Save Installment';return;}
@@ -357,7 +379,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     transactions.forEach(t=>entries.push(t));
     entries.sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
     historyCount.textContent=`${entries.length} payment record${entries.length===1?'':'s'}`;
-    historyContent.innerHTML=entries.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Installment Amount</th><th>Notes</th></tr></thead><tbody>${entries.map(t=>`<tr><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Previously recorded (date unavailable)'}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')}</tbody><tfoot><tr><th>Total Recorded</th><th>${advMoney(entries.reduce((sum,t)=>sum+Number(t.amount||0),0))}</th><th></th></tr></tfoot></table></div>`:'<div class="empty">No payment installments have been recorded for this worker yet.</div>';
+    historyContent.innerHTML=entries.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Payment Gateway</th><th>Transaction ID</th><th>Installment Amount</th><th>Note</th></tr></thead><tbody>${entries.map(t=>`<tr><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Previously recorded (date unavailable)'}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="3">Total Recorded</th><th>${advMoney(entries.reduce((sum,t)=>sum+Number(t.amount||0),0))}</th><th></th></tr></tfoot></table></div>`:'<div class="empty">No payment installments have been recorded for this worker yet.</div>';
    });
   };
   render();
