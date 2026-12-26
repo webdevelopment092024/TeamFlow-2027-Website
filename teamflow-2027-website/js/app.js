@@ -239,8 +239,37 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    return `<div class="pd-field"><div class="pd-label">${esc(label)}</div><div class="pd-value">${rendered}</div></div>`;
   };
   const detailFields=items=>items.map(x=>detailField(x[0],p[x[1]],x[2]||'text',!!x[3])).join('');
-  const paymentWeather=projectPaymentWeather(p);
-  const overlay=document.createElement('div');
+   const paymentWeather=projectPaymentWeather(p);
+   const readWorkerObjectBreakdown=row=>{
+    let raw=row?.object_payment_breakdown||{};
+    if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch(_){raw={};}}
+    return raw&&typeof raw==='object'?raw:{};
+   };
+   const memberObjectCardsHtml=workerIds.map((memberId,index)=>{
+    const allocation=paymentRows.find(w=>String(w.member_id)===String(memberId));
+    const breakdown=readWorkerObjectBreakdown(allocation);
+    const typeDefs=[{key:'i',name:'Type I'},{key:'ii',name:'Type II'},{key:'iii',name:'Type III'},{key:'iv',name:'Type IV'},{key:'v',name:'Type V'}];
+    const hasBreakdown=typeDefs.some(t=>breakdown[`type_${t.key}`]||breakdown[`type_${t.key}_count`]!==undefined||breakdown[`type_${t.key}_rate_bdt`]!==undefined);
+    const rows=typeDefs.map(t=>{
+     const saved=breakdown[`type_${t.key}`]||{};
+     const count=Number(saved.count??breakdown[`type_${t.key}_count`]??0);
+     const rate=Number(saved.rate_bdt??breakdown[`type_${t.key}_rate_bdt`]??0);
+     const total=Number(saved.total_bdt??breakdown[`type_${t.key}_total_bdt`]??(count*rate));
+     return {name:t.name,count,rate,total};
+    });
+    const objectCount=rows.reduce((sum,r)=>sum+r.count,0);
+    const objectPayment=Number(rows.reduce((sum,r)=>sum+r.total,0).toFixed(2));
+    const assigned=Number(allocation?.assigned_amount||0),paid=Number(allocation?.paid_amount||0);
+    const due=Math.max(0,Number((assigned-paid).toFixed(2)));
+    return `<article class="pd-member-object-card">
+     <div class="pd-member-object-head"><div><span class="pd-member-number">${index+1}</span><div><h4>${esc(memberName(memberId))}</h4><code>${esc(memberId)}</code></div></div><span class="pd-distribution-tag">${esc(allocation?.distribution_mode||'Assigned')}</span></div>
+     ${hasBreakdown?`<div class="table-wrap"><table class="pd-member-object-table"><thead><tr><th>Object Type</th><th>Object Count</th><th>Total Payment</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.count.toLocaleString('en-US')}</td><td><strong>${advMoney(r.total)}</strong></td></tr>`).join('')}</tbody></table></div>
+      <div class="pd-member-object-totals"><div><span>Total Objects</span><strong>${objectCount.toLocaleString('en-US')}</strong></div><div><span>Object Payment Total</span><strong>${advMoney(objectPayment)}</strong></div></div>`
+      :`<div class="pd-member-no-breakdown">Type I–V object details have not been recorded for this member. This allocation may use equal distribution or an older fixed amount.</div>`}
+     ${allocation?`<div class="pd-member-payment-state"><div><span>Assigned Amount</span><strong>${advMoney(assigned)}</strong></div><div><span>Paid Amount</span><strong>${advMoney(paid)}</strong></div><div><span>Due Amount</span><strong>${advMoney(due)}</strong></div></div>`:'<div class="pd-member-no-breakdown">No worker payment allocation found.</div>'}
+    </article>`;
+   }).join('');
+   const overlay=document.createElement('div');
   overlay.className='modal-backdrop open';
   overlay.style.zIndex='12500';
   const render=()=>{
@@ -324,6 +353,27 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .pd-worker-chip strong{font-size:13px;color:#1f2937;overflow-wrap:anywhere}
     .pd-worker-id code{font-size:12px;color:#334155;overflow-wrap:anywhere;white-space:normal}
     .pd-empty{padding:12px;color:#94a3b8;font-size:12px}
+    .pd-member-object-list{display:grid;gap:12px}
+    .pd-member-object-card{border:1px solid #dbe4f0;border-radius:12px;background:#fff;padding:14px;min-width:0}
+    .pd-member-object-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .pd-member-object-head>div{display:flex;align-items:center;gap:10px;min-width:0}
+    .pd-member-object-head h4{margin:0 0 4px;font-size:14px;color:#172b4d}
+    .pd-member-object-head code{font-size:11px;color:#64748b;overflow-wrap:anywhere}
+    .pd-member-number{width:30px;height:30px;display:grid;place-items:center;flex:0 0 30px;border-radius:50%;background:#eff6ff;color:#2563eb;font-weight:800}
+    .pd-distribution-tag{font-size:10px;padding:5px 8px;background:#f1f5f9;color:#475569;border-radius:20px;white-space:nowrap}
+    .pd-member-object-table{min-width:480px}
+    .pd-member-object-table th,.pd-member-object-table td{padding:9px 11px;text-align:left}
+    .pd-member-object-table thead th{background:#f8fafc;color:#64748b;font-size:10px}
+    .pd-member-object-table td{font-size:12px}
+    .pd-member-object-table td strong{color:#1d4ed8}
+    .pd-member-object-totals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+    .pd-member-object-totals>div,.pd-member-payment-state>div{padding:10px 12px;background:#eff6ff;border:1px solid #dbeafe;border-radius:9px}
+    .pd-member-object-totals span,.pd-member-payment-state span{display:block;font-size:10px;color:#64748b;margin-bottom:5px}
+    .pd-member-object-totals strong,.pd-member-payment-state strong{font-size:15px;color:#172b4d}
+    .pd-member-payment-state{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}
+    .pd-member-no-breakdown{padding:12px;border-radius:9px;background:#fff7df;color:#92400e;font-size:12px}
+
+    @media(max-width:700px){.pd-member-object-head{align-items:flex-start}.pd-member-payment-state{grid-template-columns:1fr}.pd-member-object-totals{grid-template-columns:1fr}}
     @media(max-width:700px){.project-details-modal{padding:13px!important}.pd-header{gap:8px}.pd-summary-grid{grid-template-columns:1fr}.pd-workers{grid-template-columns:1fr}.pd-object-footer{grid-template-columns:1fr}.pd-object-total{width:100%}.pd-section{padding:12px}}
    </style>
    <div class="modal project-details-modal" role="dialog" aria-modal="true">
@@ -345,6 +395,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <div class="pd-worker-card"><h4>ASSIGNED WORKER NAMES</h4><div class="pd-worker-list">${assignedNamesHtml}</div></div>
      <div class="pd-worker-card"><h4>ASSIGNED WORKER IDS</h4><div class="pd-worker-list">${assignedIdsHtml}</div></div>
     </div></section>
+    <section class="pd-section"><h3 class="pd-section-title">Member-wise Object Payment</h3>${memberObjectCardsHtml?`<div class="pd-member-object-list">${memberObjectCardsHtml}</div>`:'<div class="pd-empty">No assigned workers found for this project.</div>'}</section>
     <section class="pd-section" style="border-top:3px solid #2563eb"><div class="card-head"><h3 style="margin:0">Project Worker Payments</h3><span>${paymentRows.length} allocations</span></div>
      <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:12px 0">
       <div class="card"><div class="kpi-label">TOTAL ASSIGNED</div><div class="kpi-value">${advMoney(totalAssigned)}</div></div>
