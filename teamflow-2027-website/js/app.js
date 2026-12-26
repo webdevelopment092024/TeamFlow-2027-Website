@@ -139,8 +139,7 @@ const advProjectFields = [
  ['type_iii_count','Type III Number of objects','number'],['type_iii_rate_bdt','Payment For Per Type III Number of objects','number'],['type_iii_total_bdt','Total Payment for Type III Number of objects','number','computed'],
  ['type_iv_count','Type IV Number of objects','number'],['type_iv_rate_bdt','Payment For Per Type IV Number of objects','number'],['type_iv_total_bdt','Total Payment for Type IV Number of objects','number','computed'],
  ['type_v_count','Type V Number of objects','number'],['type_v_rate_bdt','Payment For Per Type V Number of objects','number'],['type_v_total_bdt','Total Payment for Type V Number of objects','number','computed'],
- ['worker_payment_percent','Worker Payment %','number'],['worker_percentage_payment_bdt','Worker Percentage Payment (BDT)','number','computed'],
- ['total_objects','Total Number of objects','number','computed'],['fixed_payment_bdt','Fixed Payment For Fixed Price Project','number'],['bonus_payment_bdt','Bonus Payment','number'],
+ ['total_objects','Total Number of objects','number'],['fixed_payment_bdt','Fixed Payment For Fixed Price Project','number'],['bonus_payment_bdt','Bonus Payment','number'],
  ['total_payment_bdt','Total Payment (BDT)','number','computed'],['provide_percent','% Provide','number','computed'],['my_income_bdt','My Income (BDT)','number','computed'],
  ['start_date','Project Start Date','date'],['end_date','Project End Date','date'],['payment_timespan','Project Timespan Of Payment','text']
 ];
@@ -153,12 +152,12 @@ function calcAdvProject(fd){
  const finalPrice=netPrice-deductPrice, finalBonus=netBonus-deductBonus;
  const payment=finalPrice*fx*v('payment_percent')/100, bonus=finalBonus*fx*v('bonus_percent')/100;
  const types=['i','ii','iii','iv','v'], totals=types.map(t=>v(`type_${t}_count`)*v(`type_${t}_rate_bdt`));
- const totalObjects=types.reduce((a,t)=>a+v(`type_${t}_count`),0), objectPay=totals.reduce((a,b)=>a+b,0);
- const totalGet=(finalPrice+finalBonus)*fx, workerPercentPay=totalGet*v('worker_payment_percent')/100, totalPay=workerPercentPay+objectPay+v('fixed_payment_bdt')+v('bonus_payment_bdt');
+ const objectPay=totals.reduce((a,b)=>a+b,0);
+ const totalGet=(finalPrice+finalBonus)*fx, totalPay=objectPay+v('fixed_payment_bdt')+v('bonus_payment_bdt');
  return {price_after_commission_usd:netPrice,bonus_after_commission_usd:netBonus,promote_deduct_price_usd:deductPrice,promote_deduct_bonus_usd:deductBonus,
  total_get_project_bdt:totalGet,payment_should_bdt:payment,bonus_should_bdt:bonus,main_bonus_should_bdt:payment+bonus,
  type_i_total_bdt:totals[0],type_ii_total_bdt:totals[1],type_iii_total_bdt:totals[2],type_iv_total_bdt:totals[3],type_v_total_bdt:totals[4],
- total_objects:totalObjects,worker_percentage_payment_bdt:workerPercentPay,total_payment_bdt:totalPay,provide_percent:totalGet?totalPay/totalGet*100:0,my_income_bdt:totalGet-totalPay};
+ total_payment_bdt:totalPay,provide_percent:totalGet?totalPay/totalGet*100:0,my_income_bdt:totalGet-totalPay};
 }
 function advMoney(n){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(n||0));}
 function advDateDisplay(value){if(!value)return '';const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(value);}
@@ -418,7 +417,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     {title:'Type IV',objectType:true,fields:['type_iv_count','type_iv_rate_bdt','type_iv_total_bdt']},
     {title:'Type V',objectType:true,fields:['type_v_count','type_v_rate_bdt','type_v_total_bdt']}
    ],footerFields:['fixed_payment_bdt','bonus_payment_bdt']},
-   {title:'Worker Payment Setup',className:'adv-section-worker',fields:['worker_payment_percent','worker_percentage_payment_bdt']},
    {title:'Project Financial Summary',className:'adv-section-summary',fields:['total_payment_bdt','provide_percent','my_income_bdt']}
   ];
   const byKey=new Map(advProjectFields.map(f=>[f[0],f]));
@@ -492,7 +490,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     });
     nativeInput.addEventListener('change',()=>{if(nativeInput.value){const [y,m,d]=nativeInput.value.split('-');textInput.value=`${d}/${m}/${y}`;}});
    });
-    ['price_usd','commission_percent','bonus_usd','deduct_for_promote_percent','usd_to_bdt_rate','payment_percent','bonus_percent','type_i_count','type_i_rate_bdt','type_ii_count','type_ii_rate_bdt','type_iii_count','type_iii_rate_bdt','type_iv_count','type_iv_rate_bdt','type_v_count','type_v_rate_bdt','worker_payment_percent','fixed_payment_bdt','bonus_payment_bdt'].forEach(k=>form.elements[k]?.addEventListener('input',fill));
+    ['price_usd','commission_percent','bonus_usd','deduct_for_promote_percent','usd_to_bdt_rate','payment_percent','bonus_percent','type_i_count','type_i_rate_bdt','type_ii_count','type_ii_rate_bdt','type_iii_count','type_iii_rate_bdt','type_iv_count','type_iv_rate_bdt','type_v_count','type_v_rate_bdt','fixed_payment_bdt','bonus_payment_bdt'].forEach(k=>form.elements[k]?.addEventListener('input',fill));
   const workerObjectTypes=[
     {key:'i',label:'Type I'},
     {key:'ii',label:'Type II'},
