@@ -133,3 +133,27 @@
 .assignment-project-table td:nth-child(9){width:225px}
 .assignment-project-table .assignment-project-name{overflow:hidden}
 .assignment-project-name strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Project-level assignment register: one compact row per project */
+.assignment-project-table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.assignment-project-table{width:100%;min-width:1740px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.assignment-project-table th,.assignment-project-table td{box-sizing:border-box;vertical-align:middle}
+.assignment-project-table th:nth-child(1),.assignment-project-table td:nth-child(1){width:205px}
+.assignment-project-table th:nth-child(2),.assignment-project-table td:nth-child(2){width:105px}
+.assignment-project-table th:nth-child(3),.assignment-project-table td:nth-child(3){width:125px}
+.assignment-project-table th:nth-child(4),.assignment-project-table td:nth-child(4){width:245px}
+.assignment-project-table th:nth-child(5),.assignment-project-table td:nth-child(5){width:230px}
+.assignment-project-table th:nth-child(6),.assignment-project-table td:nth-child(6){width:115px}
+.assignment-project-table th:nth-child(7),.assignment-project-table td:nth-child(7){width:165px}
+.assignment-project-table th:nth-child(8),.assignment-project-table td:nth-child(8){width:140px}
+.assignment-project-table th:nth-child(9),.assignment-project-table td:nth-child(9){width:140px}
+.assignment-project-table th:nth-child(10),.assignment-project-table td:nth-child(10){width:115px}
+.assignment-project-table th:nth-child(11),.assignment-project-table td:nth-child(11){width:170px}
+.assignment-project-table th:nth-child(12),.assignment-project-table td:nth-child(12){width:180px}
+.assignment-project-table .assignment-project-name strong{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.assignment-project-table .assignment-member-list,.assignment-project-table .assignment-member-ids{font-size:11px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.assignment-project-table .assignment-member-ids{font-variant-numeric:tabular-nums;color:var(--muted)}
+.assignment-project-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
+.assignment-project-actions .btn{font-size:10px;padding:7px 9px;white-space:nowrap}
+.assignment-submission-links{display:flex;flex-direction:column;gap:4px;min-width:0}
+.assignment-submission-links a{font-size:11px;overflow-wrap:anywhere}
