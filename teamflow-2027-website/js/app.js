@@ -171,7 +171,7 @@ async function advancedProjects(){
  const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>{const m=members.find(x=>String(x.member_id)===String(id));return m?memberDisplayLabel(m):id||'—';};
  const isTemporaryPlaceholder=m=>String(m?.full_name||'').trim().toLowerCase()==='temporary member';
  const isTemporaryWorker=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').startsWith('Temporary Member (');
- const memberDisplayLabel=m=>isTemporaryWorker(m)?`${m.full_name}${m.phone?`/${m.phone}`:''}`:String(m?.full_name||m?.member_id||'Unknown member');
+ const memberDisplayLabel=m=>isTemporaryWorker(m)?`Temporary Member (${String(m.full_name||'').replace(/^Temporary Member\\s*\\(|\\)$/g,'')}${m.phone?`-${m.phone}`:''})`:String(m?.full_name||m?.member_id||'Unknown member');
  const projectRefs=p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String);
  const projectAllocations=p=>{const refs=projectRefs(p);return workerPays.filter(w=>refs.includes(String(w.project_id)));};
  const projectAssignments=p=>{const refs=projectRefs(p);return assignments.filter(a=>refs.includes(String(a.project_id)));};
@@ -513,14 +513,15 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     historyBackdrop.style.zIndex='14000';
     const workerName=memberName(row.member_id);
     const assigned=Number(row.assigned_amount||0);
-    const paid=Number(row.paid_amount||0);
-    const due=Math.max(0,assigned-paid);
-    historyBackdrop.innerHTML=`<div class="modal worker-payment-history-modal" role="dialog" aria-modal="true" style="width:min(850px,94vw);max-height:88vh;overflow:auto">
+    let paid=Number(row.paid_amount||0);
+    let due=Math.max(0,assigned-paid);
+    historyBackdrop.innerHTML=`<div class="modal worker-payment-history-modal" role="dialog" aria-modal="true" style="width:min(980px,96vw);max-height:88vh;overflow:auto">
+     <style>.payment-tx-cancelled{opacity:.65;background:#f8fafc}.payment-tx-cancelled td{text-decoration:line-through;text-decoration-color:#cbd5e1}.payment-tx-cancelled td:nth-child(6),.payment-tx-cancelled td:nth-child(7){text-decoration:none}</style>
      <div class="modal-head"><div><h2 style="margin:0">Payment History</h2><small class="muted">${esc(workerName)} · ${esc(row.member_id)}</small></div><button type="button" class="btn ghost" data-history-close>✕</button></div>
      <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0">
       <div class="card"><div class="kpi-label">ASSIGNED</div><div class="kpi-value" style="font-size:18px">${advMoney(assigned)}</div></div>
-      <div class="card"><div class="kpi-label">TOTAL PAID</div><div class="kpi-value" style="font-size:18px">${advMoney(paid)}</div></div>
-      <div class="card"><div class="kpi-label">DUE</div><div class="kpi-value" style="font-size:18px">${advMoney(due)}</div></div>
+      <div class="card"><div class="kpi-label">TOTAL PAID</div><div class="kpi-value" style="font-size:18px" data-history-paid>${advMoney(paid)}</div></div>
+      <div class="card"><div class="kpi-label">DUE</div><div class="kpi-value" style="font-size:18px" data-history-due>${advMoney(due)}</div></div>
      </div>
      <div class="card">
       <div class="card-head"><h3 style="margin:0">Installment Transactions</h3><span data-history-count>Loading…</span></div>
@@ -536,24 +537,79 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     document.addEventListener('keydown',onHistoryKey);
     const historyContent=historyBackdrop.querySelector('[data-history-content]');
     const historyCount=historyBackdrop.querySelector('[data-history-count]');
-    const {data:txRows,error:txError}=await supabase.from('project_worker_payment_transactions')
-     .select('*').eq('worker_payment_id',row.id)
-     .order('payment_date',{ascending:false}).order('created_at',{ascending:false});
-    if(!historyBackdrop.isConnected)return;
-    if(txError){
-     historyCount.textContent='Unable to load';
-     historyContent.innerHTML=`<div class="notice error">${esc(txError.message)}</div>`;
-     return;
-    }
-    const transactions=txRows||[];
-    const transactionTotal=transactions.reduce((sum,t)=>sum+Number(t.amount||0),0);
-    const legacy=Math.max(0,paid-transactionTotal);
-    const entries=[];
-    if(legacy>0)entries.push({payment_date:null,amount:legacy,notes:'Previously recorded amount; individual payment dates were not stored.',legacy:true});
-    transactions.forEach(t=>entries.push(t));
-    entries.sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
-    historyCount.textContent=`${entries.length} payment record${entries.length===1?'':'s'}`;
-    historyContent.innerHTML=entries.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Payment Gateway</th><th>Transaction ID</th><th>Installment Amount</th><th>Note</th></tr></thead><tbody>${entries.map(t=>`<tr><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Previously recorded (date unavailable)'}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')}</tbody><tfoot><tr><th colspan="3">Total Recorded</th><th>${advMoney(entries.reduce((sum,t)=>sum+Number(t.amount||0),0))}</th><th></th></tr></tfoot></table></div>`:'<div class="empty">No payment installments have been recorded for this worker yet.</div>';
+    let transactions=[];
+    const refreshHistory=async()=>{
+     const {data:latestRows,error:latestError}=await supabase.from('project_worker_payment_transactions')
+      .select('*').eq('worker_payment_id',row.id)
+      .order('payment_date',{ascending:false}).order('created_at',{ascending:false});
+     if(!historyBackdrop.isConnected)return;
+     if(latestError){historyContent.innerHTML=`<div class="notice error">${esc(latestError.message)}</div>`;return;}
+     transactions=latestRows||[];
+     paymentTransactionsByAllocation.set(String(row.id),transactions);
+     paid=Number(row.paid_amount||0);
+     due=Math.max(0,Number((assigned-paid).toFixed(2)));
+     const activeTotal=transactions.filter(t=>!t.is_cancelled).reduce((sum,t)=>sum+Number(t.amount||0),0);
+     const legacy=Math.max(0,Number((paid-activeTotal).toFixed(2)));
+     const entries=[];
+     if(legacy>0)entries.push({payment_date:null,amount:legacy,notes:'Previously recorded amount; individual payment dates were not stored.',legacy:true});
+     transactions.forEach(t=>entries.push(t));
+     entries.sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+     historyCount.textContent=`${entries.length} payment record${entries.length===1?'':'s'}`;
+     historyBackdrop.querySelector('[data-history-paid]').textContent=advMoney(paid);
+     historyBackdrop.querySelector('[data-history-due]').textContent=advMoney(due);
+     const activePaidTotal=Number((legacy+activeTotal).toFixed(2));
+     historyContent.innerHTML=entries.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Payment Gateway</th><th>Transaction ID</th><th>Installment Amount</th><th>Note</th><th>Status</th><th>Action</th></tr></thead><tbody>${entries.map(t=>{
+      const cancelled=!!t.is_cancelled;
+      const note=[t.notes||'',cancelled&&t.cancellation_reason?`Cancellation reason: ${t.cancellation_reason}`:''].filter(Boolean).join(' · ');
+      const state=t.legacy?'Legacy':cancelled?'Cancelled':'Paid';
+      const action=t.legacy?'—':cancelled?'—':`<button type="button" class="btn danger" data-payment-cancel="${esc(t.id)}">Cancel</button>`;
+      return `<tr class="${cancelled?'payment-tx-cancelled':''}"><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Previously recorded (date unavailable)'}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${advMoney(t.amount)}</td><td>${esc(note||'—')}</td><td>${status(state)}</td><td>${action}</td></tr>`;
+     }).join('')}</tbody><tfoot><tr><th colspan="3">Active Paid Total</th><th>${advMoney(activePaidTotal)}</th><th colspan="3"></th></tr></tfoot></table></div>`:'<div class="empty">No payment installments have been recorded for this worker yet.</div>';
+    };
+    const openCancelConfirmation=tx=>{
+     const confirmBackdrop=document.createElement('div');
+     confirmBackdrop.className='modal-backdrop open';
+     confirmBackdrop.style.zIndex='15000';
+     confirmBackdrop.innerHTML=`<div class="modal payment-cancel-confirm-modal" role="dialog" aria-modal="true" style="width:min(470px,92vw);max-height:88vh;overflow:auto">
+      <div class="modal-head"><div><h2 style="margin:0">Confirm Payment Cancellation</h2><small class="muted">Please review this installment before cancelling.</small></div><button type="button" class="btn ghost" data-cancel-dismiss>✕</button></div>
+      <div class="notice" style="margin:14px 0">Are you sure you want to cancel this payment?</div>
+      <div class="card" style="margin-bottom:12px"><div class="kpi-label">INSTALLMENT AMOUNT</div><div class="kpi-value">${advMoney(tx.amount)}</div><small class="muted">${esc(formatDateDisplay(tx.payment_date))} · ${esc(tx.payment_gateway||'—')} · ${esc(tx.transaction_id||'No Transaction ID')}</small></div>
+      <label>Cancellation Note (Optional)<textarea rows="2" id="payment-cancel-reason" placeholder="Why is this payment being cancelled?"></textarea></label>
+      <p class="muted" style="font-size:12px;margin-top:10px">The transaction will remain in history as Cancelled. Its amount will be removed from Total Paid and added back to Due.</p>
+      <p class="form-message" data-cancel-message></p>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-cancel-dismiss>Keep Payment</button><button type="button" class="btn danger" data-cancel-confirm>Yes, Cancel Payment</button></div>
+     </div>`;
+     historyBackdrop.appendChild(confirmBackdrop);
+     const closeConfirm=()=>{if(confirmBackdrop.isConnected)confirmBackdrop.remove();};
+     confirmBackdrop.querySelectorAll('[data-cancel-dismiss]').forEach(btn=>btn.onclick=closeConfirm);
+     confirmBackdrop.addEventListener('click',e=>{if(e.target===confirmBackdrop)closeConfirm();});
+     confirmBackdrop.querySelector('[data-cancel-confirm]').onclick=async()=>{
+      const confirmBtn=confirmBackdrop.querySelector('[data-cancel-confirm]');
+      const message=confirmBackdrop.querySelector('[data-cancel-message]');
+      const reason=confirmBackdrop.querySelector('#payment-cancel-reason').value.trim();
+      confirmBtn.disabled=true;confirmBtn.textContent='Cancelling…';message.textContent='';
+      const {data,error}=await supabase.rpc('cancel_project_worker_installment',{
+       p_transaction_id:tx.id,
+       p_reason:reason||null
+      });
+      if(error){message.textContent=error.message;confirmBtn.disabled=false;confirmBtn.textContent='Yes, Cancel Payment';return;}
+      row.paid_amount=Number(data||0);
+      paid=Number(row.paid_amount||0);
+      due=Math.max(0,Number((assigned-paid).toFixed(2)));
+      closeConfirm();
+      await refreshHistory();
+      if(overlay.isConnected)render();
+      const projectTable=$('#adv-project-table');
+      if(projectTable){projectTable.innerHTML=renderRows(projects);bindProjectActions();}
+     };
+    };
+    historyContent.addEventListener('click',e=>{
+     const cancelButton=e.target.closest('[data-payment-cancel]');
+     if(!cancelButton)return;
+     const tx=transactions.find(item=>String(item.id)===String(cancelButton.dataset.paymentCancel));
+     if(tx&&!tx.is_cancelled)openCancelConfirmation(tx);
+    });
+    await refreshHistory();
    });
   };
   render();
@@ -709,7 +765,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results'),tempWorkerHost=$('#adv-temporary-workers');
   const temporaryDrafts=new Map();let temporaryDraftCounter=0,updateAmounts=()=>{};
   const makeTemporaryDraftId=()=>`TEMP-DRAFT-${Date.now()}-${++temporaryDraftCounter}`;
-  const draftWorkerLabel=d=>`Temporary Member (${d.name.trim()||'Name required'})/${d.phone.trim()||'Mobile required'}`;
+  const draftWorkerLabel=d=>`Temporary Member (${d.name.trim()||'Name required'}${d.phone.trim()?`-${d.phone.trim()}`:''})`;
   const renderWorkerPicker=()=>{
    const options=[...workerOptions.querySelectorAll('.adv-worker-option')];
    const chosen=options.filter(option=>option.querySelector('input[name="worker_ids"]').checked);
@@ -799,8 +855,8 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     if(!/^01[3-9]\d{8}$/.test(digits)){$('#adv-form-message').textContent='Enter a valid 11-digit Bangladesh mobile number.';editor.querySelector(`[data-temp-phone="${id}"]`).focus();return;}
     draft.normalizedPhone=digits;draft.submitted=true;
     const confirmed=editor.querySelector(`[data-temp-confirmed="${id}"]`);
-    confirmed.querySelector('[data-temp-confirmed-name]').textContent=`Temporary Member (${draft.name})`;
-    confirmed.querySelector('[data-temp-confirmed-phone]').textContent=draft.phone;
+    confirmed.querySelector('[data-temp-confirmed-name]').textContent=draftWorkerLabel(draft);
+    confirmed.querySelector('[data-temp-confirmed-phone]').textContent='';
     editor.querySelector(`[data-temp-fields="${id}"]`).hidden=true;
     editor.querySelector(`[data-temp-actions="${id}"]`).hidden=true;
     confirmed.hidden=false;
@@ -880,7 +936,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     const chosen=[...form.querySelectorAll('input[name="worker_ids"]:checked')],host=$('#adv-individual-amounts');
     if(form.elements.distribution_mode.value!=='individual'){host.innerHTML='';return;}
     host.innerHTML=chosen.map(cb=>{
-     const m=members.find(x=>x.member_id===cb.value),draft=temporaryDrafts.get(cb.value),old=oldW.find(w=>w.member_id===cb.value),workerLabel=draft?`Temporary Member (${draft.name||'Name required'})`:(m?.full_name||cb.value),workerSubline=draft?(draft.phone||'Mobile required'):(isTemporaryWorker(m)?(m.phone||cb.value):cb.value);
+     const m=members.find(x=>x.member_id===cb.value),draft=temporaryDrafts.get(cb.value),old=oldW.find(w=>w.member_id===cb.value),workerLabel=draft?draftWorkerLabel(draft):(memberDisplayLabel(m)||cb.value),workerSubline=draft?'Temporary worker':(isTemporaryWorker(m)?(m.member_id||cb.value):cb.value);
      const saved=readOldWorkerBreakdown(old);
      const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
      const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Enter object counts and rates to replace this older fixed allocation.</p>`:'';
