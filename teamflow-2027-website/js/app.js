@@ -622,6 +622,26 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-object-footer .adv-field{min-width:0}
     @media(max-width:700px){.adv-object-footer{grid-template-columns:1fr}}
     @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;max-width:none;justify-self:stretch}.adv-object-total .adv-field input{width:100%}}
+    .adv-worker-picker{position:relative;margin-top:8px}
+    .adv-worker-picker-toggle{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1f2937;text-align:left;font-size:13px;font-weight:600;cursor:pointer}
+    .adv-worker-picker-toggle:focus{outline:3px solid rgba(59,130,246,.16);border-color:#3b82f6}
+    .adv-worker-picker-chevron{color:#64748b;font-size:17px}
+    .adv-worker-picker-panel{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;padding:12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;box-shadow:0 16px 38px rgba(15,23,42,.16);max-height:360px;overflow:auto}
+    .adv-worker-picker-panel[hidden],.adv-worker-option[hidden],.adv-worker-no-results[hidden]{display:none!important}
+    .adv-worker-search{width:100%;margin-bottom:10px}
+    .adv-worker-selected{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+    .adv-worker-selected:empty{display:none}
+    .adv-worker-selected-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:20px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700}
+    .adv-worker-selected-chip button{border:0;background:transparent;color:#1d4ed8;font-size:14px;line-height:1;cursor:pointer;padding:0 1px}
+    .adv-worker-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0}
+    .adv-worker-option{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #edf0f5;border-radius:8px;background:#fff;cursor:pointer;min-width:0}
+    .adv-worker-option.is-selected{border-color:#bfdbfe;background:#f5f9ff}
+    .adv-worker-option input{width:auto;flex:0 0 auto;margin:0}
+    .adv-worker-option span{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .adv-worker-option strong{font-size:12px;color:#1f2937;overflow-wrap:anywhere}
+    .adv-worker-option small{font-size:10px;color:#64748b;overflow-wrap:anywhere}
+    .adv-worker-no-results{padding:14px;text-align:center;color:#64748b;font-size:12px}
+    @media(max-width:700px){.adv-worker-options{grid-template-columns:1fr}.adv-worker-picker-panel{max-height:300px}}
     .adv-worker-object-card{margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
     .adv-worker-object-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid #edf1f6;margin-bottom:12px}
     .adv-worker-object-head h4{margin:0 0 4px;font-size:15px;color:#172b4d}
@@ -651,9 +671,59 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    <section class="adv-status-panel"><div><div class="adv-status-label">IMPORTANT PROJECT CONTROL</div><h3>Project Status</h3><p>This status controls the project's workflow position and status-based sorting.</p></div><div><label style="font-weight:700">Current Project Status<select name="status"><option value="">Select Project Status…</option>${['Planned','Ongoing','On Hold','Completed','Cancelled'].map(o=>`<option value="${o}" ${String(val('status')||'')===o?'selected':''}>${o}</option>`).join('')}</select></label></div></section>
    <div class="notice">Commission is deducted from both Project Price and Bonus. Promotion deduction is then applied to both net values. Promotion deduction on Project Price is calculated from the original Project Price before commission. Bonus promotion deduction is calculated from the original Bonus amount.</div>
    ${groups.map(group=>`<section class="adv-form-section ${group.className}"><h3>${group.title}</h3>${group.headerFields?`<div class="adv-object-header">${group.headerFields.map(renderAdvField).join('')}</div>`:''}${group.subgroups?group.subgroups.map(sub=>`<div class="adv-field-subgroup"><h4>${sub.title}</h4>${sub.objectType?`<div class="adv-object-fields"><div>${renderAdvField(sub.fields[0])}</div><div>${renderAdvField(sub.fields[1])}</div><div class="adv-object-total">${renderAdvField(sub.fields[2])}</div></div>`:`<div class="form-grid">${sub.fields.map(renderAdvField).join('')}</div>`}</div>`).join('')+(group.footerFields?`<div class="form-grid adv-object-footer">${group.footerFields.map(renderAdvField).join('')}</div>`:''):`<div class="form-grid">${group.fields.map(renderAdvField).join('')}</div>`}</section>`).join('')}
-   <section class="adv-form-section"><h3>Assigned Workers & Payment Distribution</h3><label>Distribution method<select name="distribution_mode" id="adv-distribution"><option value="equal">Equal distribution</option><option value="individual">Individual Object Payment</option></select></label><div class="form-grid" id="adv-workers">${members.map(m=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''} style="width:auto">${esc(m.full_name)} (${esc(m.member_id)})</label>`).join('')}</div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
+   <section class="adv-form-section"><h3>Assigned Workers & Payment Distribution</h3><label>Distribution method<select name="distribution_mode" id="adv-distribution"><option value="equal">Equal distribution</option><option value="individual">Individual Object Payment</option></select></label><div class="adv-worker-picker" id="adv-worker-picker">
+     <button type="button" class="adv-worker-picker-toggle" id="adv-worker-picker-toggle" aria-expanded="false" aria-controls="adv-worker-picker-panel"><span id="adv-worker-picker-label">Select team members</span><span class="adv-worker-picker-chevron">▾</span></button>
+     <div class="adv-worker-picker-panel" id="adv-worker-picker-panel" hidden>
+      <input type="search" id="adv-worker-search" class="adv-worker-search" placeholder="Search by member name or ID…">
+      <div class="adv-worker-selected" id="adv-worker-selected"></div>
+      <div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-search="${esc(`${m.full_name||''} ${m.member_id||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div>
+      <div class="adv-worker-no-results" id="adv-worker-no-results" hidden>No matching team members.</div>
+     </div>
+    </div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
+  const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results');
+  const renderWorkerPicker=()=>{
+   const options=[...workerOptions.querySelectorAll('.adv-worker-option')];
+   const chosen=options.filter(option=>option.querySelector('input[name="worker_ids"]').checked);
+   const query=String(workerSearch.value||'').trim().toLowerCase();
+   options.sort((a,b)=>{
+    const ac=a.querySelector('input[name="worker_ids"]').checked?0:1;
+    const bc=b.querySelector('input[name="worker_ids"]').checked?0:1;
+    if(ac!==bc)return ac-bc;
+    return a.querySelector('strong').textContent.localeCompare(b.querySelector('strong').textContent);
+   }).forEach(option=>{
+    workerOptions.appendChild(option);
+    option.hidden=!!query&&!option.dataset.workerSearch.includes(query);
+    option.classList.toggle('is-selected',option.querySelector('input[name="worker_ids"]').checked);
+   });
+   workerSelected.innerHTML=chosen.map(option=>{
+    const input=option.querySelector('input[name="worker_ids"]');
+    return `<span class="adv-worker-selected-chip">${esc(option.querySelector('strong').textContent)}<button type="button" data-worker-unselect="${esc(input.value)}" aria-label="Remove ${esc(option.querySelector('strong').textContent)}">×</button></span>`;
+   }).join('');
+   workerPickerLabel.textContent=chosen.length?`${chosen.length} member${chosen.length===1?'':'s'} selected`:'Select team members';
+   workerNoResults.hidden=options.some(option=>!option.hidden);
+  };
+  workerPickerToggle.addEventListener('click',()=>{
+   workerPickerPanel.hidden=!workerPickerPanel.hidden;
+   workerPickerToggle.setAttribute('aria-expanded',String(!workerPickerPanel.hidden));
+   if(!workerPickerPanel.hidden)workerSearch.focus();
+  });
+  workerSearch.addEventListener('input',renderWorkerPicker);
+  workerOptions.querySelectorAll('input[name="worker_ids"]').forEach(input=>input.addEventListener('change',renderWorkerPicker));
+  workerSelected.addEventListener('click',e=>{
+   const remove=e.target.closest('[data-worker-unselect]');
+   if(!remove)return;
+   const input=[...workerOptions.querySelectorAll('input[name="worker_ids"]')].find(item=>item.value===remove.dataset.workerUnselect);
+   if(input){input.checked=false;input.dispatchEvent(new Event('change',{bubbles:true}));}
+  });
+  document.addEventListener('click',e=>{
+   if(workerPickerPanel&&!workerPickerPanel.hidden&&!workerPicker.contains(e.target)){
+    workerPickerPanel.hidden=true;
+    workerPickerToggle.setAttribute('aria-expanded','false');
+   }
+  });
+  renderWorkerPicker();
   form.querySelectorAll('.adv-date-wrap').forEach(wrap=>{
     const textInput=wrap.querySelector('.adv-date-input'),nativeInput=wrap.querySelector('.adv-native-date'),openButton=wrap.querySelector('.adv-date-open');
     advDateMask(textInput);
