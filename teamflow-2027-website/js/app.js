@@ -1051,6 +1051,25 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      const paidConflict=workerIds.find((id,i)=>Number(oldW.find(w=>String(w.member_id)===String(id))?.paid_amount||0)>previewAmounts[i]+0.005);
      if(paidConflict){msg.textContent='A worker’s new assigned amount cannot be lower than the amount already paid. Increase the allocation or review payment history.';return;}
     }
+    const selectedWorkerSet=new Set(workerIds.map(String));
+    const removedMemberIds=edit?[...new Set([...oldA.map(a=>a.member_id),...oldW.map(w=>w.member_id)].filter(Boolean).map(String))].filter(id=>!selectedWorkerSet.has(id)):[];
+    const removedAllocationRows=oldW.filter(w=>removedMemberIds.includes(String(w.member_id)));
+    const removedAllocationIds=removedAllocationRows.map(w=>w.id).filter(Boolean);
+    if(removedAllocationRows.some(w=>Number(w.paid_amount||0)>0.005)){
+     const paidWorker=removedAllocationRows.find(w=>Number(w.paid_amount||0)>0.005);
+     msg.textContent=`Cannot remove ${memberName(paidWorker.member_id)} because a payment has already been recorded. Preserve the payment history and settle/review it before removing this member.`;
+     return;
+    }
+    if(removedAllocationIds.length){
+     const {data:removedTxRows,error:removedTxError}=await supabase
+      .from('project_worker_payment_transactions').select('id,worker_payment_id')
+      .in('worker_payment_id',removedAllocationIds).limit(1);
+     if(removedTxError){msg.textContent=`Could not verify payment history for removed workers: ${removedTxError.message}`;return;}
+     if((removedTxRows||[]).length){
+      msg.textContent='A selected worker has payment transaction history (including cancelled installments). The worker cannot be removed from this project while those financial records are attached.';
+      return;
+     }
+    }
     const payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
    for(const k of ['start_date','end_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':'Project End Date'} must be a valid DD/MM/YYYY date.`;return;}}
    const selectedYear=Number(fd.get('serial_year')||2027);
@@ -1119,6 +1138,18 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     }
    const invalidPaid=alloc.find(a=>a.paid_amount>a.assigned_amount);if(invalidPaid){msg.textContent=`Assigned amount for ${memberName(invalidPaid.member_id)} is lower than the amount already paid. Increase allocation or review payment history.`;return;}
    const wr=await supabase.from('project_worker_payments').upsert(alloc,{onConflict:'project_id,member_id'});if(wr.error){msg.textContent=wr.error.message;return;}
+   if(edit&&removedMemberIds.length){
+    // Preserve assignment/task/delivery audit links by detaching the assignment from this project.
+    const removedAssignmentIds=oldA.filter(a=>a.member_id&&removedMemberIds.includes(String(a.member_id))).map(a=>a.assignment_id).filter(Boolean);
+    if(removedAllocationIds.length){
+     const {error:removeAllocationError}=await supabase.from('project_worker_payments').delete().in('id',removedAllocationIds);
+     if(removeAllocationError){msg.textContent=`Project saved, but removed workers' payment allocations could not be detached: ${removeAllocationError.message}`;return;}
+    }
+    if(removedAssignmentIds.length){
+     const {error:detachAssignmentError}=await supabase.from('assignments').update({project_id:null,status:'Unassigned'}).in('assignment_id',removedAssignmentIds);
+     if(detachAssignmentError){msg.textContent=`Project saved, but removed workers' assignments could not be detached: ${detachAssignmentError.message}`;return;}
+    }
+   }
    $('#adv-form-host').innerHTML='';await advancedProjects();
   };
  }
