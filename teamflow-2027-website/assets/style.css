@@ -157,3 +157,63 @@
 .assignment-project-actions .btn{font-size:10px;padding:7px 9px;white-space:nowrap}
 .assignment-submission-links{display:flex;flex-direction:column;gap:4px;min-width:0}
 .assignment-submission-links a{font-size:11px;overflow-wrap:anywhere}
+
+/* Project-level Assignment actions: View/Edit plus deadline and revision controls */
+.assignment-project-table th:nth-child(12),.assignment-project-table td:nth-child(12){width:235px}
+.assignment-project-table{min-width:2050px}
+.assignment-project-actions-full{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,30px);gap:6px;align-items:center;width:100%;min-width:0}
+.assignment-project-actions-full .btn{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-width:0;height:30px;padding:4px 7px;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Project Assignment View modal */
+.assignment-project-view-modal,.assignment-project-edit-modal{width:min(900px,94vw);max-height:90vh;overflow:auto;padding:22px 24px}
+.assignment-project-view-modal .modal-head p,.assignment-project-edit-modal .modal-head p{margin:4px 0 0;font-size:12px}
+.assignment-view-summary,.assignment-edit-project-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.assignment-view-summary>div,.assignment-edit-project-info>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+.assignment-view-summary span,.assignment-edit-project-info span{font-size:10px;color:var(--muted)}
+.assignment-view-summary strong,.assignment-edit-project-info strong{font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+.assignment-view-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.assignment-view-section-head h3{font-size:14px;margin:0}
+.assignment-view-section-head>span{font-size:11px;color:var(--muted)}
+.assignment-view-members,.assignment-edit-members{border:1px solid var(--line);border-radius:12px;padding:15px;margin:14px 0}
+.assignment-view-member-list{display:grid;gap:8px}
+.assignment-view-member{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:11px 12px;border:1px solid #edf0f4;border-radius:9px;background:#fff}
+.assignment-view-member-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.assignment-view-member-main strong{font-size:12px;overflow-wrap:anywhere}
+.assignment-view-member-main small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.assignment-view-member-status{white-space:nowrap}
+.assignment-view-member>a{font-size:11px;white-space:nowrap}
+.assignment-view-notes{padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.assignment-view-notes strong{font-size:12px}
+.assignment-view-notes p{font-size:12px;white-space:pre-wrap;margin:7px 0 0}
+.assignment-edit-fields{margin:14px 0}
+.assignment-member-search{width:100%;margin:4px 0 10px}
+.assignment-edit-member-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:250px;overflow:auto;padding:3px}
+.assignment-edit-member-option{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer}
+.assignment-edit-member-option[hidden]{display:none}
+.assignment-edit-member-option input{width:auto;flex:0 0 auto}
+.assignment-edit-member-option span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.assignment-edit-member-option strong{font-size:11px;overflow-wrap:anywhere}
+.assignment-edit-member-option small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.assignment-edit-note{font-size:11px;color:var(--muted);line-height:1.5;margin:8px 0}
+.assignment-project-view-modal .modal-actions,.assignment-project-edit-modal .modal-actions{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:640px){
+ .assignment-project-view-modal,.assignment-project-edit-modal{width:96vw;padding:15px;max-height:92vh}
+ .assignment-view-summary,.assignment-edit-project-info{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .assignment-view-member{grid-template-columns:minmax(0,1fr);gap:7px}
+ .assignment-edit-member-list{grid-template-columns:1fr}
+}
+
+/* Confirm-delete modal for a whole Project Assignment group */
+.assignment-project-actions-full{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,30px)}
+.assignment-project-actions-full .btn.danger{background:#fff1f2;color:#c24151;border:1px solid #fbd5da}
+.assignment-project-actions-full .btn.danger:hover{background:#ffe4e6}
+.assignment-delete-confirm-modal{width:min(560px,94vw);max-height:88vh;overflow:auto;padding:22px 24px}
+.assignment-delete-warning{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;padding:15px;border:1px solid #f3d7a4;background:#fff9e9;border-radius:12px;margin:12px 0}
+.assignment-delete-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#ffedc2;color:#9a5b08;font-size:19px;font-weight:800}
+.assignment-delete-warning strong{font-size:13px;overflow-wrap:anywhere}
+.assignment-delete-warning p{margin:5px 0 0;font-size:11px;line-height:1.5;color:#7b6b4d}
+.assignment-delete-message{font-size:12px;line-height:1.5;color:var(--text);padding:8px 2px;overflow-wrap:anywhere}
+.assignment-delete-message.is-error{padding:11px 12px;border-radius:9px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239}
+.assignment-delete-confirm-modal [data-delete-confirm]{background:#dc4556;color:#fff}
+.assignment-delete-confirm-modal [data-delete-confirm]:disabled{opacity:.6;cursor:wait}
+@media(max-width:640px){.assignment-delete-confirm-modal{width:96vw;padding:16px}}
