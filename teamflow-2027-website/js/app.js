@@ -182,7 +182,7 @@ async function advancedProjects(){
     let next=1;
     remaining.forEach(p=>{while(used.has(next))next++;serialLabels.set(String(p.id),`${year}-${String(next).padStart(2,'0')}`);used.add(next++);});
   }
-  const serialForYear=year=>{const persisted=projects.map(p=>String(p.project_id||'').match(new RegExp('^'+year+'-(\\d+)$'))).filter(Boolean).reduce((n,m)=>Math.max(n,Number(m[1])||0),0);const shown=[...serialLabels.values()].filter(v=>v.startsWith(`${year}-`)).reduce((n,v)=>Math.max(n,Number(v.split('-')[1])||0),0);return `${year}-${String(Math.max(persisted,shown)+1).padStart(2,'0')}`;};
+  const serialForYear=(year,excludeId=null)=>{const rows=projects.filter(p=>excludeId===null||String(p.id)!==String(excludeId));const persisted=rows.map(p=>String(p.project_id||'').match(new RegExp('^'+year+'-(\\d+)$'))).filter(Boolean).reduce((n,m)=>Math.max(n,Number(m[1])||0),0);const shown=rows.map(p=>serialLabels.get(String(p.id))).filter(v=>v&&v.startsWith(`${year}-`)).reduce((n,v)=>Math.max(n,Number(v.split('-')[1])||0),0);return `${year}-${String(Math.max(persisted,shown)+1).padStart(2,'0')}`;};
 const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'Cancelled':4};
   const renderRows=list=>{
    const ordered=[...list].sort((a,b)=>{
@@ -401,8 +401,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
  $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
  async function showForm(edit){
-  const key=edit?(edit.project_id||edit.project_code||edit.id):null, oldA=edit?assignments.filter(a=>String(a.project_id)===String(key)):[],oldW=edit?workerPays.filter(w=>String(w.project_id)===String(key)):[];
-  const selected=oldA.map(a=>a.member_id), val=k=>edit?.[k]??'';
+  const projectRefs=edit?[edit.project_id,edit.project_code,edit.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
+  const key=edit?(edit.project_id||edit.project_code||edit.id):null, oldA=edit?assignments.filter(a=>projectRefs.includes(String(a.project_id))):[],oldW=edit?workerPays.filter(w=>projectRefs.includes(String(w.project_id))):[];
+  const selected=[...new Set(oldA.map(a=>a.member_id).filter(Boolean))], val=k=>edit?.[k]??'';
   const groups=[
    {title:'Project Information',className:'adv-section-info',fields:['project_name','project_code','g_code','project_type','source_platform','category','project_link','related_links','start_date','end_date','payment_timespan']},
    {title:'Price, Commission & Promotion',className:'adv-section-pricing',subgroups:[
@@ -474,7 +475,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-form-section .form-grid{gap:12px}
     @media(max-width:700px){.adv-modal-backdrop{padding:8px;align-items:flex-start}.adv-project-modal{width:100%;max-height:calc(100vh - 16px);padding:14px}.adv-modal-backdrop .adv-project-modal .card-head{top:-14px}.adv-status-panel{grid-template-columns:1fr}.adv-form-section{padding:12px}}
    </style><div class="adv-modal-backdrop" id="adv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adv-modal-title"><form id="adv-project-form" class="card adv-project-modal"><div class="card-head"><h3 id="adv-modal-title">${edit?'Edit':'Create'} Advanced Project</h3><button type="button" class="btn ghost" id="adv-cancel">Close</button></div>
-   <div class="form-grid"><label>Year<select name="serial_year" id="adv-serial-year" ${edit?'disabled':''}>${[2026,2027,2028,2029,2030].map(y=>`<option value="${y}" ${String(edit&&[2026,2027,2028,2029,2030].includes(projectYear(edit))?projectYear(edit):2027)===String(y)?'selected':''}>${y}</option>`).join('')}</select></label></div>
+   <div class="form-grid"><label>Year<select name="serial_year" id="adv-serial-year">${[2026,2027,2028,2029,2030].map(y=>`<option value="${y}" ${String(edit&&[2026,2027,2028,2029,2030].includes(projectYear(edit))?projectYear(edit):2027)===String(y)?'selected':''}>${y}</option>`).join('')}</select></label></div>
    <section class="adv-status-panel"><div><div class="adv-status-label">IMPORTANT PROJECT CONTROL</div><h3>Project Status</h3><p>This status controls the project's workflow position and status-based sorting.</p></div><div><label style="font-weight:700">Current Project Status<select name="status"><option value="">Select Project Status…</option>${['Planned','Ongoing','On Hold','Completed','Cancelled'].map(o=>`<option value="${o}" ${String(val('status')||'')===o?'selected':''}>${o}</option>`).join('')}</select></label></div></section>
    <div class="notice">Commission is deducted from both Project Price and Bonus. Promotion deduction is then applied to both net values. Promotion deduction on Project Price is calculated from the original Project Price before commission. Bonus promotion deduction is calculated from the original Bonus amount.</div>
    ${groups.map(group=>`<section class="adv-form-section ${group.className}"><h3>${group.title}</h3>${group.headerFields?`<div class="adv-object-header">${group.headerFields.map(renderAdvField).join('')}</div>`:''}${group.subgroups?group.subgroups.map(sub=>`<div class="adv-field-subgroup"><h4>${sub.title}</h4>${sub.objectType?`<div class="adv-object-fields"><div>${renderAdvField(sub.fields[0])}</div><div>${renderAdvField(sub.fields[1])}</div><div class="adv-object-total">${renderAdvField(sub.fields[2])}</div></div>`:`<div class="form-grid">${sub.fields.map(renderAdvField).join('')}</div>`}</div>`).join('')+(group.footerFields?`<div class="form-grid adv-object-footer">${group.footerFields.map(renderAdvField).join('')}</div>`:''):`<div class="form-grid">${group.fields.map(renderAdvField).join('')}</div>`}</section>`).join('')}
@@ -583,11 +584,35 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   form.onsubmit=async e=>{e.preventDefault();const msg=$('#adv-form-message'),fd=new FormData(form),workerIds=fd.getAll('worker_ids');if(!workerIds.length){msg.textContent='Select at least one assigned worker.';return;}
    const c=calcAdvProject(fd),payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
    for(const k of ['start_date','end_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':'Project End Date'} must be a valid DD/MM/YYYY date.`;return;}}
-   payload.project_id=edit?.project_id||serialForYear(Number(fd.get('serial_year')||2027));payload.project_code=payload.project_code||payload.project_id;payload.status=fd.get('status')||edit?.status||'Planned';
+   const selectedYear=Number(fd.get('serial_year')||2027);
+   const currentSerial=String(edit?.project_id||'').match(/^(\d{4})-\d+$/);
+   const yearChanged=!!edit&&selectedYear!==projectYear(edit);
+   const nextProjectSerial=edit&&!yearChanged&&currentSerial?edit.project_id:serialForYear(selectedYear,edit?.id||null);
+   const oldProjectRefs=edit?[edit.project_id,edit.project_code].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
+   payload.project_id=nextProjectSerial;
+   payload.project_code=payload.project_code||edit?.project_code||payload.project_id;
+   payload.status=payload.status||edit?.status||'Planned';
    msg.textContent='Saving project…';let saved;
-   if(edit){const r=await supabase.from('projects').update(payload).eq('id',edit.id).select().single();if(r.error){msg.textContent=r.error.message;return;}saved=r.data;}
-   else{const r=await supabase.from('projects').insert(payload).select().single();if(r.error){msg.textContent=r.error.message;return;}saved=r.data;}
-   const projectId=saved.project_id||saved.project_code,as=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',projectId);if(as.error){msg.textContent=as.error.message;return;}
+   if(edit){
+    const r=await supabase.from('projects').update(payload).eq('id',edit.id).select().single();
+    if(r.error){msg.textContent=`Project update failed: ${r.error.message}`;return;}
+    saved=r.data;
+   }else{
+    const r=await supabase.from('projects').insert(payload).select().single();
+    if(r.error){msg.textContent=`Project creation failed: ${r.error.message}`;return;}
+    saved=r.data;
+   }
+   const projectId=saved.project_id||saved.project_code;
+   if(edit){
+    for(const oldRef of oldProjectRefs){
+     if(oldRef===String(projectId))continue;
+     for(const table of ['assignments','tasks','work_logs','payments','project_worker_payments']){
+      const {error:refError}=await supabase.from(table).update({project_id:projectId}).eq('project_id',oldRef);
+      if(refError){msg.textContent=`Project saved, but ${table} references could not be updated: ${refError.message}`;return;}
+     }
+    }
+   }
+   const as=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',projectId);if(as.error){msg.textContent=as.error.message;return;}
    const existing=new Set((as.data||[]).map(a=>a.member_id)),missing=workerIds.filter(id=>!existing.has(id)).map(member_id=>({project_id:projectId,member_id,status:'Assigned',delivery_status:'Pending',assigned_date:new Date().toISOString().slice(0,10)}));
    if(missing.length){const r=await supabase.from('assignments').insert(missing);if(r.error){msg.textContent=r.error.message;return;}}
        const mode=fd.get('distribution_mode')||'equal',pool=Number(c.total_payment_bdt||0);let alloc;
