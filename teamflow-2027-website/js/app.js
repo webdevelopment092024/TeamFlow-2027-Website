@@ -46,7 +46,7 @@ async function deleteRecord(table,key,value){
 
 const advProjectFields = [
  ['project_name','Project Name','text',true],['project_code','Project Code','text'],['g_code','G Code','text'],
- ['project_type','Project Type','select',['Object-based','Fixed Price','Mixed']],['status','Project Status','select',['Planned','Ongoing','On Hold','Completed','Cancelled']],['source_platform','Project From','text'],['category','Category','text'],
+ ['project_type','Project Type','select',['One-time','Ongoing']],['status','Project Status','select',['Planned','Ongoing','On Hold','Completed','Cancelled']],['source_platform','Project From','text'],['category','Category','text'],
  ['project_link','Platform Link','url'],['related_links','Related Links','textarea'],['commission_percent','Commission %','number'],
  ['deduct_for_promote_percent','% Deduct For Promote','number'],['price_usd','Project Price in USD','number'],['price_after_commission_usd','Project Price in USD (Without Commission)','number','computed'],
  ['bonus_usd','Bonus in USD','number'],['bonus_after_commission_usd','Bonus in USD (Without Commission)','number','computed'],
