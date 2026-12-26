@@ -196,3 +196,61 @@ WHERE member_id = 'EXACT_MEMBER_ID';
 5. Ask the member to sign in using their own email and password. They will only see their own assigned work and permitted personal records.
 
 Important: keep the profile role as `member`, never `admin`, for a limited-access account. Existing RLS policies in `sql/schema.sql` and `sql/delivery-system.sql` enforce row-level access in the database; hiding navigation is not the only protection. Run those SQL files if their policies have not yet been installed.
+
+
+## Member navigation: Overview and Projects only
+
+For accounts with `profiles.role = 'member'`, the sidebar now shows only **Overview** (the personal dashboard) and **Projects**. All other modules are hidden, and direct navigation to any other page redirects to the member Overview. Admin navigation is unchanged. The member Overview data remains subject to Supabase RLS policies.
+
+
+## Owner-only Projects; Delivery is separate
+
+- The Projects page is visible and accessible only to Admin/Owner accounts. Member accounts see only their personal Overview.
+- Projects no longer display delivery progress, delivery percentages, delivery dates, or a Manage Delivery button.
+- Project status is shown as stored on the project record and is not automatically changed by assignment delivery status.
+- The Admin Projects table has an Assigned Members column. If there are no assignments for a project, it displays exactly: **No one has been assigned yet.**
+- Delivery submission and review remain in the separate Deliveries module.
+
+
+## Member Tasks Board: assigned projects only
+
+- Member navigation now includes Overview and Tasks Board; the Projects management page remains Owner/Admin-only.
+- On a member's Tasks Board, **My Assigned Projects** lists only projects whose `assignments.member_id` matches that signed-in member's `profiles.member_id`.
+- If there are no assignments, the member sees: **No projects have been assigned to you yet.**
+- The existing task query remains scoped to `tasks.owner_member_id = profiles.member_id`.
+- Admin Tasks Board behavior is unchanged.
+
+For this feature to load, Supabase RLS must allow a member to SELECT only their own `assignments` rows and the corresponding assigned `projects` rows. Do not grant members unrestricted SELECT access to all projects. Use a policy that checks `projects.project_id` against the signed-in profile's assignment project IDs.
+
+
+## Member-owned projects upgrade
+For the Tasks Board to show both assigned projects and projects owned by a member, run `sql/member-owned-projects-upgrade.sql` once in Supabase SQL Editor. In Projects, choose a Project owner when creating or editing a project. Members will see projects assigned to them and projects where they are the Project owner; duplicate projects are merged.
+
+## Tasks Board: assigned projects only
+
+The Tasks Board now lists only projects whose `assignments.member_id` matches the signed-in profile's `member_id`, for both Admin/Owner and Member accounts. It no longer includes projects merely because `projects.owner_member_id` matches. To apply the matching database read policy for members, run `sql/tasks-board-assigned-projects-only.sql` in Supabase SQL Editor. Keep the existing `admin manages projects` and `admin manages assignments` policies.
+
+
+## Advanced Project & Payment Management (2027)
+
+1. Run `sql/advanced-project-management-upgrade.sql` once in Supabase SQL Editor **before deploying the new JavaScript**.
+2. Replace the website files with this ZIP and deploy through GitHub/Cloudflare Pages.
+3. Open **Projects → Add new**. The advanced form stores project identity, source/platform links, USD price, commission, promotion deductions, FX rate, payment entitlements, five object categories, fixed payment, bonus payment, dates, payment timespan and project weather.
+4. Select one or more workers. The app creates one assignment row per selected member and one worker-payment allocation per project/member.
+5. Choose **Equal distribution** to divide the project's calculated worker-payment pool evenly, or **Individual amounts** to set each worker's allocation. The Worker Payment Ledger records assigned, paid and due amounts; use Update paid to record cumulative paid-to-date.
+
+### Calculation rules implemented
+
+- Commission is applied to both Project Price and Bonus: `net USD = gross USD × (1 − commission % / 100)`.
+- Promotion deduction is applied to both commission-adjusted amounts: `promotion deduction = net USD × promotion % / 100`.
+- Total Get In Project (BDT) = (net project USD − project promotion deduction + net bonus USD − bonus promotion deduction) × USD/BDT rate.
+- Payment Should (BDT) = post-promotion project amount × FX rate × Payment %.
+- Bonus Should (BDT) = post-promotion bonus amount × FX rate × Bonus %.
+- Each object type total = object count × payment per object. Total objects = sum of the five object counts.
+- Total Payment (BDT) = (Total Get In Project × Worker Payment %) + five object-type totals + Fixed Payment + Bonus Payment.
+- % Provide = Total Payment ÷ Total Get In Project × 100 (zero if project income is zero).
+- My Income (BDT) = Total Get In Project − Total Payment.
+
+The commission, promotion, client payment/bonus entitlement and worker payment percentages are entered per project. Calculated fields are read-only in the form. All monetary calculations are stored in BDT to two decimal places, while USD inputs are stored in USD. Equal/individual worker allocations are stored in `project_worker_payments`; paid-to-date is cumulative and cannot exceed the worker's assigned amount. The selected worker assignments are also stored in the existing `assignments` table.
+
+**Important:** These formulas are explicit implementation assumptions based on the selected commission/payment options. Confirm that they match your client contract and workbook accounting definitions before using the totals for actual payroll or invoicing. This upgrade does not create bank/bKash/Nagad transfers; it records allocation and paid-to-date amounts.
