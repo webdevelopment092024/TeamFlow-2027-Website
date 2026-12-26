@@ -3,3 +3,28 @@
 
 /* Shared DD/MM/YYYY date fields with calendar picker */
 .global-date-picker{width:100%;min-width:0}.global-date-picker .global-date-display{width:100%;box-sizing:border-box}.global-date-picker .global-date-calendar{height:42px;line-height:1}
+
+/* Advanced Project Register: keep columns compact and scroll long content inside each cell. */
+.adv-project-table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.adv-project-register-table{width:100%;min-width:1690px;table-layout:fixed;border-collapse:collapse}
+.adv-project-register-table th:nth-child(1),.adv-project-register-table td:nth-child(1){width:75px}
+.adv-project-register-table th:nth-child(2),.adv-project-register-table td:nth-child(2){width:220px}
+.adv-project-register-table th:nth-child(3),.adv-project-register-table td:nth-child(3){width:120px}
+.adv-project-register-table th:nth-child(4),.adv-project-register-table td:nth-child(4){width:100px}
+.adv-project-register-table th:nth-child(5),.adv-project-register-table td:nth-child(5){width:130px}
+.adv-project-register-table th:nth-child(6),.adv-project-register-table td:nth-child(6){width:90px}
+.adv-project-register-table th:nth-child(7),.adv-project-register-table td:nth-child(7){width:90px}
+.adv-project-register-table th:nth-child(8),.adv-project-register-table td:nth-child(8){width:135px}
+.adv-project-register-table th:nth-child(9),.adv-project-register-table td:nth-child(9){width:130px}
+.adv-project-register-table th:nth-child(10),.adv-project-register-table td:nth-child(10){width:120px}
+.adv-project-register-table th:nth-child(11),.adv-project-register-table td:nth-child(11){width:190px}
+.adv-project-register-table th:nth-child(12),.adv-project-register-table td:nth-child(12){width:150px}
+.adv-project-register-table th:nth-child(13),.adv-project-register-table td:nth-child(13){width:140px}
+.adv-project-register-table td{min-width:0;max-width:0;vertical-align:middle}
+.adv-cell-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;overscroll-behavior-x:contain;scrollbar-width:auto;scrollbar-color:#94a3b8 #eef2f7;padding-bottom:3px}
+.adv-cell-scroll::-webkit-scrollbar{height:7px}
+.adv-cell-scroll::-webkit-scrollbar-track{background:#eef2f7;border-radius:8px}
+.adv-cell-scroll::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:8px}
+.adv-cell-scroll::-webkit-scrollbar-thumb:hover{background:#64748b}
+.adv-cell-actions{display:flex;align-items:center;gap:5px}
+.adv-cell-actions .btn{flex:0 0 auto;white-space:nowrap}
