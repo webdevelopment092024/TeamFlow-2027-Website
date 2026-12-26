@@ -445,6 +445,24 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-object-total .adv-field input{display:block;width:100%;box-sizing:border-box;text-align:center;margin-inline:auto}
     .adv-object-footer{margin-top:14px}
     @media(max-width:700px){.adv-object-fields{grid-template-columns:1fr}.adv-object-total{grid-column:1;width:100%;max-width:none;justify-self:stretch}.adv-object-total .adv-field input{width:100%}}
+    .adv-worker-object-card{margin:14px 0;padding:16px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
+    .adv-worker-object-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid #edf1f6;margin-bottom:12px}
+    .adv-worker-object-head h4{margin:0 0 4px;font-size:15px;color:#172b4d}
+    .adv-worker-object-head small{color:#64748b}
+    .adv-worker-object-assigned{text-align:right;display:flex;flex-direction:column;gap:4px}
+    .adv-worker-object-assigned span,.adv-worker-object-footer span{font-size:11px;color:#64748b}
+    .adv-worker-object-assigned strong,.adv-worker-object-footer strong{font-size:18px;color:#1d4ed8}
+    .adv-worker-object-types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .adv-worker-type-subgroup{padding:12px;border:1px solid #e8edf5;border-radius:10px;background:#f8fbff}
+    .adv-worker-type-subgroup h5{margin:0 0 10px;font-size:13px;color:#334155}
+    .adv-worker-type-inputs{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .adv-worker-type-total{grid-column:1 / -1;width:50%;justify-self:center;text-align:center}
+    .adv-worker-type-total input{text-align:center;font-weight:700}
+    .adv-worker-object-footer{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:16px;margin-top:12px;padding:12px 14px;border-radius:10px;background:#eff6ff}
+    .adv-worker-object-footer>div:last-child{text-align:center;display:flex;flex-direction:column;gap:4px}
+    .adv-worker-object-footer input{background:#fff}
+    .adv-worker-legacy-hint{padding:9px 11px;background:#fff7df;border-radius:8px;color:#92400e}
+    @media(max-width:700px){.adv-worker-object-head{align-items:flex-start;flex-direction:column}.adv-worker-object-types{grid-template-columns:1fr}.adv-worker-type-total{width:100%}.adv-worker-object-footer{grid-template-columns:1fr}}
     .adv-section-summary{border:2px solid #2563eb;background:#eff6ff}
     .adv-section-summary>h3{color:#1d4ed8}
     .adv-section-summary .adv-field{font-weight:700}
@@ -456,7 +474,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    <section class="adv-status-panel"><div><div class="adv-status-label">IMPORTANT PROJECT CONTROL</div><h3>Project Status</h3><p>This status controls the project's workflow position and status-based sorting.</p></div><div><label style="font-weight:700">Current Project Status<select name="status"><option value="">Select Project Status…</option>${['Planned','Ongoing','On Hold','Completed','Cancelled'].map(o=>`<option value="${o}" ${String(val('status')||'')===o?'selected':''}>${o}</option>`).join('')}</select></label></div></section>
    <div class="notice">Commission is deducted from both Project Price and Bonus. Promotion deduction is then applied to both net values. Promotion deduction on Project Price is calculated from the original Project Price before commission. Bonus promotion deduction is calculated from the original Bonus amount.</div>
    ${groups.map(group=>`<section class="adv-form-section ${group.className}"><h3>${group.title}</h3>${group.subgroups?group.subgroups.map(sub=>`<div class="adv-field-subgroup"><h4>${sub.title}</h4>${sub.objectType?`<div class="adv-object-fields"><div>${renderAdvField(sub.fields[0])}</div><div>${renderAdvField(sub.fields[1])}</div><div class="adv-object-total">${renderAdvField(sub.fields[2])}</div></div>`:`<div class="form-grid">${sub.fields.map(renderAdvField).join('')}</div>`}</div>`).join('')+(group.footerFields?`<div class="form-grid adv-object-footer">${group.footerFields.map(renderAdvField).join('')}</div>`:''):`<div class="form-grid">${group.fields.map(renderAdvField).join('')}</div>`}</section>`).join('')}
-   <section class="adv-form-section"><h3>Assigned Workers & Payment Distribution</h3><label>Distribution method<select name="distribution_mode" id="adv-distribution"><option value="equal">Equal distribution</option><option value="individual">Individual amounts</option></select></label><div class="form-grid" id="adv-workers">${members.map(m=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''} style="width:auto">${esc(m.full_name)} (${esc(m.member_id)})</label>`).join('')}</div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: total project worker payment is divided evenly. Individual: enter each worker's amount; combined allocations cannot exceed the project payment pool.</p></section>
+   <section class="adv-form-section"><h3>Assigned Workers & Payment Distribution</h3><label>Distribution method<select name="distribution_mode" id="adv-distribution"><option value="equal">Equal distribution</option><option value="individual">Individual Object Payment</option></select></label><div class="form-grid" id="adv-workers">${members.map(m=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''} style="width:auto">${esc(m.full_name)} (${esc(m.member_id)})</label>`).join('')}</div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
   form.querySelectorAll('.adv-date-wrap').forEach(wrap=>{
@@ -469,7 +487,87 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     nativeInput.addEventListener('change',()=>{if(nativeInput.value){const [y,m,d]=nativeInput.value.split('-');textInput.value=`${d}/${m}/${y}`;}});
    });
     ['price_usd','commission_percent','bonus_usd','deduct_for_promote_percent','usd_to_bdt_rate','payment_percent','bonus_percent','type_i_count','type_i_rate_bdt','type_ii_count','type_ii_rate_bdt','type_iii_count','type_iii_rate_bdt','type_iv_count','type_iv_rate_bdt','type_v_count','type_v_rate_bdt','worker_payment_percent','fixed_payment_bdt','bonus_payment_bdt'].forEach(k=>form.elements[k]?.addEventListener('input',fill));
-  const updateAmounts=()=>{const chosen=[...form.querySelectorAll('input[name="worker_ids"]:checked')],host=$('#adv-individual-amounts');if(form.elements.distribution_mode.value!=='individual'){host.innerHTML='';return;}host.innerHTML=chosen.map(cb=>{const m=members.find(x=>x.member_id===cb.value),old=oldW.find(w=>w.member_id===cb.value);return `<label>${esc(m?.full_name||cb.value)} amount (BDT)<input type="number" step="any" min="0" name="worker_amount_${esc(cb.value)}" value="${old?.assigned_amount??''}"></label>`}).join('');};
+  const workerObjectTypes=[
+    {key:'i',label:'Type I'},
+    {key:'ii',label:'Type II'},
+    {key:'iii',label:'Type III'},
+    {key:'iv',label:'Type IV'},
+    {key:'v',label:'Type V'}
+   ];
+   const readOldWorkerBreakdown=old=>{
+    let raw=old?.object_payment_breakdown||{};
+    if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch(_){raw={};}}
+    return raw&&typeof raw==='object'?raw:{};
+   };
+   const updateWorkerCard=card=>{
+    const breakdown={};
+    let totalObjects=0,totalPayment=0;
+    workerObjectTypes.forEach(t=>{
+     const count=Number(card.querySelector(`[data-worker-field="type_${t.key}_count"]`)?.value||0);
+     const rate=Number(card.querySelector(`[data-worker-field="type_${t.key}_rate_bdt"]`)?.value||0);
+     const amount=Number((count*rate).toFixed(2));
+     const totalInput=card.querySelector(`[data-worker-field="type_${t.key}_total_bdt"]`);
+     if(totalInput)totalInput.value=amount.toFixed(2);
+     breakdown[`type_${t.key}`]={count,rate_bdt:rate,total_bdt:amount};
+     totalObjects+=count;
+     totalPayment+=amount;
+    });
+    totalPayment=Number(totalPayment.toFixed(2));
+    const objectsEl=card.querySelector('[data-worker-total-objects]');
+    const assignedEls=card.querySelectorAll('[data-worker-assigned-total]');
+    if(objectsEl)objectsEl.value=String(totalObjects);
+    assignedEls.forEach(el=>el.textContent=advMoney(totalPayment));
+    card.dataset.calculatedAssigned=String(totalPayment);
+    card.dataset.calculatedObjects=String(totalObjects);
+    card.dataset.breakdownJson=JSON.stringify({...breakdown,total_objects:totalObjects,total_payment_bdt:totalPayment});
+   };
+   const updateAmounts=()=>{
+    const chosen=[...form.querySelectorAll('input[name="worker_ids"]:checked')],host=$('#adv-individual-amounts');
+    if(form.elements.distribution_mode.value!=='individual'){host.innerHTML='';return;}
+    host.innerHTML=chosen.map(cb=>{
+     const m=members.find(x=>x.member_id===cb.value),old=oldW.find(w=>w.member_id===cb.value);
+     const saved=readOldWorkerBreakdown(old);
+     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
+     const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Enter object counts and rates to replace this older fixed allocation.</p>`:'';
+     return `<div class="adv-worker-object-card" data-worker-card="${esc(cb.value)}">
+      <div class="adv-worker-object-head"><div><h4>${esc(m?.full_name||cb.value)}</h4><small>${esc(cb.value)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
+      ${legacyHint}
+      <div class="adv-worker-object-types">${workerObjectTypes.map(t=>{
+       const savedType=saved[`type_${t.key}`]||{};
+       const count=Number(savedType.count??saved[`type_${t.key}_count`]??0);
+       const rate=Number(savedType.rate_bdt??saved[`type_${t.key}_rate_bdt`]??0);
+       return `<div class="adv-worker-type-subgroup"><h5>${t.label}</h5>
+        <div class="adv-worker-type-inputs">
+         <label>Number of Objects<input type="number" min="0" step="any" data-worker-field="type_${t.key}_count" value="${count}"></label>
+         <label>Payment Per Object (BDT)<input type="number" min="0" step="any" data-worker-field="type_${t.key}_rate_bdt" value="${rate}"></label>
+         <label class="adv-worker-type-total">Total Payment (BDT)<input type="number" readonly data-worker-field="type_${t.key}_total_bdt" value="${Number(savedType.total_bdt??count*rate).toFixed(2)}"></label>
+        </div>
+       </div>`;
+      }).join('')}</div>
+      <div class="adv-worker-object-footer"><label>Total Number of Objects<input type="number" readonly data-worker-total-objects value="${Number(saved.total_objects??workerObjectTypes.reduce((n,t)=>n+Number((saved[`type_${t.key}`]||{}).count??0),0))}"></label><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(old?.assigned_amount||0)}</strong></div></div>
+     </div>`;
+    }).join('');
+    host.querySelectorAll('[data-worker-card]').forEach(card=>{
+     const old=oldW.find(w=>w.member_id===card.dataset.workerCard);
+     const saved=readOldWorkerBreakdown(old);
+     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
+     updateWorkerCard(card);
+     if(!hasBreakdown&&old){
+      card.dataset.legacyAssigned=String(Number(old.assigned_amount||0));
+      card.dataset.useLegacy='true';
+      const updateAssigned=()=>{
+       const anyInput=[...card.querySelectorAll('[data-worker-field$="_count"],[data-worker-field$="_rate_bdt"]')].some(x=>Number(x.value||0)!==0);
+       card.dataset.useLegacy=String(!anyInput);
+       const amount=anyInput?Number(card.dataset.calculatedAssigned||0):Number(card.dataset.legacyAssigned||0);
+       card.querySelectorAll('[data-worker-assigned-total]').forEach(el=>el.textContent=advMoney(amount));
+      };
+      card.querySelectorAll('[data-worker-field]').forEach(input=>input.addEventListener('input',()=>{updateWorkerCard(card);updateAssigned();}));
+      updateAssigned();
+     }else{
+      card.querySelectorAll('[data-worker-field]').forEach(input=>input.addEventListener('input',()=>updateWorkerCard(card)));
+     }
+    });
+   };
   form.elements.distribution_mode.value=oldW[0]?.distribution_mode||'equal';form.querySelectorAll('input[name="worker_ids"]').forEach(cb=>cb.addEventListener('change',updateAmounts));form.elements.distribution_mode.addEventListener('change',updateAmounts);updateAmounts();fill();
   const closeAdvModal=()=>{$('#adv-form-host').innerHTML='';document.removeEventListener('keydown',onAdvModalKey);};
    const onAdvModalKey=e=>{if(e.key==='Escape')closeAdvModal();};
@@ -488,9 +586,22 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const projectId=saved.project_id||saved.project_code,as=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',projectId);if(as.error){msg.textContent=as.error.message;return;}
    const existing=new Set((as.data||[]).map(a=>a.member_id)),missing=workerIds.filter(id=>!existing.has(id)).map(member_id=>({project_id:projectId,member_id,status:'Assigned',delivery_status:'Pending',assigned_date:new Date().toISOString().slice(0,10)}));
    if(missing.length){const r=await supabase.from('assignments').insert(missing);if(r.error){msg.textContent=r.error.message;return;}}
-   const mode=fd.get('distribution_mode')||'equal',pool=Number(c.total_payment_bdt||0);let alloc;
-   if(mode==='equal')alloc=workerIds.map(member_id=>({project_id:projectId,member_id,distribution_mode:mode,assigned_amount:pool/workerIds.length,paid_amount:Number(oldW.find(w=>w.member_id===member_id)?.paid_amount||0)}));
-   else{alloc=workerIds.map(member_id=>({project_id:projectId,member_id,distribution_mode:mode,assigned_amount:Number(fd.get(`worker_amount_${member_id}`)||0),paid_amount:Number(oldW.find(w=>w.member_id===member_id)?.paid_amount||0)}));const sum=alloc.reduce((x,y)=>x+y.assigned_amount,0);if(sum>pool+0.01){msg.textContent=`Worker allocations ${sum.toFixed(2)} exceed payment pool ${pool.toFixed(2)}.`;return;}}
+       const mode=fd.get('distribution_mode')||'equal',pool=Number(c.total_payment_bdt||0);let alloc;
+    if(mode==='equal')alloc=workerIds.map(member_id=>({project_id:projectId,member_id,distribution_mode:mode,assigned_amount:Number((pool/workerIds.length).toFixed(2)),object_payment_breakdown:{},paid_amount:Number(oldW.find(w=>w.member_id===member_id)?.paid_amount||0)}));
+    else{
+     const cards=[...form.querySelectorAll('[data-worker-card]')];
+     const totalsByMember=new Map(cards.map(card=>[card.dataset.workerCard,{amount:Number(card.dataset.calculatedAssigned||0),breakdown:JSON.parse(card.dataset.breakdownJson||'{}'),useLegacy:card.dataset.useLegacy==='true',legacyAmount:Number(card.dataset.legacyAssigned||0)}]));
+     alloc=workerIds.map(member_id=>{
+      const entry=totalsByMember.get(member_id)||{amount:0,breakdown:{},useLegacy:false,legacyAmount:0};
+      const old=oldW.find(w=>w.member_id===member_id);
+      const assigned=entry.useLegacy?entry.legacyAmount:entry.amount;
+      return {project_id:projectId,member_id,distribution_mode:mode,assigned_amount:Number(assigned.toFixed(2)),object_payment_breakdown:entry.useLegacy?(old?.object_payment_breakdown||{}):entry.breakdown,paid_amount:Number(old?.paid_amount||0)};
+     });
+     const sum=Number(alloc.reduce((x,y)=>x+y.assigned_amount,0).toFixed(2));
+     if(sum>pool+0.01){msg.textContent=`Worker object-based allocations ${sum.toFixed(2)} exceed project worker payment pool ${pool.toFixed(2)}.`;return;}
+     const noAmount=alloc.find(a=>a.assigned_amount<=0);
+     if(noAmount){msg.textContent=`Enter at least one object count and payment rate for ${memberName(noAmount.member_id)}.`;return;}
+    }
    const invalidPaid=alloc.find(a=>a.paid_amount>a.assigned_amount);if(invalidPaid){msg.textContent=`Assigned amount for ${memberName(invalidPaid.member_id)} is lower than the amount already paid. Increase allocation or review payment history.`;return;}
    const wr=await supabase.from('project_worker_payments').upsert(alloc,{onConflict:'project_id,member_id'});if(wr.error){msg.textContent=wr.error.message;return;}
    $('#adv-form-host').innerHTML='';await advancedProjects();
