@@ -146,6 +146,8 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   const key=projectKey(p);
   const assignedRows=assignments.filter(a=>String(a.project_id)===String(key));
   const paymentRows=workerPays.filter(w=>String(w.project_id)===String(key));
+  const paymentTransactionsByAllocation=new Map();
+  const allocationIds=paymentRows.map(w=>w.id).filter(Boolean);
   const serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`;
   const detailRecord={...p,serial_number:serial,assigned_worker_names:assignedRows.map(a=>memberName(a.member_id)).join(', '),assigned_worker_ids:assignedRows.map(a=>a.member_id).join(', ')};
   const labelFor=k=>labels[k]||k.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
@@ -176,8 +178,11 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
      </div>
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
-      ${paymentRows.map(w=>`<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(Number(w.assigned_amount||0)-Number(w.paid_amount||0))}</td><td><button type="button" class="btn ghost" data-project-paid="${esc(w.id)}">Update Paid</button></td></tr>`).join('')}
+      ${paymentRows.map(w=>`<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(Number(w.assigned_amount||0)-Number(w.paid_amount||0))}</td><td><button type="button" class="btn ghost" data-project-paid="${esc(w.id)}">Add Payment</button></td></tr>`).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
+     <div style="margin-top:18px"><div class="card-head"><h3 style="margin:0">Payment History</h3><span>Each installment and its payment date</span></div>
+      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Worker</th><th>Amount</th><th>Notes</th></tr></thead><tbody>${paymentRows.flatMap(w=>{const txs=paymentTransactionsByAllocation.get(String(w.id))||[];const txTotal=txs.reduce((n,t)=>n+Number(t.amount||0),0);const legacy=Math.max(0,Number(w.paid_amount||0)-txTotal);const entries=[];if(legacy>0)entries.push({payment_date:null,member_id:w.member_id,amount:legacy,notes:'Previously recorded amount; individual payment dates were not stored.' ,legacy:true});txs.forEach(t=>entries.push({...t,member_id:w.member_id}));return entries;}).sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))).map(t=>`<tr><td>${t.payment_date?esc(String(t.payment_date).split('-').reverse().join('/')):'Previously recorded (date unavailable)'}</td><td>${esc(memberName(t.member_id))}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No payment transactions recorded yet.</td></tr>'}</tbody></table></div>`:'<div class="empty">No worker payment allocations yet.</div>'}
+     </div>
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
    </div>`;
@@ -190,26 +195,29 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     paymentBackdrop.className='modal-backdrop open';
     paymentBackdrop.style.zIndex='13000';
     paymentBackdrop.innerHTML=`<div class="modal paid-update-modal" role="dialog" aria-modal="true" style="width:min(520px,94vw);max-height:90vh;overflow:auto">
-     <div class="modal-head"><div><h2 style="margin:0">Update Worker Payment</h2><small class="muted">${esc(memberName(row.member_id))} · ${esc(row.member_id)}</small></div><button type="button" class="btn ghost" data-paid-close>✕</button></div>
+     <div class="modal-head"><div><h2 style="margin:0">Record Worker Payment</h2><small class="muted">${esc(memberName(row.member_id))} · ${esc(row.member_id)}</small></div><button type="button" class="btn ghost" data-paid-close>✕</button></div>
      <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0">
       <div class="card"><div class="kpi-label">ASSIGNED</div><div class="kpi-value" style="font-size:18px">${advMoney(assigned)}</div></div>
       <div class="card"><div class="kpi-label">PREVIOUSLY PAID</div><div class="kpi-value" style="font-size:18px">${advMoney(previous)}</div></div>
       <div class="card"><div class="kpi-label">DUE</div><div class="kpi-value" style="font-size:18px">${advMoney(due)}</div></div>
      </div>
      <form id="paid-update-form">
-      <label>New Total Paid Amount (BDT)<input id="paid-update-amount" name="paid_amount" type="number" min="0" max="${assigned}" step="0.01" value="${previous.toFixed(2)}" required></label>
-      <small class="muted">Enter the total amount paid to this worker so far, not just the latest installment.</small>
-      <div class="notice" id="paid-update-preview" style="margin-top:12px">Remaining Due: ${advMoney(due)}</div>
+      <label>New Installment Amount (BDT)<input id="paid-update-amount" name="amount" type="number" min="0.01" max="${due}" step="0.01" placeholder="Enter this payment amount" required></label>
+      <label style="margin-top:12px">Payment Date<input id="paid-update-date" name="payment_date" type="date" required></label>
+      <label style="margin-top:12px">Payment Note (Optional)<textarea id="paid-update-notes" name="notes" rows="2" placeholder="e.g. bKash / Bank / Cash reference"></textarea></label>
+      <small class="muted">Enter only the new installment. It will be added to the previous Paid Amount automatically.</small>
+      <div class="notice" id="paid-update-preview" style="margin-top:12px">Due after this payment: ${advMoney(due)}</div>
       <p class="form-message" id="paid-update-message"></p>
-      <div class="modal-actions"><button type="button" class="btn ghost" data-paid-close>Cancel</button><button type="submit" class="btn primary" id="paid-update-save">Save Payment</button></div>
+      <div class="modal-actions"><button type="button" class="btn ghost" data-paid-close>Cancel</button><button type="submit" class="btn primary" id="paid-update-save">Save Installment</button></div>
      </form>
     </div>`;
     document.body.appendChild(paymentBackdrop);
     const paidInput=paymentBackdrop.querySelector('#paid-update-amount');
+    const dateInput=paymentBackdrop.querySelector('#paid-update-date');
+    const notesInput=paymentBackdrop.querySelector('#paid-update-notes');
     const preview=paymentBackdrop.querySelector('#paid-update-preview');
     const msg=paymentBackdrop.querySelector('#paid-update-message');
     const saveButton=paymentBackdrop.querySelector('#paid-update-save');
-    let saved=false;
     const closePaidModal=()=>{if(paymentBackdrop.isConnected)paymentBackdrop.remove();document.removeEventListener('keydown',onPaidModalKey);};
     const onPaidModalKey=e=>{if(e.key==='Escape')closePaidModal();};
     paymentBackdrop.querySelectorAll('[data-paid-close]').forEach(x=>x.onclick=closePaidModal);
@@ -217,22 +225,30 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     document.addEventListener('keydown',onPaidModalKey);
     paidInput.addEventListener('input',()=>{
      const amount=Number(paidInput.value||0);
-     preview.textContent=`Remaining Due: ${advMoney(assigned-amount)}`;
-     preview.className=amount>assigned||amount<0?'notice error':'notice';
+     preview.textContent=`Due after this payment: ${advMoney(due-amount)}`;
+     preview.className=amount>due||amount<=0?'notice error':'notice';
     });
-    paidInput.focus();paidInput.select();
+    paidInput.focus();
     paymentBackdrop.querySelector('#paid-update-form').onsubmit=async e=>{
      e.preventDefault();
      const amount=Number(paidInput.value);
-     if(!Number.isFinite(amount)||amount<0||amount>assigned){
-      msg.textContent='Enter a valid total paid amount between 0 and the assigned amount.';
+     const paymentDate=dateInput.value;
+     if(!Number.isFinite(amount)||amount<=0||amount>due){
+      msg.textContent='Installment must be greater than 0 and cannot exceed the remaining due amount.';
       return;
      }
+     if(!paymentDate){msg.textContent='Payment Date is required.';dateInput.focus();return;}
      saveButton.disabled=true;saveButton.textContent='Saving…';msg.textContent='';
-     const {error}=await supabase.from('project_worker_payments').update({paid_amount:amount}).eq('id',row.id);
-     if(error){msg.textContent=error.message;saveButton.disabled=false;saveButton.textContent='Save Payment';return;}
-     row.paid_amount=amount;
-     saved=true;
+     const {data,error}=await supabase.rpc('record_project_worker_installment',{
+      p_worker_payment_id:row.id,
+      p_amount:amount,
+      p_payment_date:paymentDate,
+      p_notes:notesInput.value.trim()||null
+     });
+     if(error){msg.textContent=error.message;saveButton.disabled=false;saveButton.textContent='Save Installment';return;}
+     row.paid_amount=Number((previous+amount).toFixed(2));
+     const {data:txRows,error:txError}=await supabase.from('project_worker_payment_transactions').select('*').eq('worker_payment_id',row.id).order('payment_date',{ascending:false}).order('created_at',{ascending:false});
+     if(!txError){paymentTransactionsByAllocation.set(String(row.id),txRows||[]);}
      closePaidModal();
      render();
     };
@@ -241,6 +257,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   render();
   overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
   document.body.appendChild(overlay);
+  if(allocationIds.length){
+   supabase.from('project_worker_payment_transactions').select('*').in('worker_payment_id',allocationIds).order('payment_date',{ascending:false}).order('created_at',{ascending:false}).then(({data,error})=>{
+    if(error){console.error('Could not load project payment history:',error.message);return;}
+    (data||[]).forEach(tx=>{const k=String(tx.worker_payment_id);if(!paymentTransactionsByAllocation.has(k))paymentTransactionsByAllocation.set(k,[]);paymentTransactionsByAllocation.get(k).push(tx);});
+    if(overlay.isConnected)render();
+   });
+  }
  };
 
  const bindProjectActions=()=>{
