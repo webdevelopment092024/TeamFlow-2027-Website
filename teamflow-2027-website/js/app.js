@@ -81,9 +81,9 @@ function calcAdvProject(fd){
  total_objects:totalObjects,worker_percentage_payment_bdt:workerPercentPay,total_payment_bdt:totalPay,provide_percent:totalGet?totalPay/totalGet*100:0,my_income_bdt:totalGet-totalPay};
 }
 function advMoney(n){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:2}).format(Number(n||0));}
-function advDateDisplay(value){if(!value)return '';const m=String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(value);}
-function advDateISO(value){if(!value)return null;const m=String(value).trim().match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);if(!m)return null;const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)return null;return `${m[3]}-${m[2]}-${m[1]}`;}
-function advDateMask(input){input.addEventListener('input',()=>{let v=input.value.replace(/\\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);input.value=v;});}
+function advDateDisplay(value){if(!value)return '';const m=String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(value);}
+function advDateISO(value){if(!value)return null;const m=String(value).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return null;const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)return null;return `${m[3]}-${m[2]}-${m[1]}`;}
+function advDateMask(input){input.addEventListener('input',()=>{let v=input.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);input.value=v;});}
 async function advancedProjects(){
  if(profile.role!=='admin'){location.href='dashboard.html';return;}
  const [pr,mr,ar,wr]=await Promise.all([supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(1000),supabase.from('members').select('member_id,full_name,status').order('full_name'),supabase.from('assignments').select('*').limit(3000),supabase.from('project_worker_payments').select('*').limit(3000)]);
