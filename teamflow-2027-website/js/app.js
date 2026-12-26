@@ -1461,11 +1461,28 @@ async function confirmDeleteProjectAssignment(projectId){
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop open';
  overlay.style.zIndex='12100';
- overlay.innerHTML=`<section class="modal assignment-delete-confirm-modal" role="dialog" aria-modal="true">
-  <div class="modal-head"><div><h2>Delete Project Assignment?</h2><p class="muted">Please confirm this action.</p></div><button type="button" class="btn ghost" data-delete-cancel>✕</button></div>
-  <div class="assignment-delete-warning"><div class="assignment-delete-icon">!</div><div><strong>${esc(project?.project_name||projectId)}</strong><p>Project ID: ${esc(project?.project_id||projectId)} · Project Code: ${esc(project?.project_code||'—')}</p><p>This will remove the assignment group for <b>${assignmentRows.length}</b> assigned member(s). The Project itself will remain in Projects.</p></div></div>
-  <p class="assignment-delete-message" data-delete-message>Are you sure you want to delete this project assignment?</p>
-  <div class="modal-actions"><button type="button" class="btn ghost" data-delete-cancel>Cancel</button><button type="button" class="btn danger" data-delete-confirm>Yes, Delete Assignment</button></div>
+ overlay.innerHTML=`<section class="modal assignment-delete-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="assignment-delete-title" aria-describedby="assignment-delete-description">
+  <div class="assignment-delete-topbar">
+   <div class="assignment-delete-heading">
+    <div class="assignment-delete-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 19H3L12 3.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.5v.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <div><span class="assignment-delete-eyebrow">CONFIRM DELETION</span><h2 id="assignment-delete-title">Delete Project Assignment?</h2><p>This action requires your confirmation.</p></div>
+   </div>
+   <button type="button" class="assignment-delete-close" data-delete-cancel aria-label="Close">×</button>
+  </div>
+  <div class="assignment-delete-project-card">
+   <div class="assignment-delete-project-card-top"><span>PROJECT</span><span class="assignment-delete-member-count">${assignmentRows.length} MEMBER${assignmentRows.length===1?'':'S'}</span></div>
+   <strong class="assignment-delete-project-name">${esc(project?.project_name||projectId)}</strong>
+   <div class="assignment-delete-meta">
+    <div><span>PROJECT ID</span><b>${esc(project?.project_id||projectId)}</b></div>
+    <div><span>PROJECT CODE</span><b>${esc(project?.project_code||'—')}</b></div>
+   </div>
+  </div>
+  <div class="assignment-delete-impact">
+   <div class="assignment-delete-impact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+   <div><strong>What will be removed?</strong><p>The assignment group for <b>${assignmentRows.length}</b> assigned member(s) will be deleted.</p><small>The original project and its details in Projects will remain unchanged.</small></div>
+  </div>
+  <p class="assignment-delete-message" id="assignment-delete-description" data-delete-message>Are you sure you want to permanently delete this assignment group?</p>
+  <div class="assignment-delete-footer"><span class="assignment-delete-footnote">This action cannot be undone.</span><div class="assignment-delete-buttons"><button type="button" class="btn ghost" data-delete-cancel>Cancel</button><button type="button" class="btn danger" data-delete-confirm><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Yes, Delete</button></div></div>
  </section>`;
  document.body.appendChild(overlay);
  const close=()=>overlay.remove();
