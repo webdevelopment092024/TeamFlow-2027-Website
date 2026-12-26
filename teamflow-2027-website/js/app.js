@@ -140,14 +140,76 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    });
    return ordered.length?`<div class="table-wrap"><table><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=assignments.filter(a=>String(a.project_id)===String(key));return `<tr><td>${esc(serialLabels.get(String(p.id))||`${projectYear(p)}-01`)}</td><td>${esc(p.project_name)}</td><td>${esc(p.project_code||key)}</td><td>${status(p.status||'—')}</td><td>${esc(p.project_type||'—')}</td><td>${esc(p.price_usd||0)}</td><td>${advMoney(p.total_get_project_bdt)}</td><td>${advMoney(p.total_payment_bdt)}</td><td>${advMoney(p.my_income_bdt)}</td><td>${aa.map(a=>esc(memberName(a.member_id))).join(', ')||'—'}</td><td>${aa.map(a=>esc(a.member_id)).join(', ')||'—'}</td><td><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button> <button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button> <button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${projects.length}</div></div><div class="card"><div class="kpi-label">TOTAL PROJECT VALUE</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">MY INCOME</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div class="card" style="margin-top:14px"><div class="card-head"><h3>Worker Payment Ledger</h3><span>${workerPays.length} allocations</span></div>${workerPays.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Worker</th><th>Distribution</th><th>Assigned Amount</th><th>Paid</th><th>Due</th><th>Action</th></tr></thead><tbody>${workerPays.map(w=>`<tr><td>${esc(projects.find(p=>String(projectKey(p))===String(w.project_id))?.project_name||w.project_id)}</td><td>${esc(memberName(w.member_id))}</td><td>${esc(w.distribution_mode)}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(Number(w.assigned_amount||0)-Number(w.paid_amount||0))}</td><td><button class="btn ghost" data-worker-view="${esc(w.id)}">View</button> <button class="btn ghost" data-worker-paid="${esc(w.id)}">Update paid</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Worker payment allocations will appear here after a project is saved.</div>'}</div><div id="adv-form-host"></div>`;
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${projects.length}</div></div><div class="card"><div class="kpi-label">TOTAL PROJECT VALUE</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">MY INCOME</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
+
+ const showProjectDetails=p=>{
+  const key=projectKey(p);
+  const assignedRows=assignments.filter(a=>String(a.project_id)===String(key));
+  const paymentRows=workerPays.filter(w=>String(w.project_id)===String(key));
+  const serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`;
+  const detailRecord={...p,serial_number:serial,assigned_worker_names:assignedRows.map(a=>memberName(a.member_id)).join(', '),assigned_worker_ids:assignedRows.map(a=>a.member_id).join(', ')};
+  const labelFor=k=>labels[k]||k.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const valueFor=v=>{
+   if(v===null||v===undefined||v==='')return '<span class="muted">—</span>';
+   if(typeof v==='object'){try{return `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:inherit">${esc(JSON.stringify(v,null,2))}</pre>`;}catch(_){return esc(String(v));}}
+   const text=String(v);
+   if(/^https?:\/\//i.test(text))return `<a href="${esc(text)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+   return esc(text).replace(/\n/g,'<br>');
+  };
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop open';
+  overlay.style.zIndex='12500';
+  const render=()=>{
+   const totalAssigned=paymentRows.reduce((n,w)=>n+Number(w.assigned_amount||0),0);
+   const totalPaid=paymentRows.reduce((n,w)=>n+Number(w.paid_amount||0),0);
+   const totalDue=totalAssigned-totalPaid;
+   overlay.innerHTML=`<div class="modal project-details-modal" role="dialog" aria-modal="true" style="width:min(1160px,96vw);max-height:92vh;overflow:auto">
+    <div class="modal-head"><div><h2 style="margin:0">Project Details</h2><small class="muted">${esc(p.project_name||'')}</small></div><button type="button" class="btn ghost" data-project-view-close>✕</button></div>
+    <div class="view-record-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0 20px">
+     ${Object.entries(detailRecord).map(([k,v])=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0"><div class="muted" style="font-size:11px;margin-bottom:6px">${esc(labelFor(k))}</div><div style="overflow-wrap:anywhere;line-height:1.5">${valueFor(v)}</div></div>`).join('')}
+    </div>
+    <section style="border-top:1px solid var(--line);padding-top:16px">
+     <div class="card-head"><h3 style="margin:0">Project Worker Payments</h3><span>${paymentRows.length} allocations</span></div>
+     <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:12px 0">
+      <div class="card"><div class="kpi-label">TOTAL ASSIGNED</div><div class="kpi-value">${advMoney(totalAssigned)}</div></div>
+      <div class="card"><div class="kpi-label">TOTAL PAID</div><div class="kpi-value">${advMoney(totalPaid)}</div></div>
+      <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
+     </div>
+     ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
+      ${paymentRows.map(w=>`<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(Number(w.assigned_amount||0)-Number(w.paid_amount||0))}</td><td><button type="button" class="btn ghost" data-project-paid="${esc(w.id)}">Update Paid</button></td></tr>`).join('')}
+     </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
+    </section>
+    <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
+   </div>`;
+   overlay.querySelectorAll('[data-project-view-close]').forEach(b=>b.onclick=()=>overlay.remove());
+   overlay.querySelectorAll('[data-project-paid]').forEach(b=>b.onclick=async()=>{
+    const row=paymentRows.find(w=>String(w.id)===String(b.dataset.projectPaid));
+    if(!row)return;
+    const next=prompt(`Paid amount so far (BDT). Due: ${(Number(row.assigned_amount||0)-Number(row.paid_amount||0)).toFixed(2)}`,String(row.paid_amount||0));
+    if(next===null)return;
+    const amount=Number(next);
+    if(!Number.isFinite(amount)||amount<0||amount>Number(row.assigned_amount||0)){
+     alert('Enter a valid amount between 0 and the assigned amount.');
+     return;
+    }
+    b.disabled=true;
+    b.textContent='Saving…';
+    const {error}=await supabase.from('project_worker_payments').update({paid_amount:amount}).eq('id',row.id);
+    if(error){alert(error.message);b.disabled=false;b.textContent='Update Paid';return;}
+    row.paid_amount=amount;
+    render();
+   });
+  };
+  render();
+  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
+  document.body.appendChild(overlay);
+ };
+
  const bindProjectActions=()=>{
-   document.querySelectorAll('[data-adv-view]').forEach(b=>{b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advView));if(!p)return;const key=projectKey(p),aa=assignments.filter(a=>String(a.project_id)===String(key));openRecordView('Project Details',p,{serial_number:serialLabels.get(String(p.id))||`${projectYear(p)}-01`,assigned_worker_names:aa.map(a=>memberName(a.member_id)).join(', '),assigned_worker_ids:aa.map(a=>a.member_id).join(', ')});};});
+   document.querySelectorAll('[data-adv-view]').forEach(b=>{b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advView));if(p)showProjectDetails(p);};});
    document.querySelectorAll('[data-adv-edit]').forEach(b=>b.onclick=()=>showForm(projects.find(p=>String(p.id)===String(b.dataset.advEdit))||null));
    document.querySelectorAll('[data-adv-delete]').forEach(b=>b.onclick=()=>deleteRecord('projects','id',b.dataset.advDelete));
   };bindProjectActions();
- document.querySelectorAll('[data-worker-view]').forEach(b=>b.onclick=()=>{const row=workerPays.find(w=>String(w.id)===b.dataset.workerView);if(row)openRecordView('Worker Payment Allocation',row,{worker_name:memberName(row.member_id),project_name:projects.find(p=>String(projectKey(p))===String(row.project_id))?.project_name||'—',due_amount:Number(row.assigned_amount||0)-Number(row.paid_amount||0)});});
-  document.querySelectorAll('[data-worker-paid]').forEach(b=>b.onclick=async()=>{const row=workerPays.find(w=>String(w.id)===b.dataset.workerPaid);if(!row)return;const next=prompt(`Paid amount so far (BDT). Due: ${(Number(row.assigned_amount||0)-Number(row.paid_amount||0)).toFixed(2)}`,String(row.paid_amount||0));if(next===null)return;const amount=Number(next);if(!Number.isFinite(amount)||amount<0||amount>Number(row.assigned_amount||0)){alert('Enter a valid amount between 0 and assigned amount.');return;}const {error}=await supabase.from('project_worker_payments').update({paid_amount:amount}).eq('id',row.id);if(error){alert(error.message);return;}await advancedProjects();});
  $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
  async function showForm(edit){
