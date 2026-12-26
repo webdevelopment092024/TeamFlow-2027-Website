@@ -178,11 +178,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
      </div>
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
-      ${paymentRows.map(w=>`<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(Number(w.assigned_amount||0)-Number(w.paid_amount||0))}</td><td><button type="button" class="btn ghost" data-project-paid="${esc(w.id)}">Add Payment</button></td></tr>`).join('')}
+      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${workerDue<=0?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
-     <div style="margin-top:18px"><div class="card-head"><h3 style="margin:0">Payment History</h3><span>Each installment and its payment date</span></div>
-      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Worker</th><th>Amount</th><th>Notes</th></tr></thead><tbody>${paymentRows.flatMap(w=>{const txs=paymentTransactionsByAllocation.get(String(w.id))||[];const txTotal=txs.reduce((n,t)=>n+Number(t.amount||0),0);const legacy=Math.max(0,Number(w.paid_amount||0)-txTotal);const entries=[];if(legacy>0)entries.push({payment_date:null,member_id:w.member_id,amount:legacy,notes:'Previously recorded amount; individual payment dates were not stored.' ,legacy:true});txs.forEach(t=>entries.push({...t,member_id:w.member_id}));return entries;}).sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))).map(t=>`<tr><td>${t.payment_date?esc(String(t.payment_date).split('-').reverse().join('/')):'Previously recorded (date unavailable)'}</td><td>${esc(memberName(t.member_id))}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No payment transactions recorded yet.</td></tr>'}</tbody></table></div>`:'<div class="empty">No worker payment allocations yet.</div>'}
-     </div>
+     
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
    </div>`;
@@ -252,6 +250,56 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      closePaidModal();
      render();
     };
+   });
+   overlay.querySelectorAll('[data-worker-history]').forEach(b=>b.onclick=async()=>{
+    const row=paymentRows.find(w=>String(w.id)===String(b.dataset.workerHistory));
+    if(!row)return;
+    const historyBackdrop=document.createElement('div');
+    historyBackdrop.className='modal-backdrop open';
+    historyBackdrop.style.zIndex='14000';
+    const workerName=memberName(row.member_id);
+    const assigned=Number(row.assigned_amount||0);
+    const paid=Number(row.paid_amount||0);
+    const due=Math.max(0,assigned-paid);
+    historyBackdrop.innerHTML=`<div class="modal worker-payment-history-modal" role="dialog" aria-modal="true" style="width:min(850px,94vw);max-height:88vh;overflow:auto">
+     <div class="modal-head"><div><h2 style="margin:0">Payment History</h2><small class="muted">${esc(workerName)} · ${esc(row.member_id)}</small></div><button type="button" class="btn ghost" data-history-close>✕</button></div>
+     <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0">
+      <div class="card"><div class="kpi-label">ASSIGNED</div><div class="kpi-value" style="font-size:18px">${advMoney(assigned)}</div></div>
+      <div class="card"><div class="kpi-label">TOTAL PAID</div><div class="kpi-value" style="font-size:18px">${advMoney(paid)}</div></div>
+      <div class="card"><div class="kpi-label">DUE</div><div class="kpi-value" style="font-size:18px">${advMoney(due)}</div></div>
+     </div>
+     <div class="card">
+      <div class="card-head"><h3 style="margin:0">Installment Transactions</h3><span data-history-count>Loading…</span></div>
+      <div data-history-content class="muted" style="padding:18px 4px">Loading payment history…</div>
+     </div>
+     <div class="modal-actions"><button type="button" class="btn primary" data-history-close>Close</button></div>
+    </div>`;
+    document.body.appendChild(historyBackdrop);
+    const closeHistory=()=>{if(historyBackdrop.isConnected)historyBackdrop.remove();document.removeEventListener('keydown',onHistoryKey);};
+    const onHistoryKey=e=>{if(e.key==='Escape')closeHistory();};
+    historyBackdrop.querySelectorAll('[data-history-close]').forEach(x=>x.onclick=closeHistory);
+    historyBackdrop.addEventListener('click',e=>{if(e.target===historyBackdrop)closeHistory();});
+    document.addEventListener('keydown',onHistoryKey);
+    const historyContent=historyBackdrop.querySelector('[data-history-content]');
+    const historyCount=historyBackdrop.querySelector('[data-history-count]');
+    const {data:txRows,error:txError}=await supabase.from('project_worker_payment_transactions')
+     .select('*').eq('worker_payment_id',row.id)
+     .order('payment_date',{ascending:false}).order('created_at',{ascending:false});
+    if(!historyBackdrop.isConnected)return;
+    if(txError){
+     historyCount.textContent='Unable to load';
+     historyContent.innerHTML=`<div class="notice error">${esc(txError.message)}</div>`;
+     return;
+    }
+    const transactions=txRows||[];
+    const transactionTotal=transactions.reduce((sum,t)=>sum+Number(t.amount||0),0);
+    const legacy=Math.max(0,paid-transactionTotal);
+    const entries=[];
+    if(legacy>0)entries.push({payment_date:null,amount:legacy,notes:'Previously recorded amount; individual payment dates were not stored.',legacy:true});
+    transactions.forEach(t=>entries.push(t));
+    entries.sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||''))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+    historyCount.textContent=`${entries.length} payment record${entries.length===1?'':'s'}`;
+    historyContent.innerHTML=entries.length?`<div class="table-wrap"><table><thead><tr><th>Payment Date</th><th>Installment Amount</th><th>Notes</th></tr></thead><tbody>${entries.map(t=>`<tr><td>${t.payment_date?esc(String(t.payment_date).split('-').reverse().join('/')):'Previously recorded (date unavailable)'}</td><td>${advMoney(t.amount)}</td><td>${esc(t.notes||'—')}</td></tr>`).join('')}</tbody><tfoot><tr><th>Total Recorded</th><th>${advMoney(entries.reduce((sum,t)=>sum+Number(t.amount||0),0))}</th><th></th></tr></tfoot></table></div>`:'<div class="empty">No payment installments have been recorded for this worker yet.</div>';
    });
   };
   render();
