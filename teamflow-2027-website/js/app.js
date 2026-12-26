@@ -170,8 +170,16 @@ async function advancedProjects(){
  const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[];window.__rows=projects;
  const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>{const m=members.find(x=>String(x.member_id)===String(id));return m?memberDisplayLabel(m):id||'—';};
  const isTemporaryPlaceholder=m=>String(m?.full_name||'').trim().toLowerCase()==='temporary member';
- const isTemporaryWorker=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').startsWith('Temporary Member (');
- const memberDisplayLabel=m=>isTemporaryWorker(m)?`Temporary Member (${String(m.full_name||'').replace(/^Temporary Member\\s*\\(|\\)$/g,'')}${m.phone?`-${m.phone}`:''})`:String(m?.full_name||m?.member_id||'Unknown member');
+ const isTemporaryWorker=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase().startsWith('temporary member (');
+ const memberDisplayLabel=m=>{
+  if(!isTemporaryWorker(m))return String(m?.full_name||m?.member_id||'Unknown member');
+  if(isTemporaryPlaceholder(m))return 'Temporary Member';
+  const fullName=String(m?.full_name||'').trim();
+  const wrapped=fullName.match(/^Temporary Member\\s*\\((.*?)\\)\\s*$/i);
+  const name=wrapped?wrapped[1].trim():fullName.replace(/^Temporary Member\\s*/i,'').trim();
+  const phone=String(m?.phone||'').trim();
+  return `Temporary Member (${name||'Unnamed'}${phone?`-${phone}`:''})`;
+ };
  const projectRefs=p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String);
  const projectAllocations=p=>{const refs=projectRefs(p);return workerPays.filter(w=>refs.includes(String(w.project_id)));};
  const projectAssignments=p=>{const refs=projectRefs(p);return assignments.filter(a=>refs.includes(String(a.project_id)));};
@@ -217,7 +225,8 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     const db=Date.parse(b.created_at||b.updated_at||b.start_date||'')||0;
     return db-da;
    });
-   return ordered.length?`<div class="table-wrap"><table><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),weather=projectPaymentWeather(p);return `<tr><td>${esc(serialLabels.get(String(p.id))||`${projectYear(p)}-01`)}</td><td>${esc(p.project_name)}</td><td>${esc(p.project_code||key)}</td><td>${status(p.status||'—')}</td><td>${status(weather)}</td><td>${esc(p.project_type||'—')}</td><td>${esc(p.price_usd||0)}</td><td>${advMoney(p.total_get_project_bdt)}</td><td>${advMoney(p.total_payment_bdt)}</td><td>${advMoney(p.my_income_bdt)}</td><td>${aa.map(a=>esc(memberName(a.member_id))).join(', ')||'—'}</td><td>${aa.map(a=>esc(a.member_id)).join(', ')||'—'}</td><td><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button> <button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button> <button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
+    const scrollCell=(content,title='')=>`<td><div class="adv-cell-scroll" title="${esc(title)}">${content}</div></td>`;
+    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=aa.map(a=>memberName(a.member_id)).join(', ')||'—',workerIds=aa.map(a=>String(a.member_id)).join(', ')||'—';return `<tr>${scrollCell(esc(serial),serial)}${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(p.total_get_project_bdt),String(p.total_get_project_bdt||0))}${scrollCell(advMoney(p.total_payment_bdt),String(p.total_payment_bdt||0))}${scrollCell(advMoney(p.my_income_bdt),String(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-scroll adv-cell-actions" title="View / Edit / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button><button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${projects.length}</div></div><div class="card"><div class="kpi-label">TOTAL PROJECT VALUE</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">MY INCOME</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
 
@@ -1066,8 +1075,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const temporaryIdMap=new Map();
    if(tempDraftRows.length){
     const temporaryMemberRows=tempDraftRows.map(draft=>{
-     const randomPart=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase():Math.random().toString(36).slice(2,12).toUpperCase();
-     const member_id=`TMP${new Date().getFullYear()}${randomPart}`;
+     let randomPart='',member_id='';
+     const idYear=String(new Date().getFullYear()).slice(-2);
+     const usedMemberIds=new Set([...members.map(m=>String(m.member_id)),...temporaryIdMap.values()]);
+     do{
+      randomPart=(typeof crypto!=='undefined'&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,'').slice(0,8).toUpperCase():Math.random().toString(36).slice(2,10).toUpperCase();
+      member_id=`TMAT${idYear}${randomPart}`;
+     }while(usedMemberIds.has(member_id));
      temporaryIdMap.set(draft.id,member_id);
      return {member_id,full_name:`Temporary Member (${draft.name.trim()})`,phone:draft.normalizedPhone,role:'Temporary Member',status:'Active',notes:`Temporary worker added for project ${projectId}.`};
     });
