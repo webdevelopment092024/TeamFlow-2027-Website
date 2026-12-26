@@ -751,7 +751,12 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    option.querySelector('input').addEventListener('change',()=>{if(!option.querySelector('input').checked)removeTemporaryWorker(id);});
    
    renderWorkerPicker();updateAmounts();
-   workerPickerPanel.hidden=false;workerPickerToggle.setAttribute('aria-expanded','true');workerSearch.focus();
+   // The dropdown panel is absolutely positioned above the form host. Close it after adding a temporary member so the name/mobile editor below the picker is not hidden underneath the dropdown.
+   workerPickerPanel.hidden=true;
+   workerPickerToggle.setAttribute('aria-expanded','false');
+   const firstNameInput=editor.querySelector(`[data-temp-name="${id}"]`);
+   firstNameInput?.focus({preventScroll:true});
+   editor.scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   workerPickerToggle.addEventListener('click',()=>{
    workerPickerPanel.hidden=!workerPickerPanel.hidden;
