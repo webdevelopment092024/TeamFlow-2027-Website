@@ -596,7 +596,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   const renderAdvField=k=>{const f=byKey.get(k),computed=f[3]==='computed';return `<label class="adv-field">${f[1]}${f[2]==='select'?`<select name="${k}"><option value="">Select…</option>${f[3].map(o=>`<option ${String(val(k))===o?'selected':''}>${o}</option>`).join('')}</select>`:f[2]==='textarea'?`<textarea name="${k}" rows="2">${esc(val(k))}</textarea>`:f[2]==='date'?`<div class="adv-date-wrap" style="display:flex;gap:6px;align-items:center"><input name="${k}" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" value="${esc(advDateDisplay(val(k)))}" maxlength="10" class="adv-date-input" style="flex:1"><button type="button" class="btn ghost adv-date-open" aria-label="Open calendar" title="Open calendar">▣</button><input type="date" class="adv-native-date" value="${esc(String(val(k)||'').slice(0,10))}" aria-label="Choose date" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></div>`:`<input name="${k}" type="${f[2]}" step="any" value="${esc(val(k))}" ${computed?'readonly':''}>`}</label>`;};
   $('#adv-form-host').innerHTML=`<style>
     .adv-modal-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.62);overflow-y:auto}
-    .adv-project-modal{width:min(1160px,96vw);max-height:92vh;overflow-y:auto;margin:0!important;padding:24px;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.30)}
+    .adv-project-modal{width:min(1160px,96vw);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:auto;margin:0!important;padding:24px;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.30)}
     .adv-modal-backdrop .adv-project-modal .card-head{position:sticky;top:-24px;z-index:3;background:#fff;padding:4px 0 14px}
     .adv-form-section{margin:18px 0;padding:18px;border:1px solid #e5eaf2;border-radius:14px;background:#fff}
     .adv-form-section>h3{font-size:16px;margin:0 0 14px;color:#172b4d}
@@ -646,7 +646,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-section-summary input{font-weight:800;font-size:16px;background:#fff;border-color:#93c5fd}
     .adv-form-section .form-grid{gap:12px}
     @media(max-width:700px){.adv-modal-backdrop{padding:8px;align-items:flex-start}.adv-project-modal{width:100%;max-height:calc(100vh - 16px);padding:14px}.adv-modal-backdrop .adv-project-modal .card-head{top:-14px}.adv-status-panel{grid-template-columns:1fr}.adv-form-section{padding:12px}}
-   </style><div class="adv-modal-backdrop" id="adv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adv-modal-title"><form id="adv-project-form" class="card adv-project-modal"><div class="card-head"><h3 id="adv-modal-title">${edit?'Edit':'Create'} Advanced Project</h3><button type="button" class="btn ghost" id="adv-cancel">Close</button></div>
+   </style><div class="adv-modal-backdrop" id="adv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adv-modal-title"><form id="adv-project-form" class="card adv-project-modal"><div class="card-head"><h3 id="adv-modal-title" tabindex="-1">${edit?'Edit':'Create'} Advanced Project</h3><button type="button" class="btn ghost" id="adv-cancel">Close</button></div>
    <div class="form-grid"><label>Year<select name="serial_year" id="adv-serial-year">${[2026,2027,2028,2029,2030].map(y=>`<option value="${y}" ${String(edit&&[2026,2027,2028,2029,2030].includes(projectYear(edit))?projectYear(edit):2027)===String(y)?'selected':''}>${y}</option>`).join('')}</select></label></div>
    <section class="adv-status-panel"><div><div class="adv-status-label">IMPORTANT PROJECT CONTROL</div><h3>Project Status</h3><p>This status controls the project's workflow position and status-based sorting.</p></div><div><label style="font-weight:700">Current Project Status<select name="status"><option value="">Select Project Status…</option>${['Planned','Ongoing','On Hold','Completed','Cancelled'].map(o=>`<option value="${o}" ${String(val('status')||'')===o?'selected':''}>${o}</option>`).join('')}</select></label></div></section>
    <div class="notice">Commission is deducted from both Project Price and Bonus. Promotion deduction is then applied to both net values. Promotion deduction on Project Price is calculated from the original Project Price before commission. Bonus promotion deduction is calculated from the original Bonus amount.</div>
@@ -752,7 +752,11 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const backdrop=$('#adv-modal-backdrop');
    backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeAdvModal();});
    document.addEventListener('keydown',onAdvModalKey);
-   form.querySelector('button[type="submit"]')?.focus();
+   // Open Add/Edit Project at the top; auto-focusing the submit button scrolled to the bottom.
+   const projectModal=$('#adv-modal-backdrop');
+   form.scrollTop=0;
+   projectModal.scrollTop=0;
+   form.querySelector('#adv-modal-title')?.focus({preventScroll:true});
   form.onsubmit=async e=>{e.preventDefault();const msg=$('#adv-form-message'),fd=new FormData(form),workerIds=fd.getAll('worker_ids');if(!workerIds.length){msg.textContent='Select at least one assigned worker.';return;}
    const c=calcAdvProject(fd),payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
    for(const k of ['start_date','end_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':'Project End Date'} must be a valid DD/MM/YYYY date.`;return;}}
