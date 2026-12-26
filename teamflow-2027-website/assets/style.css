@@ -82,3 +82,26 @@
 .assignment-countdown{display:inline-flex;align-items:center;padding:6px 9px;border-radius:8px;background:#eef4ff;color:#2458b8;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .assignment-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:210px}
 .assignment-actions .btn{font-size:11px;padding:7px 9px;white-space:nowrap}
+
+/* Group all member assignments into one row per project */
+.assignment-project-table-wrap{width:100%;overflow-x:auto}
+.assignment-project-table{width:100%;min-width:1160px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.assignment-project-table th,.assignment-project-table td{vertical-align:top}
+.assignment-project-table th:nth-child(1),.assignment-project-table td:nth-child(1){width:210px}
+.assignment-project-table th:nth-child(2),.assignment-project-table td:nth-child(2){width:190px}
+.assignment-project-table th:nth-child(3),.assignment-project-table td:nth-child(3){width:115px}
+.assignment-project-table th:nth-child(4),.assignment-project-table td:nth-child(4){width:160px}
+.assignment-project-table th:nth-child(5),.assignment-project-table td:nth-child(5){width:145px}
+.assignment-project-table th:nth-child(6),.assignment-project-table td:nth-child(6){width:125px}
+.assignment-project-table th:nth-child(7),.assignment-project-table td:nth-child(7){width:115px}
+.assignment-project-table th:nth-child(8),.assignment-project-table td:nth-child(8){width:110px}
+.assignment-project-table th:nth-child(9),.assignment-project-table td:nth-child(9){width:245px}
+.assignment-project-name strong{display:block;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.assignment-project-name small{display:block;margin-top:7px;color:var(--muted);font-size:10px}
+.assignment-project-stack{display:flex;flex-direction:column;min-width:0}
+.assignment-member-line{display:flex;align-items:center;min-height:58px;padding:9px 5px;border-bottom:1px solid #edf0f4;min-width:0;overflow-wrap:anywhere}
+.assignment-member-line:last-child{border-bottom:0}
+.assignment-member-name{font-weight:600;color:var(--text);line-height:1.4}
+.assignment-project-table td:first-child{vertical-align:middle}
+.assignment-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+.assignment-actions .btn{font-size:10px;padding:6px 8px;white-space:nowrap}
