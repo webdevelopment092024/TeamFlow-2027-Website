@@ -41,3 +41,39 @@
 .member-photo-field-control small{display:block;margin-top:6px}
 .member-photo-view img{display:block}
 @media(max-width:640px){.member-photo-field{grid-template-columns:1fr}.member-photo-field-control{grid-template-columns:88px minmax(0,1fr)}.member-photo-field-control img{width:88px;height:88px}}
+
+/* Clean, ordered Team Member profile view */
+.member-profile-modal{width:min(940px,94vw);max-height:90vh;overflow:auto;padding:24px 26px}
+.member-profile-topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.member-profile-topbar h2{font-size:20px;margin:4px 0 0}
+.member-profile-eyebrow{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--muted)}
+.member-profile-hero{display:grid;grid-template-columns:164px minmax(0,1fr);gap:22px;align-items:center;padding:18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(120deg,#f7faff,#fff);margin-bottom:20px}
+.member-profile-photo{width:160px;height:160px;border-radius:14px;border:1px solid var(--line);background:#f4f7fb;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;flex:0 0 auto}
+.member-profile-photo img{display:block;width:160px;height:160px;object-fit:contain;object-position:center;background:#f4f7fb}
+.member-profile-photo [data-member-photo-loading]{position:absolute;inset:auto 0 7px;text-align:center;font-size:10px;color:var(--muted);background:#ffffffd9}
+.member-profile-no-photo span{font-size:54px;font-weight:700;color:#3569d4}
+.member-profile-identity{min-width:0}
+.member-profile-identity h3{font-size:24px;line-height:1.25;margin:0 0 9px;overflow-wrap:anywhere}
+.member-profile-id{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.member-profile-id strong{color:var(--text);font-weight:700}
+.member-profile-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.member-profile-meta>span:not(.pill){font-size:12px;color:var(--muted);padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:white}
+.member-profile-sections{display:grid;gap:14px}
+.member-profile-section{border:1px solid var(--line);border-radius:14px;padding:16px 17px;background:#fff;min-width:0}
+.member-profile-section-title{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+.member-profile-section-title h3{font-size:14px;font-weight:750;margin:0}
+.member-profile-step{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#edf3ff;color:#275cc4;font-size:10px;font-weight:800;flex:0 0 auto}
+.member-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.member-profile-field{min-width:0;border:1px solid #edf0f4;border-radius:10px;padding:10px 12px;background:#fbfcfe}
+.member-profile-label{font-size:10px;color:var(--muted);margin-bottom:5px;font-weight:600}
+.member-profile-value{font-size:13px;line-height:1.5;color:var(--text);overflow-wrap:anywhere;word-break:break-word}
+.member-profile-value a{color:#245fc7;text-decoration:underline}
+.member-profile-modal .modal-actions{padding-top:14px;margin-top:4px;border-top:1px solid var(--line)}
+@media(max-width:640px){
+ .member-profile-modal{width:96vw;padding:16px;max-height:92vh}
+ .member-profile-hero{grid-template-columns:94px minmax(0,1fr);gap:13px;padding:12px}
+ .member-profile-photo,.member-profile-photo img{width:92px;height:92px}
+ .member-profile-identity h3{font-size:18px}
+ .member-profile-fields{grid-template-columns:1fr}
+ .member-profile-section{padding:13px}
+}
