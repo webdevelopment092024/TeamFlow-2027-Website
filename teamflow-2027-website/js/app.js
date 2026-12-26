@@ -257,15 +257,17 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      const total=Number(saved.total_bdt??breakdown[`type_${t.key}_total_bdt`]??(count*rate));
      return {name:t.name,count,rate,total};
     });
-    const objectCount=rows.reduce((sum,r)=>sum+r.count,0);
-    const objectPayment=Number(rows.reduce((sum,r)=>sum+r.total,0).toFixed(2));
+    const enteredRows=rows.filter(r=>r.count>0||r.rate>0||r.total>0);
+    const hasEnteredBreakdown=hasBreakdown&&enteredRows.length>0;
+    const objectCount=enteredRows.reduce((sum,r)=>sum+r.count,0);
+    const objectPayment=Number(enteredRows.reduce((sum,r)=>sum+r.total,0).toFixed(2));
     const assigned=Number(allocation?.assigned_amount||0),paid=Number(allocation?.paid_amount||0);
     const due=Math.max(0,Number((assigned-paid).toFixed(2)));
     return `<article class="pd-member-object-card">
      <div class="pd-member-object-head"><div><span class="pd-member-number">${index+1}</span><div><h4>${esc(memberName(memberId))}</h4><code>${esc(memberId)}</code></div></div><span class="pd-distribution-tag">${esc(allocation?.distribution_mode||'Assigned')}</span></div>
-     ${hasBreakdown?`<div class="table-wrap"><table class="pd-member-object-table"><thead><tr><th>Object Type</th><th>Object Count</th><th>Total Payment</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.count.toLocaleString('en-US')}</td><td><strong>${advMoney(r.total)}</strong></td></tr>`).join('')}</tbody></table></div>
+     ${hasEnteredBreakdown?`<div class="table-wrap"><table class="pd-member-object-table"><thead><tr><th>Object Type</th><th>Object Count</th><th>Total Payment</th></tr></thead><tbody>${enteredRows.map(r=>`<tr><td>${r.name}</td><td>${r.count.toLocaleString('en-US')}</td><td><strong>${advMoney(r.total)}</strong></td></tr>`).join('')}</tbody></table></div>
       <div class="pd-member-object-totals"><div><span>Total Objects</span><strong>${objectCount.toLocaleString('en-US')}</strong></div><div><span>Object Payment Total</span><strong>${advMoney(objectPayment)}</strong></div></div>`
-      :`<div class="pd-member-no-breakdown">Type I–V object details have not been recorded for this member. This allocation may use equal distribution or an older fixed amount.</div>`}
+      :`<div class="pd-member-no-breakdown">No object entries recorded for this member.</div>`}
      ${allocation?`<div class="pd-member-payment-state"><div><span>Assigned Amount</span><strong>${advMoney(assigned)}</strong></div><div><span>Paid Amount</span><strong>${advMoney(paid)}</strong></div><div><span>Due Amount</span><strong>${advMoney(due)}</strong></div></div>`:'<div class="pd-member-no-breakdown">No worker payment allocation found.</div>'}
     </article>`;
    }).join('');
