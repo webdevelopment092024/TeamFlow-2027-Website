@@ -1294,6 +1294,45 @@ async function markAssignmentRevision(projectId){
  if(await setAssignmentDeadline(projectId,parsed.toISOString(),'revision'))await records();
 }
 
+function parseRelatedLinks(value){
+ if(Array.isArray(value))return [...new Set(value.map(x=>String(x||'').trim()).filter(Boolean))];
+ if(typeof value==='string'&&value.trim()){
+  try{const parsed=JSON.parse(value);if(Array.isArray(parsed))return parseRelatedLinks(parsed);}catch(_){}
+  return [value.trim()];
+ }
+ return [];
+}
+function relatedLinksEditorMarkup(value=[]){
+ const initial=parseRelatedLinks(value);
+ return `<div class="related-links-field wide" data-related-links-editor>
+  <div class="related-links-heading"><div><strong>Related Links</strong><small>Add one or more project reference links.</small></div><button type="button" class="btn ghost" data-related-link-add>+ Add Link</button></div>
+  <div class="related-links-list" data-related-links-list></div>
+  <input type="hidden" name="related_links" value="${esc(JSON.stringify(initial))}">
+ </div>`;
+}
+function mountRelatedLinksEditor(root,value=[]){
+ if(!root)return;
+ const list=root.querySelector('[data-related-links-list]');
+ const hidden=root.querySelector('input[name="related_links"]');
+ const addButton=root.querySelector('[data-related-link-add]');
+ const sync=()=>{
+  const links=[...list.querySelectorAll('input[type="url"]')].map(input=>input.value.trim()).filter(Boolean);
+  hidden.value=JSON.stringify([...new Set(links)]);
+ };
+ const addRow=(url='')=>{
+  const row=document.createElement('div');
+  row.className='related-link-row';
+  row.innerHTML=`<input type="url" inputmode="url" placeholder="https://example.com/your-link" aria-label="Related link URL" value="${esc(url)}"><button type="button" class="btn ghost" aria-label="Remove link">Remove</button>`;
+  row.querySelector('input').addEventListener('input',sync);
+  row.querySelector('button').addEventListener('click',()=>{row.remove();sync();});
+  list.appendChild(row);
+  sync();
+ };
+ parseRelatedLinks(value).forEach(addRow);
+ if(!list.children.length)addRow('');
+ addButton.addEventListener('click',()=>{addRow('');list.lastElementChild?.querySelector('input')?.focus();});
+}
+
 async function openProjectAssignmentView(projectId){
  const [{data:assignmentRows,error:assignmentError},{data:project,error:projectError}] = await Promise.all([
   supabase.from('assignments').select('*').eq('project_id',projectId).order('created_at',{ascending:true}),
@@ -1302,6 +1341,7 @@ async function openProjectAssignmentView(projectId){
  if(assignmentError||projectError){alert((assignmentError||projectError).message);return;}
  if(!assignmentRows?.length){alert('No assignments found for this project.');return;}
  const memberIds=[...new Set(assignmentRows.map(a=>a.member_id).filter(Boolean))];
+ const projectRelatedLinks=parseRelatedLinks(assignmentRows.find(a=>parseRelatedLinks(a.related_links).length)?.related_links);
  const {data:memberRows,error:memberError}=await supabase.from('members').select('member_id,full_name,role,phone').in('member_id',memberIds);
  if(memberError){alert(memberError.message);return;}
  const byId=new Map((memberRows||[]).map(m=>[String(m.member_id),m]));
@@ -1330,6 +1370,7 @@ async function openProjectAssignmentView(projectId){
     return `<article class="assignment-view-member"><div class="assignment-view-member-main"><strong>${esc(m.full_name||a.member_id||'Unknown Member')}</strong><small>${esc(a.member_id||'—')}${m.role?` · ${esc(m.role)}`:''}</small></div><div class="assignment-view-member-status">${status(memberStatus)}</div>${a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Submission ↗</a>`:''}</article>`;
    }).join('')}</div>
   </section>
+  ${projectRelatedLinks.length?`<section class="assignment-view-related-links"><div class="assignment-view-section-head"><h3>Related Links</h3><span>${projectRelatedLinks.length} links</span></div><div class="assignment-related-link-view-list">${projectRelatedLinks.map((url,index)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span>${index+1}. ${esc(url)}</span><span>Open ↗</span></a>`).join('')}</div></section>`:''}
   ${project?.notes?`<div class="assignment-view-notes"><strong>Project Notes</strong><p>${esc(project.notes)}</p></div>`:''}
   <div class="modal-actions"><button type="button" class="btn ghost" data-close>Close</button>${profile?.role==='admin'?'<button type="button" class="btn primary" data-edit-from-view>Edit Assignment</button>':''}</div>
  </section>`;
@@ -1368,6 +1409,7 @@ async function openProjectAssignmentEdit(projectId){
     <label>Shared Delivery Deadline<input name="delivery_deadline_at" type="datetime-local" value="${esc(deadlineLocal)}"></label>
     <label>Assignment Status<select name="status">${['Assigned','In Progress','Submitted','Approved','Rejected'].map(s=>`<option value="${s}" ${String(base.status||'Assigned')===s?'selected':''}>${s}</option>`).join('')}</select></label>
    </div>
+   ${relatedLinksEditorMarkup(base.related_links)}
    <section class="assignment-edit-members"><div class="assignment-view-section-head"><h3>Assigned Members</h3><span data-selected-count>${existingIds.size} selected</span></div>
     <input type="search" class="assignment-member-search" placeholder="Search member name or ID…">
     <div class="assignment-edit-member-list">${memberRows.map(m=>`<label class="assignment-edit-member-option"><input type="checkbox" name="member_id" value="${esc(m.member_id)}" ${existingIds.has(String(m.member_id))?'checked':''}><span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}${m.role?` · ${esc(m.role)}`:''}${m.status==='Inactive'?' · Inactive':''}</small></span></label>`).join('')}</div>
@@ -1382,6 +1424,7 @@ async function openProjectAssignmentEdit(projectId){
  overlay.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
  const form=overlay.querySelector('#project-assignment-edit-form');
+ mountRelatedLinksEditor(form.querySelector('[data-related-links-editor]'),base.related_links);
  const message=overlay.querySelector('[data-edit-message]');
  const selectedCount=overlay.querySelector('[data-selected-count]');
  const updateCount=()=>{selectedCount.textContent=`${form.querySelectorAll('input[name="member_id"]:checked').length} selected`;};
@@ -1425,7 +1468,7 @@ async function openProjectAssignmentEdit(projectId){
   const deadlineValue=form.elements.delivery_deadline_at.value||null;
   const deadlineIso=deadlineValue?new Date(deadlineValue).toISOString():null;
   const dueDate=deadlineValue?deadlineValue.slice(0,10):null;
-  const commonPatch={assigned_date:assignedDate,due_date:dueDate,status:form.elements.status.value};
+  const commonPatch={assigned_date:assignedDate,due_date:dueDate,status:form.elements.status.value,related_links:parseRelatedLinks(form.elements.related_links.value)};
   if(revision){commonPatch.delivery_stage='revision';commonPatch.revision_deadline_at=deadlineIso;}
   else{commonPatch.delivery_stage='delivery';commonPatch.delivery_deadline_at=deadlineIso;commonPatch.revision_deadline_at=null;}
   const {error:updateError}=await supabase.from('assignments').update(commonPatch).eq('project_id',projectId);
@@ -1741,6 +1784,10 @@ async function openForm(cfg,editRow=null){
    const rawVal=editRow?.[key]??'';const val=type==='datetime-local'&&rawVal?(()=>{const d=new Date(rawVal);return Number.isNaN(d.getTime())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);})():rawVal;
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(val)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3">${esc(val)}</textarea>`:`<input name="${key}" type="${type}" value="${esc(val)}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
+ if(page==='assignments'){
+  $('#form-fields').insertAdjacentHTML('beforeend',relatedLinksEditorMarkup(editRow?.related_links));
+  mountRelatedLinksEditor($('#form-fields [data-related-links-editor]'),editRow?.related_links);
+ }
  enhanceDateInputs($('#record-form'));
  let preparedMemberPhoto=null;
  if(page==='members'){
@@ -1774,7 +1821,7 @@ async function openForm(cfg,editRow=null){
    memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>cb.addEventListener('change',updateMemberSummary));
  }
  $('#form-message').textContent='';$('#modal').classList.add('open');
- $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());if(data.delivery_deadline_at)data.delivery_deadline_at=new Date(data.delivery_deadline_at).toISOString();for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
+ $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());if(page==='assignments')data.related_links=parseRelatedLinks(data.related_links);if(data.delivery_deadline_at)data.delivery_deadline_at=new Date(data.delivery_deadline_at).toISOString();for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
   let uploadedMemberPhotoPath=null;
   if(page==='members'){
    const file=preparedMemberPhoto||$('#member-photo-file')?.files?.[0];
