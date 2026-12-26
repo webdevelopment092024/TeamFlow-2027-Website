@@ -1294,6 +1294,215 @@ async function markAssignmentRevision(projectId){
  if(await setAssignmentDeadline(projectId,parsed.toISOString(),'revision'))await records();
 }
 
+async function openProjectAssignmentView(projectId){
+ const [{data:assignmentRows,error:assignmentError},{data:project,error:projectError}] = await Promise.all([
+  supabase.from('assignments').select('*').eq('project_id',projectId).order('created_at',{ascending:true}),
+  supabase.from('projects').select('*').eq('project_id',projectId).maybeSingle()
+ ]);
+ if(assignmentError||projectError){alert((assignmentError||projectError).message);return;}
+ if(!assignmentRows?.length){alert('No assignments found for this project.');return;}
+ const memberIds=[...new Set(assignmentRows.map(a=>a.member_id).filter(Boolean))];
+ const {data:memberRows,error:memberError}=await supabase.from('members').select('member_id,full_name,role,phone').in('member_id',memberIds);
+ if(memberError){alert(memberError.message);return;}
+ const byId=new Map((memberRows||[]).map(m=>[String(m.member_id),m]));
+ const deadlineValues=assignmentRows.map(a=>a.delivery_stage==='revision'?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date)).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b);
+ const deadline=deadlineValues[0]||null;
+ const revision=assignmentRows.some(a=>a.delivery_stage==='revision');
+ const delivered=assignmentRows.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
+ const allDelivered=delivered===assignmentRows.length;
+ const groupStatus=allDelivered?'Delivered':revision?'In Revision':deadline&&deadline.getTime()<Date.now()?'Late Delivery':delivered?'Partially Delivered':'Pending';
+ const names=assignmentRows.map(a=>byId.get(String(a.member_id))?.full_name||a.member_id||'Unknown Member');
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open';
+ overlay.style.zIndex='12050';
+ overlay.innerHTML=`<section class="modal assignment-project-view-modal" role="dialog" aria-modal="true">
+  <div class="modal-head"><div><h2>Project Assignment Details</h2><p class="muted">${esc(project?.project_name||projectId)}</p></div><button type="button" class="btn ghost" data-close>✕</button></div>
+  <div class="assignment-view-summary">
+   <div><span>Project ID</span><strong>${esc(project?.project_id||projectId)}</strong></div>
+   <div><span>Project Code</span><strong>${esc(project?.project_code||'—')}</strong></div>
+   <div><span>Assigned Members</span><strong>${assignmentRows.length}</strong></div>
+   <div><span>Delivery Status</span><strong>${status(groupStatus)}</strong></div>
+   <div><span>Shared Deadline</span><strong>${esc(deadline?formatDateTimeDisplay(deadline.toISOString()):'—')}</strong></div>
+   <div><span>Delivery Date</span><strong>${esc(assignmentRows.map(a=>a.delivered_at).filter(Boolean).sort().at(-1)?formatDateDisplay(assignmentRows.map(a=>a.delivered_at).filter(Boolean).sort().at(-1)):'—')}</strong></div>
+  </div>
+  <section class="assignment-view-members"><div class="assignment-view-section-head"><h3>Assigned Members</h3><span>${assignmentRows.length} members</span></div>
+   <div class="assignment-view-member-list">${assignmentRows.map(a=>{
+    const m=byId.get(String(a.member_id))||{},memberStatus=['Delivered','Approved'].includes(a.delivery_status)?'Delivered':revision?'In Revision':deadline&&deadline.getTime()<Date.now()?'Late Delivery':a.delivery_status||'Pending';
+    return `<article class="assignment-view-member"><div class="assignment-view-member-main"><strong>${esc(m.full_name||a.member_id||'Unknown Member')}</strong><small>${esc(a.member_id||'—')}${m.role?` · ${esc(m.role)}`:''}</small></div><div class="assignment-view-member-status">${status(memberStatus)}</div>${a.submission_link?`<a href="${esc(a.submission_link)}" target="_blank" rel="noopener">Submission ↗</a>`:''}</article>`;
+   }).join('')}</div>
+  </section>
+  ${project?.notes?`<div class="assignment-view-notes"><strong>Project Notes</strong><p>${esc(project.notes)}</p></div>`:''}
+  <div class="modal-actions"><button type="button" class="btn ghost" data-close>Close</button>${profile?.role==='admin'?'<button type="button" class="btn primary" data-edit-from-view>Edit Assignment</button>':''}</div>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ overlay.querySelector('[data-edit-from-view]')?.addEventListener('click',()=>{close();openProjectAssignmentEdit(projectId);});
+}
+
+async function openProjectAssignmentEdit(projectId){
+ const [{data:assignmentRows,error:assignmentError},{data:project,error:projectError},{data:memberRows,error:memberError}] = await Promise.all([
+  supabase.from('assignments').select('*').eq('project_id',projectId).order('created_at',{ascending:true}),
+  supabase.from('projects').select('project_id,project_name,project_code').eq('project_id',projectId).maybeSingle(),
+  supabase.from('members').select('member_id,full_name,role,status').order('full_name')
+ ]);
+ const fetchError=assignmentError||projectError||memberError;
+ if(fetchError){alert(fetchError.message);return;}
+ if(!assignmentRows?.length){alert('No assignments found for this project.');return;}
+ const existingIds=new Set(assignmentRows.map(a=>String(a.member_id)).filter(Boolean));
+ const base=assignmentRows[0];
+ const revision=assignmentRows.some(a=>a.delivery_stage==='revision');
+ const deadlines=assignmentRows.map(a=>revision?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date)).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b);
+ const deadline=deadlines[0]||null;
+ const deadlineLocal=deadline?new Date(deadline.getTime()-deadline.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+ const selectedAssignedDate=assignmentRows.map(a=>a.assigned_date).filter(Boolean).sort()[0]||'';
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open';
+ overlay.style.zIndex='12060';
+ overlay.innerHTML=`<section class="modal assignment-project-edit-modal" role="dialog" aria-modal="true">
+  <div class="modal-head"><div><h2>Edit Project Assignment</h2><p class="muted">${esc(project?.project_name||projectId)}</p></div><button type="button" class="btn ghost" data-close>✕</button></div>
+  <form id="project-assignment-edit-form">
+   <div class="assignment-edit-project-info"><div><span>Project ID</span><strong>${esc(project?.project_id||projectId)}</strong></div><div><span>Project Code</span><strong>${esc(project?.project_code||'—')}</strong></div></div>
+   <div class="form-grid assignment-edit-fields">
+    <label>Assigned Date<input name="assigned_date" type="date" value="${esc(selectedAssignedDate)}"></label>
+    <label>Shared Delivery Deadline<input name="delivery_deadline_at" type="datetime-local" value="${esc(deadlineLocal)}"></label>
+    <label>Assignment Status<select name="status">${['Assigned','In Progress','Submitted','Approved','Rejected'].map(s=>`<option value="${s}" ${String(base.status||'Assigned')===s?'selected':''}>${s}</option>`).join('')}</select></label>
+   </div>
+   <section class="assignment-edit-members"><div class="assignment-view-section-head"><h3>Assigned Members</h3><span data-selected-count>${existingIds.size} selected</span></div>
+    <input type="search" class="assignment-member-search" placeholder="Search member name or ID…">
+    <div class="assignment-edit-member-list">${memberRows.map(m=>`<label class="assignment-edit-member-option"><input type="checkbox" name="member_id" value="${esc(m.member_id)}" ${existingIds.has(String(m.member_id))?'checked':''}><span><strong>${esc(m.full_name)}</strong><small>${esc(m.member_id)}${m.role?` · ${esc(m.role)}`:''}${m.status==='Inactive'?' · Inactive':''}</small></span></label>`).join('')}</div>
+   </section>
+   <p class="assignment-edit-note">All selected members will share the same deadline. A member with delivery submissions, work logs, tasks or payment records cannot be removed from this project assignment.</p>
+   <p class="form-message" data-edit-message></p>
+   <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn primary">Save Changes</button></div>
+  </form>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ const form=overlay.querySelector('#project-assignment-edit-form');
+ const message=overlay.querySelector('[data-edit-message]');
+ const selectedCount=overlay.querySelector('[data-selected-count]');
+ const updateCount=()=>{selectedCount.textContent=`${form.querySelectorAll('input[name="member_id"]:checked').length} selected`;};
+ form.querySelectorAll('input[name="member_id"]').forEach(cb=>cb.addEventListener('change',updateCount));
+ const search=overlay.querySelector('.assignment-member-search');
+ search.addEventListener('input',()=>{
+  const term=search.value.trim().toLowerCase();
+  overlay.querySelectorAll('.assignment-edit-member-option').forEach(label=>{label.hidden=!label.textContent.toLowerCase().includes(term);});
+ });
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  message.textContent='';
+  const selectedIds=[...new Set([...form.querySelectorAll('input[name="member_id"]:checked')].map(x=>String(x.value)))];
+  if(!selectedIds.length){message.textContent='Select at least one member.';return;}
+  const existingByMember=new Map(assignmentRows.map(a=>[String(a.member_id),a]));
+  const removed=assignmentRows.filter(a=>!selectedIds.includes(String(a.member_id)));
+  const added=selectedIds.filter(id=>!existingByMember.has(id));
+  if(removed.length){
+   if(removed.some(a=>['Delivered','Approved'].includes(a.delivery_status))){
+    message.textContent='A delivered member cannot be removed from this assignment. Keep the member selected to preserve the delivery record.';return;
+   }
+   const removedAssignmentIds=removed.map(a=>a.assignment_id);
+   const removedMemberIds=removed.map(a=>a.member_id);
+   const checks=await Promise.all([
+    supabase.from('delivery_submissions').select('submission_id').in('assignment_id',removedAssignmentIds).limit(1),
+    supabase.from('work_logs').select('work_entry_id').in('assignment_id',removedAssignmentIds).limit(1),
+    supabase.from('tasks').select('task_id').in('assignment_id',removedAssignmentIds).limit(1),
+    supabase.from('payments').select('payment_id').eq('project_id',projectId).in('member_id',removedMemberIds).limit(1),
+    supabase.from('project_member_payment_details').select('id').eq('project_id',projectId).in('member_id',removedMemberIds).limit(1)
+   ]);
+   const failed=checks.find(x=>x.error);
+   if(failed){message.textContent=`Could not verify related records before removing a member: ${failed.error.message}`;return;}
+   if(checks.some(x=>(x.data||[]).length)){
+    message.textContent='A member you unchecked has delivery, task, work-log or payment history. Keep that member selected to preserve the records.';
+    return;
+   }
+   const {error:removeError}=await supabase.from('assignments').delete().in('assignment_id',removedAssignmentIds);
+   if(removeError){message.textContent=removeError.message;return;}
+  }
+  const assignedDate=form.elements.assigned_date.value||null;
+  const deadlineValue=form.elements.delivery_deadline_at.value||null;
+  const deadlineIso=deadlineValue?new Date(deadlineValue).toISOString():null;
+  const dueDate=deadlineValue?deadlineValue.slice(0,10):null;
+  const commonPatch={assigned_date:assignedDate,due_date:dueDate,status:form.elements.status.value};
+  if(revision){commonPatch.delivery_stage='revision';commonPatch.revision_deadline_at=deadlineIso;}
+  else{commonPatch.delivery_stage='delivery';commonPatch.delivery_deadline_at=deadlineIso;commonPatch.revision_deadline_at=null;}
+  const {error:updateError}=await supabase.from('assignments').update(commonPatch).eq('project_id',projectId);
+  if(updateError){message.textContent=updateError.message;return;}
+  if(added.length){
+   const newRows=added.map(member_id=>({...commonPatch,project_id:projectId,member_id,delivery_status:'Pending',delivery_stage:revision?'revision':'delivery',revision_deadline_at:revision?deadlineIso:null,delivery_deadline_at:revision?base.delivery_deadline_at:deadlineIso,is_project_assignment_owner:false}));
+   const {error:insertError}=await supabase.from('assignments').insert(newRows);
+   if(insertError){message.textContent=insertError.message;return;}
+  }
+  const {data:remaining,error:remainingError}=await supabase.from('assignments').select('assignment_id,is_project_assignment_owner').eq('project_id',projectId).order('created_at',{ascending:true});
+  if(remainingError){message.textContent=remainingError.message;return;}
+  if(remaining?.length&&!remaining.some(a=>a.is_project_assignment_owner)){
+   const {error:ownerError}=await supabase.from('assignments').update({is_project_assignment_owner:true}).eq('assignment_id',remaining[0].assignment_id);
+   if(ownerError){message.textContent=ownerError.message;return;}
+  }
+  close();
+  await records();
+ });
+}
+
+
+async function confirmDeleteProjectAssignment(projectId){
+ if(profile?.role!=='admin')return;
+ const {data:project,error:projectError}=await supabase.from('projects')
+  .select('project_id,project_name,project_code').eq('project_id',projectId).maybeSingle();
+ if(projectError){alert(projectError.message);return;}
+ const {data:assignmentRows,error:assignmentError}=await supabase.from('assignments')
+  .select('assignment_id,member_id,delivery_status').eq('project_id',projectId);
+ if(assignmentError){alert(assignmentError.message);return;}
+ if(!assignmentRows?.length){alert('No assignment records were found for this project.');return;}
+
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open';
+ overlay.style.zIndex='12100';
+ overlay.innerHTML=`<section class="modal assignment-delete-confirm-modal" role="dialog" aria-modal="true">
+  <div class="modal-head"><div><h2>Delete Project Assignment?</h2><p class="muted">Please confirm this action.</p></div><button type="button" class="btn ghost" data-delete-cancel>✕</button></div>
+  <div class="assignment-delete-warning"><div class="assignment-delete-icon">!</div><div><strong>${esc(project?.project_name||projectId)}</strong><p>Project ID: ${esc(project?.project_id||projectId)} · Project Code: ${esc(project?.project_code||'—')}</p><p>This will remove the assignment group for <b>${assignmentRows.length}</b> assigned member(s). The Project itself will remain in Projects.</p></div></div>
+  <p class="assignment-delete-message" data-delete-message>Are you sure you want to delete this project assignment?</p>
+  <div class="modal-actions"><button type="button" class="btn ghost" data-delete-cancel>Cancel</button><button type="button" class="btn danger" data-delete-confirm>Yes, Delete Assignment</button></div>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-delete-cancel]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ overlay.querySelector('[data-delete-confirm]').addEventListener('click',async e=>{
+  const button=e.currentTarget, message=overlay.querySelector('[data-delete-message]');
+  button.disabled=true;button.textContent='Checking records…';
+  try{
+   const assignmentIds=assignmentRows.map(a=>a.assignment_id).filter(Boolean);
+   const memberIds=[...new Set(assignmentRows.map(a=>a.member_id).filter(Boolean))];
+   const checks=await Promise.all([
+    supabase.from('delivery_submissions').select('submission_id').in('assignment_id',assignmentIds).limit(1),
+    supabase.from('work_logs').select('work_entry_id').in('assignment_id',assignmentIds).limit(1),
+    supabase.from('tasks').select('task_id').in('assignment_id',assignmentIds).limit(1),
+    supabase.from('payments').select('payment_id').eq('project_id',projectId).in('member_id',memberIds).limit(1),
+    supabase.from('project_member_payment_details').select('id').eq('project_id',projectId).in('member_id',memberIds).limit(1)
+   ]);
+   const failed=checks.find(result=>result.error);
+   if(failed)throw new Error(`Could not verify related records: ${failed.error.message}`);
+   if(checks.some(result=>(result.data||[]).length)){
+    throw new Error('This assignment has Delivery, Task, Work Log or Payment records. They are protected and must be reviewed/reassigned before this assignment group can be deleted.');
+   }
+   button.textContent='Deleting…';
+   const {error:deleteError}=await supabase.from('assignments').delete().in('assignment_id',assignmentIds);
+   if(deleteError)throw deleteError;
+   close();
+   await records();
+  }catch(error){
+   message.textContent=error.message||String(error);
+   message.classList.add('is-error');
+   button.disabled=false;button.textContent='Yes, Delete Assignment';
+  }
+ });
+}
+
+
 async function records(){
  const cfg=configs[page];const rows=await query(cfg.table);
  if(page==='members'){
@@ -1389,7 +1598,7 @@ async function records(){
       return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
      })();
      const submissionCell=submissions.length?`<div class="assignment-submission-links">${submissions.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(', ')}</div>`:'—';
-     const actionCell=profile?.role==='admin'&&first.project_id?`<div class="assignment-project-actions"><button class="btn ghost" data-project-deadline="${esc(first.project_id)}">Adjust Time</button><button class="btn ghost" data-project-revision="${esc(first.project_id)}">In Revision</button></div>`:'—';
+     const actionCell=profile?.role==='admin'&&first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn ghost" data-project-deadline="${esc(first.project_id)}">Adjust Time</button><button class="btn ghost" data-project-revision="${esc(first.project_id)}">In Revision</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:'—';
      return `<tr>
       <td class="assignment-project-name"><strong title="${esc(project?.project_name||projectName(first.project_id))}">${esc(project?.project_name||projectName(first.project_id))}</strong></td>
       <td>${esc(projectId)}</td>
@@ -1419,12 +1628,17 @@ async function records(){
    const projectId=String(b.dataset.projectRevision);
    if(rows.some(x=>String(x.project_id)===projectId))markAssignmentRevision(projectId);
   });
+  const bindProjectAssignmentViewEdit=()=>{
+   document.querySelectorAll('[data-view-assignment-project]').forEach(b=>b.onclick=()=>openProjectAssignmentView(String(b.dataset.viewAssignmentProject)));
+   document.querySelectorAll('[data-edit-assignment-project]').forEach(b=>b.onclick=()=>openProjectAssignmentEdit(String(b.dataset.editAssignmentProject)));
+  };
+  const bindProjectAssignmentDelete=()=>document.querySelectorAll('[data-delete-project-assignment]').forEach(b=>b.onclick=()=>confirmDeleteProjectAssignment(String(b.dataset.deleteProjectAssignment)));
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
  const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
- if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();startAssignmentCountdowns();}
- $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();startAssignmentCountdowns();}};
+ if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();startAssignmentCountdowns();}
+ $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();startAssignmentCountdowns();}};
  if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
