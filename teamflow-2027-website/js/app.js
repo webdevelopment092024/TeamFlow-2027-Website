@@ -196,7 +196,39 @@ async function query(table){let q=supabase.from(table).select('*').order('create
 function recordKey(table){return ({projects:'id',members:'member_id',tasks:'task_id',assignments:'assignment_id',work_logs:'work_entry_id',payments:'payment_id',clients:'client_id'})[table];}
 function deleteCell(table,row){const key=recordKey(table),value=row?.[key],view=`<button class="btn ghost" data-view-record="${esc(table)}" data-view-id="${esc(value??'')}" data-view-key="${esc(key)}">View</button>`;if(profile?.role!=='admin')return `<td>${view}</td>`;return `<td>${view} <button class="btn ghost" data-edit-record="${esc(table)}" data-edit-id="${esc(value??'')}">Edit</button> <button class="btn danger" data-delete-record="${esc(table)}" data-delete-id="${esc(value??'')}" data-delete-key="${esc(key)}">Delete</button></td>`;}
 function renderTable(rows,keys,table=page){if(!rows.length)return '<div class="empty">No records yet. Use Add new to create your first record.</div>';return `<div class="table-wrap"><table><thead><tr>${keys.map(k=>`<th>${labels[k]||k.replaceAll('_',' ')}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr>${keys.map(k=>`<td>${k==='status'||k==='approval_status'?status(r[k]):esc(formatFieldValue(k,r[k]??'—'))}</td>`).join('')}${deleteCell(table,r)}</tr>`).join('')}</tbody></table></div>`;}
-async function dashboard(){const tables=['projects','members','tasks','payments'];const results=await Promise.all(tables.map(query));const [p,m,t,pay]=results;const active=p.filter(x=>x.status==='Ongoing').length;const pending=pay.filter(x=>x.status!=='Paid').reduce((s,x)=>s+Number(x.amount||0),0);const total=pay.filter(x=>x.status==='Paid').reduce((s,x)=>s+Number(x.amount||0),0);$('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${p.length}</div><div class="kpi-foot">Imported and new projects</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${active}</div><div class="kpi-foot">Currently ongoing</div></div><div class="card"><div class="kpi-label">TEAM MEMBERS</div><div class="kpi-value">${m.length}</div><div class="kpi-foot">Visible to your account</div></div><div class="card"><div class="kpi-label">OPEN TASKS</div><div class="kpi-value">${t.filter(x=>!['Done','Completed'].includes(x.status)).length}</div><div class="kpi-foot">Not yet completed</div></div></div><div class="grid two-col"><div class="card"><div class="card-head"><h3>Recent projects</h3><a href="projects.html">View all →</a></div>${renderTable(p.slice(0,7),['project_name','project_code','source_platform','status'])}</div><div class="card"><div class="card-head"><h3>Payment snapshot</h3><span>BDT</span></div><div class="kpi-label">Paid payments</div><div class="kpi-value">${money(total)}</div><div class="kpi-foot">Total recorded as paid</div><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><div class="kpi-label">Outstanding / pending</div><div class="kpi-value">${money(pending)}</div><div class="kpi-foot">Not marked as paid</div></div></div>`;document.querySelectorAll('[data-view-record]').forEach(b=>{b.onclick=()=>{const row=p.find(r=>String(r.id)===String(b.dataset.viewId));if(row)openRecordView('Project Details',row);};});}
+async function dashboard(){
+ const tables=['projects','members','tasks','payments'];
+ const results=await Promise.all(tables.map(query));
+ const [p,m,t,pay]=results;
+ const active=p.filter(x=>x.status==='Ongoing').length;
+ const pending=pay.filter(x=>x.status!=='Paid').reduce((s,x)=>s+Number(x.amount||0),0);
+ const total=pay.filter(x=>x.status==='Paid').reduce((s,x)=>s+Number(x.amount||0),0);
+ let cancellationMembers=[],cancellationTransactions=[];
+ const {data:cm,error:cmError}=await supabase.from('project_cancellation_members').select('*').order('created_at',{ascending:false}).limit(profile.role==='admin'?3000:500);
+ if(cmError)throw cmError;
+ cancellationMembers=cm||[];
+ if(profile.role!=='admin')cancellationMembers=cancellationMembers.filter(x=>String(x.member_id)===String(profile.member_id));
+ const cancellationMemberIds=cancellationMembers.map(x=>x.cancellation_member_id).filter(Boolean);
+ if(cancellationMemberIds.length){
+  const {data:ct,error:ctError}=await supabase.from('project_cancellation_transactions').select('*').in('cancellation_member_id',cancellationMemberIds);
+  if(ctError)throw ctError;
+  cancellationTransactions=ct||[];
+ }
+ const cancellationRows=cancellationMembers.map(row=>{
+  const tx=cancellationTransactions.filter(x=>String(x.cancellation_member_id)===String(row.cancellation_member_id));
+  const cash=tx.filter(x=>x.transaction_type==='Cash Recovered').reduce((n,x)=>n+Number(x.amount||0),0);
+  const offset=tx.filter(x=>x.transaction_type==='Future Payment Offset').reduce((n,x)=>n+Number(x.amount||0),0);
+  const waived=tx.filter(x=>x.transaction_type==='Waived').reduce((n,x)=>n+Number(x.amount||0),0);
+  const due=Math.max(0,Number((Number(row.recoverable_amount||0)-cash-offset-waived).toFixed(2)));
+  const project=p.find(x=>String(x.project_id)===String(row.project_id));
+  const member=m.find(x=>String(x.member_id)===String(row.member_id));
+  return {...row,cash,offset,waived,due,projectName:project?.project_name||row.project_id,memberName:member?.full_name||row.member_id};
+ });
+ const recoveryDue=cancellationRows.reduce((n,x)=>n+x.due,0);
+ const cancellationHtml=cancellationRows.length?`<div class="card" style="margin-top:14px"><div class="card-head"><h3>${profile.role==='admin'?'Cancelled Project Reconciliation':'My Cancelled Project Adjustments'}</h3><span>${cancellationRows.length} member records</span></div><div class="table-wrap"><table><thead><tr>${profile.role==='admin'?'<th>Member</th>':''}<th>Project</th><th>Paid Before Cancellation</th><th>Recovery Target</th><th>Cash Recovered</th><th>Future Offset</th><th>Waived</th><th>Recovery Due</th></tr></thead><tbody>${cancellationRows.map(x=>`<tr>${profile.role==='admin'?`<td>${esc(x.memberName)}</td>`:''}<td>${esc(x.projectName)}</td><td>${money(x.paid_amount)}</td><td>${money(x.recoverable_amount)}</td><td>${money(x.cash)}</td><td>${money(x.offset)}</td><td>${money(x.waived)}</td><td><strong class="${x.due>0?'text-danger':'text-success'}">${money(x.due)}</strong></td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:11px;margin:10px 0 0">Historical payments are never deleted. Recovery, actual future-payment offsets and waivers are recorded separately.</p></div>`:'';
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${p.length}</div><div class="kpi-foot">Imported and new projects</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${active}</div><div class="kpi-foot">Currently ongoing</div></div><div class="card"><div class="kpi-label">TEAM MEMBERS</div><div class="kpi-value">${m.length}</div><div class="kpi-foot">Visible to your account</div></div><div class="card"><div class="kpi-label">OPEN TASKS</div><div class="kpi-value">${t.filter(x=>!['Done','Completed','Cancelled'].includes(x.status)).length}</div><div class="kpi-foot">Not yet completed</div></div><div class="card"><div class="kpi-label">CANCELLATION RECOVERY DUE</div><div class="kpi-value">${money(recoveryDue)}</div><div class="kpi-foot">Separate reconciliation balance</div></div></div>${cancellationHtml}<div class="grid two-col" style="margin-top:14px"><div class="card"><div class="card-head"><h3>Recent projects</h3><a href="projects.html">View all →</a></div>${renderTable(p.slice(0,7),['project_name','project_code','source_platform','status'])}</div><div class="card"><div class="card-head"><h3>Payment snapshot</h3><span>BDT</span></div><div class="kpi-label">Paid payments</div><div class="kpi-value">${money(total)}</div><div class="kpi-foot">Historical amounts recorded as paid</div><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><div class="kpi-label">Outstanding / pending</div><div class="kpi-value">${money(pending)}</div><div class="kpi-foot">Not marked as paid</div></div></div>`;
+ document.querySelectorAll('[data-view-record]').forEach(b=>{b.onclick=()=>{const row=p.find(r=>String(r.id)===String(b.dataset.viewId));if(row)openRecordView('Project Details',row);};});
+}
 async function deleteRecord(table,key,value){
  if(profile.role!=='admin')return alert('Only Admin can delete records.');
  if(!value)return alert('This record has no usable primary key. Refresh the page and try again.');
@@ -207,6 +239,9 @@ async function deleteRecord(table,key,value){
    if(table==='projects'){
      const projectId=row?.project_id||row?.project_code;
      if(projectId){
+       const {data:cancellationCase,error:cancellationError}=await supabase.from('project_cancellation_cases').select('cancellation_id').eq('project_id',projectId).limit(1);
+       if(cancellationError)throw cancellationError;
+       if(cancellationCase?.length)throw new Error('This project has a cancellation and payment reconciliation audit. It cannot be deleted; keep the cancellation record for financial history.');
        const {data:payments,error:payErr}=await supabase.from('payments').select('payment_id').eq('project_id',projectId).limit(1);
        if(payErr)throw payErr;
        if(payments?.length)throw new Error('This project has payment records. Delete or reassign those payment records first to preserve your financial history.');
@@ -328,7 +363,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return db-da;
    });
     const scrollCell=(content,title='')=>`<td><div class="adv-cell-scroll" title="${esc(title)}">${content}</div></td>`;
-    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(p.total_get_project_bdt),String(p.total_get_project_bdt||0))}${scrollCell(advMoney(p.total_payment_bdt),String(p.total_payment_bdt||0))}${scrollCell(advMoney(p.my_income_bdt),String(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions" title="View / Edit / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button><button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
+    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(p.total_get_project_bdt),String(p.total_get_project_bdt||0))}${scrollCell(advMoney(p.total_payment_bdt),String(p.total_payment_bdt||0))}${scrollCell(advMoney(p.my_income_bdt),String(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${projects.length}</div></div><div class="card"><div class="kpi-label">TOTAL PROJECT VALUE</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">MY INCOME</div><div class="kpi-value">${advMoney(projects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
 
@@ -735,10 +770,221 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   }
  };
 
+ const cancellationLocalDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+ const openProjectCancellation=project=>{
+  if(!project.project_id){alert('This Project has no Project ID. Assign a Project ID before cancellation.');return;}
+  const pid=String(project.project_id);
+  const assignedRows=projectAssignments(project);
+  const paymentRows=projectAllocations(project);
+  const memberIds=[...new Set([...assignedRows.map(a=>a.member_id),...paymentRows.map(w=>w.member_id)].filter(Boolean).map(String))];
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop open project-cancellation-backdrop';
+  overlay.style.zIndex='12600';
+  const memberRows=memberIds.map(id=>{
+   const allocation=paymentRows.find(w=>String(w.member_id)===id);
+   const assigned=Number(allocation?.assigned_amount||0);
+   const paid=Number(allocation?.paid_amount||0);
+   return {id,name:memberName(id),assigned,paid};
+  });
+  overlay.innerHTML=`<section class="modal project-cancellation-modal" role="dialog" aria-modal="true" aria-labelledby="project-cancellation-title">
+   <div class="project-cancellation-head">
+    <div><span>PROJECT CONTROL · FINANCIAL RECONCILIATION</span><h2 id="project-cancellation-title">Cancel Project</h2><p>${esc(project.project_name||'Project')} · ${esc(project.project_code||project.project_id)}</p></div>
+    <button type="button" class="btn ghost" data-cancel-project-close aria-label="Close">✕</button>
+   </div>
+   <div class="project-cancellation-alert"><strong>Cancellation does not delete historical records.</strong><p>Assignments, deliveries and payment transactions will remain available. The Project will be marked Cancelled and further delivery submissions will be blocked.</p></div>
+   <form data-project-cancellation-form>
+    <div class="project-cancellation-fields">
+     <label>Cancellation Date<input type="date" name="cancelled_at" value="${cancellationLocalDate()}" required></label>
+     <label class="project-cancellation-reason">Cancellation Reason <span>Required</span><textarea name="reason" rows="3" maxlength="2000" placeholder="Explain why this project is being cancelled…" required></textarea></label>
+    </div>
+    <div class="project-cancellation-section-head"><div><h3>Member Payment Reconciliation</h3><p>Recovery target defaults to the amount already paid. Change it for each member as required.</p></div><span>${memberRows.length} members</span></div>
+    ${memberRows.length?`<div class="project-cancellation-member-list">${memberRows.map(m=>`<div class="project-cancellation-member">
+      <div class="project-cancellation-member-info"><strong>${esc(m.name)}</strong><small>${esc(m.id)}</small></div>
+      <div><span>Allocated</span><strong>${advMoney(m.assigned)}</strong></div>
+      <div><span>Already Paid</span><strong>${advMoney(m.paid)}</strong></div>
+      <label><span>Recovery / Adjustment Target (BDT)</span><input type="number" min="0" max="${m.paid.toFixed(2)}" step="0.01" data-cancel-recovery="${esc(m.id)}" value="${m.paid.toFixed(2)}"></label>
+    </div>`).join('')}</div>`:'<div class="empty">No assigned members or payment allocations were found for this project.</div>'}
+    <div class="project-cancellation-footnote">Only enter an amount that the member is required to return or that will be offset against a future payment. Actual cash recovery or future offsets must be recorded separately after they happen.</div>
+    <p class="project-cancellation-error" data-cancel-error hidden></p>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-cancel-project-close>Back</button><button type="submit" class="btn danger">Confirm Project Cancellation</button></div>
+   </form>
+  </section>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelectorAll('[data-cancel-project-close]').forEach(b=>b.addEventListener('click',close));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  const form=overlay.querySelector('[data-project-cancellation-form]');
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   const errorBox=overlay.querySelector('[data-cancel-error]');errorBox.hidden=true;errorBox.textContent='';
+   const reason=String(form.elements.reason.value||'').trim();
+   const cancelledAt=form.elements.cancelled_at.value;
+   if(!reason){errorBox.textContent='Cancellation reason is required.';errorBox.hidden=false;return;}
+   if(!cancelledAt){errorBox.textContent='Select the cancellation date.';errorBox.hidden=false;return;}
+   const reconciliationRows=memberRows.map(m=>{
+    const amount=Number(form.querySelector(`[data-cancel-recovery="${CSS.escape(m.id)}"]`)?.value||0);
+    return {...m,recoverable:amount};
+   });
+   const invalid=reconciliationRows.find(m=>!Number.isFinite(m.recoverable)||m.recoverable<0||m.recoverable>m.paid+0.005);
+   if(invalid){errorBox.textContent=`Recovery target for ${invalid.name} must be between 0 and ${advMoney(invalid.paid)}.`;errorBox.hidden=false;return;}
+   const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Cancelling Project…';
+   try{
+    const existing=await supabase.from('project_cancellation_cases').select('cancellation_id').eq('project_id',pid).maybeSingle();
+    if(existing.error)throw existing.error;
+    if(existing.data)throw new Error('A cancellation record already exists for this project. Open its Cancellation record to manage recovery.');
+    const {data:caseRow,error:caseError}=await supabase.from('project_cancellation_cases').insert({
+     project_id:pid,reason,cancelled_at:cancelledAt,status:'Recovery Pending',cancelled_by:session.user.id
+    }).select().single();
+    if(caseError)throw caseError;
+    const memberPayload=reconciliationRows.map(m=>({
+     cancellation_id:caseRow.cancellation_id,project_id:pid,member_id:m.id,
+     allocated_amount:m.assigned,paid_amount:m.paid,recoverable_amount:m.recoverable,
+     recovered_amount:0,offset_amount:0,waived_amount:0
+    }));
+    if(memberPayload.length){
+     const {error:memberError}=await supabase.from('project_cancellation_members').insert(memberPayload);
+     if(memberError){
+      await supabase.from('project_cancellation_cases').delete().eq('cancellation_id',caseRow.cancellation_id);
+      throw memberError;
+     }
+    }
+    const {error:projectError}=await supabase.from('projects').update({status:'Cancelled'}).eq('project_id',pid);
+    if(projectError){
+     await supabase.from('project_cancellation_cases').delete().eq('cancellation_id',caseRow.cancellation_id);
+     throw projectError;
+    }
+    const {error:assignmentError}=await supabase.from('assignments').update({status:'Cancelled'}).eq('project_id',pid);
+    const {error:taskError}=await supabase.from('tasks').update({status:'Cancelled'}).eq('project_id',pid);
+    close();
+    await advancedProjects();
+    if(assignmentError||taskError)alert(`Project is Cancelled and its audit is saved. Some related rows could not be updated: ${[assignmentError?.message,taskError?.message].filter(Boolean).join(' · ')}`);
+   }catch(err){
+    errorBox.textContent=err.message||String(err);errorBox.hidden=false;
+    submit.disabled=false;submit.textContent='Confirm Project Cancellation';
+   }
+  });
+ };
+ const openProjectCancellationRecord=async project=>{
+  const pid=String(project.project_id||'');
+  if(!pid){alert('Project ID is missing.');return;}
+  const caseResult=await supabase.from('project_cancellation_cases').select('*').eq('project_id',pid).maybeSingle();
+  if(caseResult.error){alert(caseResult.error.message);return;}
+  const caseRow=caseResult.data;
+  if(!caseRow){alert('No cancellation record was found.');return;}
+  const memberResult=await supabase.from('project_cancellation_members').select('*').eq('cancellation_id',caseRow.cancellation_id).order('created_at');
+  if(memberResult.error){alert(memberResult.error.message);return;}
+  const cancellationMembers=memberResult.data||[];
+  const transactionResult=cancellationMembers.length
+   ?await supabase.from('project_cancellation_transactions').select('*').in('cancellation_member_id',cancellationMembers.map(x=>x.cancellation_member_id)).order('transaction_date',{ascending:false})
+   :{data:[],error:null};
+  if(transactionResult.error){alert(transactionResult.error.message);return;}
+  const transactions=transactionResult.data||[];
+  const totalsFor=member=>{
+   const tx=transactions.filter(x=>String(x.cancellation_member_id)===String(member.cancellation_member_id));
+   return {
+    cash:tx.filter(x=>x.transaction_type==='Cash Recovered').reduce((n,x)=>n+Number(x.amount||0),0),
+    offset:tx.filter(x=>x.transaction_type==='Future Payment Offset').reduce((n,x)=>n+Number(x.amount||0),0),
+    waived:tx.filter(x=>x.transaction_type==='Waived').reduce((n,x)=>n+Number(x.amount||0),0)
+   };
+  };
+  const outstandingFor=member=>{
+   const t=totalsFor(member);
+   return Math.max(0,Number((Number(member.recoverable_amount||0)-t.cash-t.offset-t.waived).toFixed(2)));
+  };
+  const totalOutstanding=cancellationMembers.reduce((n,m)=>n+outstandingFor(m),0);
+  const allResolved=totalOutstanding<=0.005;
+  const nextCaseStatus=allResolved?'Resolved':'Recovery Pending';
+  if(caseRow.status!==nextCaseStatus){
+   const {error}=await supabase.from('project_cancellation_cases').update({status:nextCaseStatus}).eq('cancellation_id',caseRow.cancellation_id);
+   if(!error)caseRow.status=nextCaseStatus;
+  }
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop open project-cancellation-backdrop';
+  overlay.style.zIndex='12600';
+  const renderRows=()=>cancellationMembers.map(m=>{
+   const t=totalsFor(m),due=outstandingFor(m);
+   return `<tr>
+    <td><strong>${esc(memberName(m.member_id))}</strong><small>${esc(m.member_id)}</small></td>
+    <td>${advMoney(m.allocated_amount)}</td><td>${advMoney(m.paid_amount)}</td><td>${advMoney(m.recoverable_amount)}</td>
+    <td>${advMoney(t.cash)}</td><td>${advMoney(t.offset)}</td><td>${advMoney(t.waived)}</td>
+    <td><strong class="${due>0?'project-cancel-due':'project-cancel-settled'}">${advMoney(due)}</strong></td>
+    <td>${due>0?`<button class="btn primary" data-record-cancel-settlement="${esc(m.cancellation_member_id)}">Record</button>`:'<span class="pill green">Settled</span>'}</td>
+   </tr>`;
+  }).join('');
+  overlay.innerHTML=`<section class="modal project-cancellation-record-modal" role="dialog" aria-modal="true">
+   <div class="project-cancellation-head"><div><span>PROJECT CANCELLATION · AUDIT</span><h2>Cancellation & Reconciliation</h2><p>${esc(project.project_name||'Project')} · ${esc(project.project_code||pid)}</p></div><button type="button" class="btn ghost" data-cancel-record-close>✕</button></div>
+   <div class="project-cancellation-record-summary">
+    <div><span>Cancellation Date</span><strong>${esc(formatDateDisplay(caseRow.cancelled_at))}</strong></div>
+    <div><span>Members</span><strong>${cancellationMembers.length}</strong></div>
+    <div><span>Recovery Due</span><strong>${advMoney(totalOutstanding)}</strong></div>
+    <div><span>Case Status</span><strong>${esc(caseRow.status||nextCaseStatus)}</strong></div>
+   </div>
+   <div class="project-cancellation-reason-view"><span>Cancellation Reason</span><p>${esc(caseRow.reason||'—')}</p></div>
+   <div class="project-cancellation-section-head"><div><h3>Member Reconciliation</h3><p>Original payment records are retained. Record cash recovery, actual future-payment offsets or approved waivers below.</p></div></div>
+   <div class="table-wrap project-cancellation-table-wrap"><table><thead><tr><th>Member</th><th>Allocated</th><th>Paid</th><th>Recovery Target</th><th>Cash Recovered</th><th>Future Offset</th><th>Waived</th><th>Balance</th><th>Action</th></tr></thead><tbody>${renderRows()}</tbody></table></div>
+   <div class="project-cancellation-record-footer"><span>${transactions.length} reconciliation transactions recorded</span><button type="button" class="btn ghost" data-cancel-record-close>Close</button></div>
+  </section>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelectorAll('[data-cancel-record-close]').forEach(b=>b.addEventListener('click',close));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  overlay.addEventListener('click',async e=>{
+   const button=e.target.closest('[data-record-cancel-settlement]');
+   if(!button)return;
+   const member=cancellationMembers.find(m=>String(m.cancellation_member_id)===String(button.dataset.recordCancelSettlement));
+   if(!member)return;
+   const due=outstandingFor(member);
+   const layer=document.createElement('div');
+   layer.className='modal-backdrop open project-cancellation-settlement-backdrop';
+   layer.style.zIndex='12700';
+   layer.innerHTML=`<section class="modal project-cancellation-settlement-modal" role="dialog" aria-modal="true">
+    <div class="project-cancellation-head"><div><span>MEMBER RECONCILIATION</span><h2>Record Recovery / Adjustment</h2><p>${esc(memberName(member.member_id))} · ${esc(member.member_id)}</p></div><button type="button" class="btn ghost" data-settlement-close>✕</button></div>
+    <div class="project-cancellation-alert"><strong>Outstanding: ${advMoney(due)}</strong><p>Record this only after cash has actually been received, a future payment has actually been offset, or an amount has formally been waived.</p></div>
+    <form data-cancel-settlement-form>
+     <label>Transaction Type<select name="transaction_type" required><option>Cash Recovered</option><option>Future Payment Offset</option><option>Waived</option></select></label>
+     <div class="project-cancellation-fields"><label>Amount (BDT)<input type="number" name="amount" min="0.01" max="${due.toFixed(2)}" step="0.01" value="${due.toFixed(2)}" required></label><label>Date<input type="date" name="transaction_date" value="${cancellationLocalDate()}" required></label></div>
+     <label>Payment Method (Cash Recovered only)<select name="payment_method"><option value="">Select…</option><option>bKash</option><option>Nagad</option><option>Upay</option><option>Rocket</option><option>Bank</option><option>Hand Cash</option></select></label>
+     <label>Transaction ID / Reference (Optional)<input name="transaction_reference" type="text" maxlength="150"></label>
+     <label>Note (Optional)<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+     <p class="project-cancellation-error" data-settlement-error hidden></p>
+     <div class="modal-actions"><button type="button" class="btn ghost" data-settlement-close>Cancel</button><button type="submit" class="btn primary">Save Reconciliation</button></div>
+    </form>
+   </section>`;
+   document.body.appendChild(layer);
+   const closeLayer=()=>layer.remove();
+   layer.querySelectorAll('[data-settlement-close]').forEach(x=>x.addEventListener('click',closeLayer));
+   layer.addEventListener('click',ev=>{if(ev.target===layer)closeLayer();});
+   const settlementForm=layer.querySelector('[data-cancel-settlement-form]');
+   settlementForm.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const err=layer.querySelector('[data-settlement-error]');err.hidden=true;err.textContent='';
+    const type=settlementForm.elements.transaction_type.value;
+    const amount=Number(settlementForm.elements.amount.value);
+    if(!Number.isFinite(amount)||amount<=0||amount>due+0.005){err.textContent=`Enter an amount between 0.01 and ${advMoney(due)}.`;err.hidden=false;return;}
+    if(type==='Cash Recovered'&&!settlementForm.elements.payment_method.value){err.textContent='Select the method used to receive the recovered cash.';err.hidden=false;return;}
+    const save=settlementForm.querySelector('[type="submit"]');save.disabled=true;save.textContent='Saving…';
+    const {error}=await supabase.from('project_cancellation_transactions').insert({
+     cancellation_member_id:member.cancellation_member_id,transaction_type:type,amount,
+     transaction_date:settlementForm.elements.transaction_date.value,
+     payment_method:settlementForm.elements.payment_method.value||null,
+     transaction_reference:settlementForm.elements.transaction_reference.value.trim()||null,
+     notes:settlementForm.elements.notes.value.trim()||null,recorded_by:session.user.id
+    });
+    if(error){err.textContent=error.message;err.hidden=false;save.disabled=false;save.textContent='Save Reconciliation';return;}
+    const current=totalsFor(member);
+    const updatedTotals={recovered_amount:current.cash,offset_amount:current.offset,waived_amount:current.waived};
+    await supabase.from('project_cancellation_members').update(updatedTotals).eq('cancellation_member_id',member.cancellation_member_id);
+    closeLayer();close();await openProjectCancellationRecord(project);
+   });
+  });
+ };
+
  const bindProjectActions=()=>{
    document.querySelectorAll('[data-adv-view]').forEach(b=>{b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advView));if(p)showProjectDetails(p);};});
    document.querySelectorAll('[data-adv-edit]').forEach(b=>b.onclick=()=>showForm(projects.find(p=>String(p.id)===String(b.dataset.advEdit))||null));
    document.querySelectorAll('[data-adv-delete]').forEach(b=>b.onclick=()=>deleteRecord('projects','id',b.dataset.advDelete));
+   document.querySelectorAll('[data-adv-cancel]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancel));if(p)openProjectCancellation(p);});
+   document.querySelectorAll('[data-adv-cancellation-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancellationView));if(p)openProjectCancellationRecord(p);});
   };bindProjectActions();
  $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
@@ -1192,6 +1438,14 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const duplicateCode=(existingCodes||[]).find(p=>String(p.id)!==String(edit?.id||'')&&String(p.project_code||'').trim().toLowerCase()===payload.project_code.toLowerCase());
    if(duplicateCode){msg.textContent=`Project Code "${payload.project_code}" is already used by another project. Enter a unique Project Code.`;return;}
    payload.status=payload.status||edit?.status||'Planned';
+   if(edit&&String(payload.status).toLowerCase()==='cancelled'&&String(edit.status||'').toLowerCase()!=='cancelled'){
+    msg.textContent='Use the Cancel Project action so the member payment reconciliation and cancellation history are recorded.';
+    return;
+   }
+   if(edit&&String(edit.status||'').toLowerCase()==='cancelled'&&String(payload.status).toLowerCase()!=='cancelled'){
+    msg.textContent='A cancelled project cannot be reactivated from Edit. Review its cancellation record first.';
+    return;
+   }
    msg.textContent='Saving project…';let saved;
    if(edit){
     const r=await supabase.from('projects').update(payload).eq('id',edit.id).select().single();
@@ -1830,6 +2084,21 @@ async function records(){
  let projects=[],members=[],assignments=[];
  if(page==='projects'||page==='assignments'){
    [projects,members,assignments]=await Promise.all([query('projects'),query('members'),query('assignments')]);
+ }else if(page==='tasks'&&profile.role==='admin'){
+   const [projectResult,memberResult,assignmentResult]=await Promise.all([
+    supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(5000),
+    supabase.from('members').select('*').order('full_name').limit(5000),
+    supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(10000)
+   ]);
+   const loadError=projectResult.error||memberResult.error||assignmentResult.error;if(loadError)throw loadError;
+   projects=projectResult.data||[];members=memberResult.data||[];assignments=assignmentResult.data||[];
+ }else if(page==='tasks'){
+   const [memberResult,assignmentResult]=await Promise.all([
+    query('members'),
+    supabase.from('assignments').select('*').eq('member_id',profile.member_id).order('created_at',{ascending:false}).limit(5000)
+   ]);
+   if(assignmentResult.error)throw assignmentResult.error;
+   members=memberResult;assignments=assignmentResult.data||[];
  }
  const projectName=id=>projects.find(p=>String(p.project_id)===String(id))?.project_name||id||'—';
  const memberName=id=>members.find(m=>String(m.member_id)===String(id))?.full_name||id||'—';
@@ -1841,14 +2110,13 @@ async function records(){
  }
  let memberAssignedProjects=[];
  if(page==='tasks'){
-   // Every signed-in user sees ONLY projects assigned to their own member_id.
-   const projectFields='id,project_id,project_name,project_code,status,owner_member_id';
-   const {data:myAssignments,error:myAssignmentsError}=await supabase
-     .from('assignments').select('project_id').eq('member_id',profile.member_id);
-   if(myAssignmentsError)throw myAssignmentsError;
-   const assignedIds=[...new Set((myAssignments||[]).map(a=>String(a.project_id||'').trim()).filter(Boolean))];
-   if(assignedIds.length){
-     // Text project keys (project_id/project_code) must never be sent to the UUID id column.
+   const projectFields='id,project_id,project_name,project_code,status,owner_member_id,created_at';
+   const assignedIds=[...new Set((assignments||[]).map(a=>String(a.project_id||'').trim()).filter(Boolean))];
+   if(profile.role==='admin'){
+     const assignedSet=new Set(assignedIds);
+     memberAssignedProjects=(projects||[]).filter(p=>[p.project_id,p.project_code,p.id].some(v=>v!==null&&v!==undefined&&assignedSet.has(String(v))));
+   }else if(assignedIds.length){
+     // Text project keys must be queried only against text columns; UUIDs use projects.id.
      const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
      const uuidIds=assignedIds.filter(v=>uuidPattern.test(v));
      const textIds=assignedIds.filter(v=>!uuidPattern.test(v));
@@ -1868,9 +2136,22 @@ async function records(){
        lookups.push(...(data||[]));
      }
      const unique=new Map();
-     lookups.forEach(p=>{const key=String(p.id||p.project_id||p.project_code);if(key)unique.set(key,p);});
-     memberAssignedProjects=[...unique.values()].sort((a,b)=>String(a.project_name||'').localeCompare(String(b.project_name||'')));
+     lookups.forEach(p=>{const keys=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);if(keys.some(k=>assignedIds.includes(k)))unique.set(String(p.project_id||p.id||p.project_code),p);});
+     memberAssignedProjects=[...unique.values()];
    }
+   const projectStatusRank=p=>{
+     const s=String(p.status||'').trim().toLowerCase();
+     if(['ongoing','in progress','active'].includes(s))return 0;
+     if(['planned','on hold','pending'].includes(s))return 1;
+     if(['completed','complete','done'].includes(s))return 2;
+     if(['cancelled','canceled'].includes(s))return 3;
+     return 1;
+   };
+   memberAssignedProjects.sort((a,b)=>
+     projectStatusRank(a)-projectStatusRank(b)||
+     (Date.parse(b.created_at||b.start_date||'')||0)-(Date.parse(a.created_at||a.start_date||'')||0)||
+     String(a.project_name||'').localeCompare(String(b.project_name||''))
+   );
  }
 
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Project Owner</th><th>Assigned Members</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const assigned=assignments.filter(a=>String(a.project_id)===String(p.project_id));const names=assigned.map(a=>memberName(a.member_id)).filter(Boolean);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status(p.status||'—')}</td><td>${esc(p.price_usd??'—')}</td><td>${esc(members.find(m=>String(m.member_id)===String(p.owner_member_id))?.full_name||'—')}</td><td>${names.length?names.map(esc).join(', '):'<span class="muted">No one has been assigned yet.</span>'}</td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
@@ -1932,7 +2213,7 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My Assigned Projects</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Status</th><th>Relationship</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>`<tr><td>${esc(p.project_name||'—')}</td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td>Assigned</td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No assigned or owned projects were found for your account.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2420,6 +2701,20 @@ async function deliveries(){
 async function memberSubmit(assignmentId,projectTitle,targetAssignment=null,targetMemberName=''){
   const a=targetAssignment||window.__deliveryAssignments?.find(x=>x.assignment_id===assignmentId);
   const target=a&&String(a.assignment_id)===String(assignmentId)?a:null;
+  let projectRef=target?.project_id;
+  if(!projectRef){
+   const {data:assignmentRef,error:assignmentRefError}=await supabase.from('assignments').select('project_id').eq('assignment_id',assignmentId).maybeSingle();
+   if(assignmentRefError){alert(assignmentRefError.message);return;}
+   projectRef=assignmentRef?.project_id;
+  }
+  if(projectRef){
+   const {data:projectRefRow,error:projectRefError}=await supabase.from('projects').select('status').eq('project_id',projectRef).maybeSingle();
+   if(projectRefError){alert(projectRefError.message);return;}
+   if(String(projectRefRow?.status||'').toLowerCase()==='cancelled'){
+    alert('This project has been cancelled. New delivery submissions are disabled.');
+    return;
+   }
+  }
   const backdrop=document.createElement('div');backdrop.className='modal-backdrop open';backdrop.innerHTML=`<div class="modal"><div class="modal-head"><h2>${profile.role==='admin'&&targetMemberName?`Submit delivery for ${esc(targetMemberName)}`:'Submit delivery'}</h2><button class="btn ghost" id="delivery-close">✕</button></div><form id="delivery-form"><p class="muted" style="font-size:12px">${esc(projectTitle)} · ${targetMemberName?`For: ${esc(targetMemberName)} · `:''}${esc(assignmentId)}</p><label>Upload file (optional)<input type="file" id="delivery-file" accept="*/*"></label><p class="tiny muted">Maximum file size: 50 MB. Uploads are stored privately.</p><label style="margin-top:14px">Google Drive / Dropbox / OneDrive link (optional)<input id="delivery-link" type="url" placeholder="https://drive.google.com/... or https://dropbox.com/..."></label><label style="margin-top:14px">Notes<textarea id="delivery-notes" rows="3" placeholder="Describe the work you completed..."></textarea></label><p class="form-message" id="delivery-error"></p><div class="modal-actions"><button type="button" class="btn ghost" id="delivery-cancel">Cancel</button><button class="btn primary" type="submit">Submit work</button></div></form></div>`;
   document.body.appendChild(backdrop);
   const close=()=>backdrop.remove();backdrop.querySelector('#delivery-close').onclick=backdrop.querySelector('#delivery-cancel').onclick=close;
