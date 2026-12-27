@@ -2101,7 +2101,7 @@ async function openDeliveryProjectGroup(projectId,projectCode,projectTitle,proje
    <td><strong>${escValue(memberName(sub.member_id))}</strong><small class="muted" style="display:block">${escValue(sub.member_id)}</small></td>
    <td>${escValue(formatDateTimeDisplay(sub.submitted_at))}</td>
    <td>${sub.file_path?`<button class="btn ghost" data-group-file="${escValue(sub.submission_id)}">Download</button>`:''} ${sub.external_url?`<a href="${escValue(sub.external_url)}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</td>
-   <td>${status(sub.status)}</td>
+   <td>${status(sub.status==='Approved'?'Completed':sub.status)}</td>
    <td>${canReview?`<div class="delivery-group-review-actions"><button class="btn primary" data-group-review="${escValue(sub.submission_id)}" data-choice="Approved">Approve</button><button class="btn ghost" data-group-review="${escValue(sub.submission_id)}" data-choice="Revision Requested">Revision</button><button class="btn danger" data-group-review="${escValue(sub.submission_id)}" data-choice="Rejected">Reject</button></div>`:escValue(sub.review_notes||'Reviewed')}</td>
    <td><button class="btn ghost" data-group-view="${escValue(sub.submission_id)}">View</button> <button class="btn danger" data-group-delete="${escValue(sub.submission_id)}">Delete</button></td>
   </tr>`;
@@ -2138,9 +2138,18 @@ async function openDeliveryProjectGroup(projectId,projectCode,projectTitle,proje
     else if(choice==='Revision Requested')assignmentPatch={delivery_status:'Pending',delivery_stage:'revision',status:'In Progress',delivered_at:null};
     else assignmentPatch={delivery_status:'Rejected',status:'Rejected'};
     const {error:assignmentUpdateError}=await supabase.from('assignments').update(assignmentPatch).eq('assignment_id',sub.assignment_id);
-    if(assignmentUpdateError){alert(`Review saved, but the assignment status could not be updated: ${assignmentUpdateError.message}`);close();await deliveries();return;}
+    if(assignmentUpdateError){alert(`Review saved, but the assignment status could not be updated: ${assignmentUpdateError.message}`);}
+    else{
+     const localAssignment=assignmentRows.find(a=>String(a.assignment_id)===String(sub.assignment_id));
+     if(localAssignment)Object.assign(localAssignment,assignmentPatch);
+    }
    }
-   close();await deliveries();return;
+   // Update the current project list in place. Keep the modal open for the next review.
+   Object.assign(sub,{status:choice,review_notes:note||null,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id});
+   const tbody=overlay.querySelector('tbody');
+   if(tbody)tbody.innerHTML=renderRows();
+   try{await deliveries();}catch(refreshError){console.warn('Delivery list refresh failed:',refreshError);}
+   return;
   }
   const deleteBtn=e.target.closest('[data-group-delete]');
   if(deleteBtn){
