@@ -1887,7 +1887,7 @@ async function records(){
    })).sort((a,b)=>String(projectName(a.key)).localeCompare(String(projectName(b.key))));
    const displayDate=raw=>raw?formatDateDisplay(raw):'—';
    return `<div class="table-wrap assignment-project-table-wrap"><table class="assignment-project-table">
-    <thead><tr><th>Project</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Delivery Options</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
+    <thead><tr><th>Project</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Delivery Options</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Action</th>':''}</tr></thead>
     <tbody>${grouped.map(group=>{
      const items=group.items,first=items[0],project=projects.find(p=>String(p.project_id)===String(first.project_id));
      const projectCode=project?.project_code||'—';
@@ -1902,13 +1902,11 @@ async function records(){
      const deliveredCount=items.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
      const groupStatus=allDelivered?'Delivered':inRevision?'In Revision':commonDeadline&&commonDeadline.getTime()<Date.now()?'Late Delivery':deliveredCount?'Partially Delivered':items.every(a=>a.delivery_status==='Rejected')?'Rejected':'Pending';
      const latestDelivery=items.map(a=>a.delivered_at).filter(Boolean).sort().at(-1)||null;
-     const submissions=items.filter(a=>a.submission_link).map(a=>({name:memberName(a.member_id),url:a.submission_link}));
      const countdown=allDelivered?'<span class="pill green">Completed</span>':!commonDeadline?'<span class="muted">Deadline not set</span>':(()=>{
       const remaining=commonDeadline.getTime()-Date.now();
       if(remaining<=0)return `<span class="pill red">${inRevision?'Revision Late':'Late Delivery'}</span>`;
       return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
      })();
-     const submissionCell=submissions.length?`<div class="assignment-submission-links">${submissions.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(', ')}</div>`:'—';
      const memberDeliveryCell=profile?.role==='admin'&&first.project_id?(()=>{
       const assignedCount=items.filter(a=>a.member_id).length;
       const deliveredMembers=items.filter(a=>a.member_id&&['Delivered','Approved'].includes(a.delivery_status)).length;
@@ -1927,7 +1925,7 @@ async function records(){
       <td>${countdown}</td>
       <td><span data-project-status="${esc(first.project_id||'')}">${status(groupStatus)}</span></td>
       <td>${esc(displayDate(latestDelivery))}</td>
-      ${profile?.role==='admin'?`<td>${submissionCell}</td><td>${actionCell}</td>`:''}
+      ${profile?.role==='admin'?`<td>${actionCell}</td>`:''}
      </tr>`;
     }).join('')}</tbody>
    </table></div>`;
