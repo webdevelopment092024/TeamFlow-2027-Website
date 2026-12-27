@@ -1435,6 +1435,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-worker-type-total{grid-column:1 / -1;width:50%;justify-self:center;text-align:center}
     .adv-worker-type-total input{text-align:center;font-weight:700}
     .adv-worker-object-footer{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:16px;margin-top:12px;padding:12px 14px;border-radius:10px;background:#eff6ff}
+    .adv-worker-object-footer.adv-worker-object-footer-total-only{grid-template-columns:1fr;justify-items:center}
+    .adv-worker-object-footer.adv-worker-object-footer-total-only>div{width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+
     .adv-worker-object-footer>div:last-child{text-align:center;display:flex;flex-direction:column;gap:4px}
     .adv-worker-object-footer input{background:#fff}
     .adv-worker-legacy-hint{padding:9px 11px;background:#fff7df;border-radius:8px;color:#92400e}
@@ -1631,9 +1634,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     });
     objectPayment=Number(objectPayment.toFixed(2));
     const totalPayment=Number((objectPayment+fixedPayment+bonusPayment).toFixed(2));
-    const objectsEl=card.querySelector('[data-worker-total-objects]');
     const assignedEls=card.querySelectorAll('[data-worker-assigned-total]');
-    if(objectsEl)objectsEl.value=String(totalObjects);
     assignedEls.forEach(el=>el.textContent=advMoney(totalPayment));
     card.dataset.calculatedAssigned=String(totalPayment);
     card.dataset.calculatedObjects=String(totalObjects);
@@ -1645,8 +1646,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     card.querySelectorAll('[data-worker-field]').forEach(input=>{
      fields[input.dataset.workerField]=input.value;
     });
-    const objectsInput=card.querySelector('[data-worker-total-objects]');
-    if(objectsInput)fields.total_objects=objectsInput.value;
     let breakdown={};
     try{breakdown=JSON.parse(card.dataset.breakdownJson||'{}');}catch(_){breakdown={};}
     const key=String(card.dataset.workerCard);
@@ -1694,7 +1693,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
        <label>Fixed Payment For Fixed Price Project (BDT)<input type="number" min="0" step="any" data-worker-field="fixed_payment_bdt" value="${liveFields.fixed_payment_bdt??saved.fixed_payment_bdt??''}" placeholder="Optional"></label>
        <label>Bonus Payment (BDT)<input type="number" min="0" step="any" data-worker-field="bonus_payment_bdt" value="${liveFields.bonus_payment_bdt??saved.bonus_payment_bdt??''}" placeholder="Optional"></label>
       </div>
-      <div class="adv-worker-object-footer"><label>Total Number of Objects<input type="number" readonly data-worker-total-objects value="${Number(liveFields.total_objects??saved.total_objects??workerObjectTypes.reduce((n,t)=>n+Number((saved[`type_${t.key}`]||{}).count??0),0))}"></label><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
+      <div class="adv-worker-object-footer adv-worker-object-footer-total-only"><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
      </div>`;
     }).join('');
     host.querySelectorAll('[data-worker-card]').forEach(card=>{
