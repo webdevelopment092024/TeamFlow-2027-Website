@@ -1995,6 +1995,73 @@ async function openForm(cfg,editRow=null){
    $('#modal').classList.remove('open');await records();
  };
 }
+async function openDeliveryProjectGroup(projectId,projectTitle,projectSubs,assignmentRows,members){
+ const memberName=id=>members?.find(m=>String(m.member_id)===String(id))?.full_name||id||'Member';
+ const escValue=v=>esc(v??'—');
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open';
+ overlay.style.zIndex='12200';
+ const renderRows=()=>projectSubs.map(sub=>{
+  const assignment=assignmentRows.find(a=>String(a.assignment_id)===String(sub.assignment_id));
+  const canReview=sub.status==='Pending Review'||sub.status==='Delivered';
+  return `<tr>
+   <td><strong>${escValue(memberName(sub.member_id))}</strong><small class="muted" style="display:block">${escValue(sub.member_id)}</small></td>
+   <td>${escValue(formatDateTimeDisplay(sub.submitted_at))}</td>
+   <td>${sub.file_path?`<button class="btn ghost" data-group-file="${escValue(sub.submission_id)}">Download</button>`:''} ${sub.external_url?`<a href="${escValue(sub.external_url)}" target="_blank" rel="noopener">Open link ↗</a>`:'—'}</td>
+   <td>${status(sub.status)}</td>
+   <td>${canReview?`<div class="delivery-group-review-actions"><button class="btn primary" data-group-review="${escValue(sub.submission_id)}" data-choice="Approved">Approve</button><button class="btn ghost" data-group-review="${escValue(sub.submission_id)}" data-choice="Revision Requested">Revision</button><button class="btn danger" data-group-review="${escValue(sub.submission_id)}" data-choice="Rejected">Reject</button></div>`:escValue(sub.review_notes||'Reviewed')}</td>
+   <td><button class="btn ghost" data-group-view="${escValue(sub.submission_id)}">View</button> <button class="btn danger" data-group-delete="${escValue(sub.submission_id)}">Delete</button></td>
+  </tr>`;
+ }).join('');
+ overlay.innerHTML=`<section class="modal delivery-project-group-modal" role="dialog" aria-modal="true">
+  <div class="modal-head"><div><h2>Project Delivery Details</h2><p class="muted">${esc(projectTitle)}</p></div><button type="button" class="btn ghost" data-group-close>✕</button></div>
+  <div class="delivery-project-group-summary"><div><span>Project ID</span><strong>${esc(projectId||'—')}</strong></div><div><span>Submissions</span><strong>${projectSubs.length}</strong></div><div><span>Members</span><strong>${new Set(projectSubs.map(x=>String(x.member_id))).size}</strong></div></div>
+  <div class="card-head"><h3>Member Deliveries</h3><span>${projectSubs.length} submissions</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Member</th><th>Submitted</th><th>Files / Link</th><th>Status</th><th>Review</th><th>Action</th></tr></thead><tbody>${renderRows()}</tbody></table></div>
+  <div class="modal-actions"><button type="button" class="btn ghost" data-group-close>Close</button></div>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-group-close]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ overlay.addEventListener('click',async e=>{
+  const reviewBtn=e.target.closest('[data-group-review]');
+  if(reviewBtn){
+   const submissionId=reviewBtn.dataset.groupReview,choice=reviewBtn.dataset.choice;
+   let note='';
+   if(choice!=='Approved'){note=prompt('Write feedback for the member (required):')||'';if(!note.trim())return alert('Please enter feedback.');}
+   reviewBtn.disabled=true;reviewBtn.textContent='Saving…';
+   const {error}=await supabase.from('delivery_submissions').update({status:choice,review_notes:note,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id}).eq('submission_id',submissionId);
+   if(error){alert(error.message);reviewBtn.disabled=false;reviewBtn.textContent=choice==='Approved'?'Approve':choice==='Rejected'?'Reject':'Revision';return;}
+   close();await deliveries();return;
+  }
+  const deleteBtn=e.target.closest('[data-group-delete]');
+  if(deleteBtn){
+   const sub=projectSubs.find(x=>String(x.submission_id)===String(deleteBtn.dataset.groupDelete));
+   if(!sub||!confirm('Delete this delivery submission? This cannot be undone.'))return;
+   const {error}=await supabase.from('delivery_submissions').delete().eq('submission_id',sub.submission_id);
+   if(error){alert(error.message);return;}
+   const {error:updateError}=await supabase.from('assignments').update({delivery_status:'Pending',delivered_at:null}).eq('assignment_id',sub.assignment_id);
+   if(updateError){alert('Submission deleted, but assignment status could not be reset: '+updateError.message);return;}
+   close();await deliveries();return;
+  }
+  const viewBtn=e.target.closest('[data-group-view]');
+  if(viewBtn){
+   const sub=projectSubs.find(x=>String(x.submission_id)===String(viewBtn.dataset.groupView));
+   if(sub){const assignment=assignmentRows.find(a=>String(a.assignment_id)===String(sub.assignment_id));openRecordView('Delivery Submission Details',sub,{project_name:projectTitle,member_name:memberName(sub.member_id),assignment_id:assignment?.assignment_id});}
+   return;
+  }
+  const fileBtn=e.target.closest('[data-group-file]');
+  if(fileBtn){
+   const sub=projectSubs.find(x=>String(x.submission_id)===String(fileBtn.dataset.groupFile));
+   if(!sub?.file_path)return;
+   const {data,error}=await supabase.storage.from('team-deliveries').createSignedUrl(sub.file_path,300);
+   if(error){alert(error.message);return;}
+   window.open(data.signedUrl,'_blank','noopener');
+  }
+ });
+}
+
 async function deliveries(){
   const isAdmin=profile.role==='admin';
   const {data:assignments,error:ae}=await supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(500);
@@ -2022,13 +2089,11 @@ async function deliveries(){
   const visibleAssignmentIds=new Set(visibleAssignments.map(a=>a.assignment_id));
   const visibleSubs=(subs||[]).filter(x=>visibleAssignmentIds.has(x.assignment_id));
   const counts={total:visibleAssignments.length,submitted:visibleAssignments.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length,approved:visibleAssignments.filter(a=>a.delivery_status==='Approved').length};
-  $('#page-content').innerHTML=`${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>My assigned work</h3><span>${ownAssignments.length} assignments</span></div>${ownAssignments.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Assignment</th><th>Due date</th><th>Delivery status</th><th>Action</th></tr></thead><tbody>${ownAssignments.map(a=>{const sub=latestByAssignment.get(a.assignment_id);return `<tr><td>${esc(projectName(a.project_id))}</td><td>${esc(a.assignment_id)}</td><td>${esc(formatDateDisplay(a.due_date))}</td><td>${status(sub?.status||a.delivery_status||'Pending')}</td><td><button class="btn ghost" data-admin-assignment-view="${esc(a.assignment_id)}">View</button> <button class="btn primary" data-admin-submit="${esc(a.assignment_id)}">${sub?'Submit another version':'Submit delivery'}</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">${profile.member_id?'No assignments are linked to your member profile yet.':'Your Admin login is not linked to a Team Member profile. Add/link your Admin account to your Team Member record, then assign work to that member.'}</div>`}</div><div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Member</th><th>Submitted</th><th>Files / Link</th><th>Status</th><th>Review</th><th>Action</th></tr></thead><tbody>${visibleSubs.map(x=>`<tr><td>${esc(projectName(visibleAssignments.find(a=>a.assignment_id===x.assignment_id)?.project_id))}</td><td>${esc(memberName(x.member_id))}</td><td>${esc(formatDateTimeDisplay(x.submitted_at))}</td><td>${x.file_path?`<button class="btn ghost" data-file="${esc(x.submission_id)}">Download file</button>`:''} ${x.external_url?`<a href="${esc(x.external_url)}" target="_blank" rel="noopener">Open link ↗</a>`:''}</td><td>${status(x.status)}</td><td>${x.status==='Pending Review'||x.status==='Delivered'?`<button class="btn primary" data-review="${esc(x.submission_id)}" data-choice="Approved">Approve</button> <button class="btn ghost" data-review="${esc(x.submission_id)}" data-choice="Revision Requested">Request revision</button> <button class="btn danger" data-review="${esc(x.submission_id)}" data-choice="Rejected">Reject</button>`:esc(x.review_notes||'Reviewed')}</td><td><button class="btn ghost" data-view-submission="${esc(x.submission_id)}">View</button> <button class="btn danger" data-delete-submission="${esc(x.submission_id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No submissions for this project yet. Member assignments will appear here when they submit their work.</div>'}</div>`;
+  $('#page-content').innerHTML=`${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap"><table class="delivery-project-summary-table"><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><strong>${esc(title)}</strong></td><td class="delivery-project-members" title="${esc(names.join(', '))}">${esc(names.join(', '))}</td><td><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td>${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No submissions for this project yet. Member assignments will appear here when they submit their work.</div>'}</div>`;
    startAssignmentCountdowns();
-  document.querySelectorAll('[data-assignment-view]').forEach(b=>{b.onclick=()=>{const row=mine.find(a=>String(a.assignment_id)===String(b.dataset.assignmentView));if(row)openRecordView('My Project Assignment',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-admin-assignment-view]').forEach(b=>{b.onclick=()=>{const row=ownAssignments.find(a=>String(a.assignment_id)===String(b.dataset.adminAssignmentView));if(row)openRecordView('Assignment Details',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-view-submission]').forEach(b=>{b.onclick=()=>{const row=visibleSubs.find(x=>String(x.submission_id)===String(b.dataset.viewSubmission));if(row){const a=visibleAssignments.find(x=>x.assignment_id===row.assignment_id);openRecordView('Delivery Submission Details',row,{project_name:projectName(a?.project_id),member_name:memberName(row.member_id)});}};});document.querySelectorAll('[data-admin-submit]').forEach(b=>b.onclick=()=>{const a=ownAssignments.find(x=>x.assignment_id===b.dataset.adminSubmit);if(a)memberSubmit(a.assignment_id,projectName(a.project_id));});
-  document.querySelectorAll('[data-delete-submission]').forEach(b=>b.onclick=async()=>{const sub=visibleSubs.find(x=>x.submission_id===b.dataset.deleteSubmission);if(!sub||!confirm('Delete this delivery submission? This cannot be undone.'))return;const {error}=await supabase.from('delivery_submissions').delete().eq('submission_id',sub.submission_id);if(error)return alert(error.message);const {error:updateError}=await supabase.from('assignments').update({delivery_status:'Pending',delivered_at:null}).eq('assignment_id',sub.assignment_id);if(updateError)return alert('Submission deleted, but assignment status could not be reset: '+updateError.message);await deliveries();});
-  document.querySelectorAll('[data-file]').forEach(b=>b.onclick=async()=>{const x=visibleSubs.find(s=>s.submission_id===b.dataset.file);if(!x?.file_path)return;const {data,error}=await supabase.storage.from('team-deliveries').createSignedUrl(x.file_path,300);if(error){alert(error.message);return;}window.open(data.signedUrl,'_blank','noopener');});
-  document.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{const id=b.dataset.review,choice=b.dataset.choice;let note='';if(choice!=='Approved'){note=prompt('Write feedback for the member (required):')||'';if(!note.trim())return alert('Please enter feedback.');}const {error}=await supabase.from('delivery_submissions').update({status:choice,review_notes:note,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id}).eq('submission_id',id);if(error)return alert(error.message);await deliveries();});
+  document.querySelectorAll('[data-assignment-view]').forEach(b=>{b.onclick=()=>{const row=mine.find(a=>String(a.assignment_id)===String(b.dataset.assignmentView));if(row)openRecordView('My Project Assignment',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-admin-assignment-view]').forEach(b=>{b.onclick=()=>{const row=ownAssignments.find(a=>String(a.assignment_id)===String(b.dataset.adminAssignmentView));if(row)openRecordView('Assignment Details',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-manage-delivery-project]').forEach(b=>b.onclick=()=>{const pid=String(b.dataset.manageDeliveryProject);const groupSubs=visibleSubs.filter(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));return String(a?.project_id||`unlinked-${sub.assignment_id}`)===pid;});const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===pid)?.project_id)||'Unlinked project';openDeliveryProjectGroup(pid.startsWith('unlinked-')?'—':pid,title,groupSubs,visibleAssignments,members);});
 }
+
 async function memberSubmit(assignmentId,projectTitle,targetAssignment=null,targetMemberName=''){
   const a=targetAssignment||window.__deliveryAssignments?.find(x=>x.assignment_id===assignmentId);
   const target=a&&String(a.assignment_id)===String(assignmentId)?a:null;
