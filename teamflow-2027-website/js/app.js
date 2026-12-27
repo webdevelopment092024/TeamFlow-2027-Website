@@ -1872,8 +1872,17 @@ function assignmentDeadline(a){
  return d;
 }
 function assignmentHasDelivered(a,latestSubmission=null){
- if(['Delivered','Approved'].includes(String(a?.delivery_status||'')))return true;
- return ['Delivered','Approved','Completed','Pending Review'].includes(String(latestSubmission?.status||''));
+ const statusValue=String(a?.delivery_status||'');
+ const submissionStatus=String(latestSubmission?.status||'');
+ // When moved to Revision, earlier Delivered/Approved submissions are historical.
+ // Only a fresh Pending Review submission or a new assignment-level Delivered/Approved
+ // state should pause the new revision countdown.
+ if(String(a?.delivery_stage||'').toLowerCase()==='revision'){
+  if(['Delivered','Approved'].includes(statusValue))return true;
+  return submissionStatus==='Pending Review';
+ }
+ if(['Delivered','Approved'].includes(statusValue))return true;
+ return ['Delivered','Approved','Completed','Pending Review'].includes(submissionStatus);
 }
 function assignmentIsLate(a,latestSubmission=null,now=Date.now()){
  if(assignmentHasDelivered(a,latestSubmission))return false;
@@ -1958,7 +1967,48 @@ async function promptAssignmentDeadline(projectId,groupRows,phase='delivery'){
  if(Number.isNaN(parsed.getTime())){alert('Please enter a valid date and time.');return;}
  if(await setAssignmentDeadline(projectId,parsed.toISOString(),phase))await records();
 }
-async function markAssignmentRevision(projectId){
+async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows){
+ const rows=(groupRows||[]).filter(a=>a.member_id);
+ if(!rows.length){alert('No assigned members were found for this project.');return;}
+ const current=rows.map(a=>a.revision_deadline_at||a.delivery_deadline_at||a.due_date).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b)[0];
+ const defaultDate=current&&current.getTime()>Date.now()?current:new Date(Date.now()+24*60*60*1000);
+ const local=new Date(defaultDate.getTime()-defaultDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open task-board-revision-backdrop';
+ overlay.style.zIndex='12500';
+ overlay.innerHTML=`<section class="modal task-board-revision-modal" role="dialog" aria-modal="true" aria-labelledby="task-board-revision-title">
+  <header><div><span class="task-board-revision-eyebrow">PROJECT DELIVERY</span><h2 id="task-board-revision-title">Move Project to Revision?</h2><p>${esc(projectTitle||projectId)}</p></div><button type="button" class="btn ghost" data-revision-close aria-label="Close">✕</button></header>
+  <div class="task-board-revision-summary"><div><span>Assigned members</span><strong>${rows.length}</strong></div><div><span>Revision deadline</span><strong>Shared for all members</strong></div></div>
+  <form class="task-board-revision-form">
+   <label>Revision delivery deadline <span>*</span><input type="datetime-local" name="revision_deadline" value="${local}" required></label>
+   <div class="task-board-revision-hint">All assigned members will receive the same new revision countdown. Their previous submission history will remain saved.</div>
+   <p class="task-board-revision-error" hidden></p>
+   <footer><button type="button" class="btn ghost" data-revision-close>Cancel</button><button type="submit" class="btn primary">Confirm In Revision</button></footer>
+  </form>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+ const onKey=e=>{if(e.key==='Escape')close();};
+ overlay.querySelectorAll('[data-revision-close]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ document.addEventListener('keydown',onKey);
+ overlay.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),error=form.querySelector('.task-board-revision-error');
+  const value=form.elements.revision_deadline.value,parsed=new Date(value);
+  error.hidden=true;
+  if(!value||Number.isNaN(parsed.getTime())||parsed.getTime()<=Date.now()){
+   error.textContent='Please choose a future revision deadline.';
+   error.hidden=false;return;
+  }
+  button.disabled=true;button.textContent='Saving…';
+  const saved=await setAssignmentDeadline(projectId,parsed.toISOString(),'revision');
+  if(saved){close();await records();}
+  else{button.disabled=false;button.textContent='Confirm In Revision';error.textContent='Could not update the revision deadline. Please check the connection and try again.';error.hidden=false;}
+ });
+}
+
+function markAssignmentRevision(projectId){
  const defaultDate=new Date(Date.now()+24*60*60*1000);
  const local=new Date(defaultDate.getTime()-defaultDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
  const value=prompt('Set the shared revision deadline (YYYY-MM-DDTHH:MM) for all members on this project:',local);
@@ -2597,7 +2647,8 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button>${!isClearedProjectStatus(p.status)?`<button class="btn warning" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}">In Revision</button>`:''}<button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2640,6 +2691,15 @@ async function records(){
    if(!groupRows.length){alert('No assigned member records were found for this project.');return;}
    openProjectMemberDeliveryManager(p.project_id||key,p.project_name||projectName(key),groupRows,memberName,id=>members.find(m=>String(m.member_id)===String(id))||null);
   });
+  document.querySelectorAll('[data-task-project-revision]').forEach(b=>b.onclick=()=>{
+   const key=String(b.dataset.taskProjectRevision);
+   const p=memberAssignedProjects.find(x=>[x.project_id,x.project_code,x.id].some(v=>String(v||'')===key));
+   if(!p||isClearedProjectStatus(p.status))return;
+   const refs=new Set([p.project_id,p.project_code,p.id].filter(Boolean).map(String));
+   const groupRows=(assignments||[]).filter(a=>refs.has(String(a.project_id||''))&&a.member_id);
+   const canonicalProjectId=groupRows[0]?.project_id||p.project_id||key;
+   openTaskBoardRevisionModal(canonicalProjectId,p.project_name||projectName(key),groupRows);
+  });
   document.querySelectorAll('[data-task-project-delete]').forEach(b=>b.onclick=()=>{
    const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectDelete));
    const key=p?.id||b.dataset.taskProjectDelete;
@@ -2651,7 +2711,7 @@ async function records(){
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
  const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
  if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
- $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}};
+ const pageSearch=$('#search');if(pageSearch)pageSearch.oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}};
  if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
