@@ -104,7 +104,7 @@ function enhanceDateInputs(root=document){
 const dateOnlyFields=new Set(['start_date','end_date','assigned_date','due_date','delivered_at','work_date','payment_date','fund_clearance_date','withdrawing_date','join_date']);
 const dateTimeFields=new Set(['created_at','updated_at','submitted_at','reviewed_at']);
 function formatFieldValue(key,value){if(dateTimeFields.has(key))return formatDateTimeDisplay(value);if(dateOnlyFields.has(key))return formatDateDisplay(value);return value;}
-function status(v){let c=['completed','paid','approved','done','active','delivered'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid','partially delivered','in revision'].includes(String(v||'').toLowerCase())?'amber':['overdue','late delivery','revision late','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
+function status(v){let c=['completed','paid','approved','done','active','delivered'].includes(String(v||'').toLowerCase())?'green':['pending','in progress','assigned','review','partially paid','partially delivered','in revision'].includes(String(v||'').toLowerCase())?'amber':['overdue','late','late delivery','revision late','rejected','cancelled','blocked','unpaid'].includes(String(v||'').toLowerCase())?'red':'';return `<span class="pill ${c}">${esc(v||'—')}</span>`;}
 
 async function openRecordView(title,row,extra={}){
  const record={...(row||{}),...extra};
@@ -292,6 +292,7 @@ async function openRecordView(title,row,extra={}){
    const dueAmount=Math.max(0,Number((assignedAmount-paidAmount).toFixed(2)));
    const ownDeliveryState=!ownAssignment?'Not Assigned'
     :ownAssignment.delivery_status==='Approved'?'Completed'
+    :assignmentIsLate(ownAssignment)?'Late'
     :ownAssignment.delivery_stage==='revision'?'In Revision'
     :ownAssignment.delivery_status==='Delivered'?'Submitted · Awaiting Review'
     :ownAssignment.delivery_status||'Pending';
@@ -1851,7 +1852,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
 }
 
 function assignmentDeadline(a){
- const raw=a.delivery_stage==='revision'?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date);
+ const raw=a?.delivery_stage==='revision'?(a?.revision_deadline_at||a?.delivery_deadline_at):(a?.delivery_deadline_at||a?.due_date);
  if(!raw)return null;
  const d=new Date(raw);
  if(Number.isNaN(d.getTime()))return null;
@@ -1859,37 +1860,55 @@ function assignmentDeadline(a){
  if(/^\d{4}-\d{2}-\d{2}$/.test(String(raw)))d.setHours(23,59,59,999);
  return d;
 }
-function assignmentClockMarkup(a){
- const phase=String(a.delivery_stage||'delivery').toLowerCase();
- if(['Delivered','Approved'].includes(a.delivery_status))return '<span class="pill green">Delivered</span>';
+function assignmentHasDelivered(a,latestSubmission=null){
+ if(['Delivered','Approved'].includes(String(a?.delivery_status||'')))return true;
+ return ['Delivered','Approved','Completed','Pending Review'].includes(String(latestSubmission?.status||''));
+}
+function assignmentIsLate(a,latestSubmission=null,now=Date.now()){
+ if(assignmentHasDelivered(a,latestSubmission))return false;
+ const deadline=assignmentDeadline(a);
+ return !!deadline&&deadline.getTime()<=now;
+}
+function assignmentClockMarkup(a,latestSubmission=null){
+ const phase=String(a?.delivery_stage||'delivery').toLowerCase();
+ if(assignmentHasDelivered(a,latestSubmission)){
+  return latestSubmission?.status==='Pending Review'?'<span class="pill blue">Submitted · Awaiting Review</span>':'<span class="pill green">Delivered</span>';
+ }
  const deadline=assignmentDeadline(a);
  if(!deadline)return '<span class="muted">Deadline not set</span>';
- const left=deadline.getTime()-Date.now();
- if(phase==='revision'){
-  if(left<=0)return '<span class="pill red">Revision Late</span>';
-  return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="revision" data-assignment-id="${esc(a.assignment_id)}">Revision · --</span>`;
+ if(assignmentIsLate(a,latestSubmission)){
+  return `<span class="assignment-countdown assignment-countdown-expired pill red" data-expired="true">00:00:00</span>`;
  }
- if(left<=0)return '<span class="pill red">Late Delivery</span>';
- return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="delivery" data-assignment-id="${esc(a.assignment_id)}">--</span>`;
+ return `<span class="assignment-countdown" data-deadline="${deadline.getTime()}" data-phase="${phase==='revision'?'revision':'delivery'}" data-assignment-id="${esc(a?.assignment_id||'')}">${phase==='revision'?'Revision · ':''}--</span>`;
 }
 function startAssignmentCountdowns(){
  const render=()=>{
   document.querySelectorAll('[data-deadline]').forEach(el=>{
+   if(el.dataset.expired==='true')return;
    const end=Number(el.dataset.deadline),left=end-Date.now();
    if(!Number.isFinite(end))return;
    if(left<=0){
-    const phase=el.dataset.phase;
-    const expiredLabel=phase==='revision'?'Revision Late':'Late Delivery';
     const assignmentId=el.dataset.assignmentId;
     const projectGroup=el.dataset.projectGroup;
-    el.outerHTML=`<span class="pill red">${expiredLabel}</span>`;
+    el.dataset.expired='true';
+    el.classList.add('assignment-countdown-expired','pill','red');
+    el.textContent='00:00:00';
     if(assignmentId){
-     const statusCell=document.querySelector(`[data-assignment-status="${assignmentId}"]`);
-     if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
+     const statusCell=[...document.querySelectorAll('[data-member-delivery-status]')].find(x=>x.dataset.memberDeliveryStatus===assignmentId);
+     if(statusCell)statusCell.innerHTML='<span class="pill red">Late</span>';
+     const submitButton=[...document.querySelectorAll('[data-submit]')].find(x=>x.dataset.submit===assignmentId);
+     if(submitButton){
+      submitButton.disabled=true;
+      submitButton.classList.add('is-deadline-locked');
+      submitButton.title='Deadline passed. Contact the owner/admin to extend the deadline.';
+      submitButton.setAttribute('aria-disabled','true');
+     }
+     const lateNote=[...document.querySelectorAll('[data-deadline-lock-note]')].find(x=>x.dataset.deadlineLockNote===assignmentId);
+     if(lateNote)lateNote.hidden=false;
     }
     if(projectGroup){
      const statusCell=[...document.querySelectorAll('[data-project-status]')].find(x=>x.dataset.projectStatus===projectGroup);
-     if(statusCell)statusCell.innerHTML=`<span class="pill red">${expiredLabel}</span>`;
+     if(statusCell)statusCell.innerHTML='<span class="pill red">Late</span>';
     }
     return;
    }
@@ -2294,7 +2313,7 @@ function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,
   const displayName=getName(a.member_id);
   const phone=String(member?.phone||'').trim();
   const temporary=isTemporary(member);
-  const deliveryState=approved?'Completed':isDelivered?'Delivered':a.delivery_stage==='revision'?'In Revision':a.delivery_status||'Pending';
+  const deliveryState=approved?'Completed':assignmentIsLate(a)?'Late':isDelivered?'Delivered':a.delivery_stage==='revision'?'In Revision':a.delivery_status||'Pending';
   return `<div class="assignment-delivery-manager-row ${temporary?'is-temporary-member':''}">
    <div class="assignment-delivery-avatar">${esc(String(displayName||'M').trim().slice(0,1).toUpperCase())}</div>
    <div class="assignment-delivery-manager-person">
@@ -2409,12 +2428,19 @@ async function records(){
     String(a.full_name||'').localeCompare(String(b.full_name||''))
    );
  }
- let projects=[],members=[],assignments=[];
+ let projects=[],members=[],assignments=[],assignmentLatestSubmissions=new Map();
  if(page==='projects'||page==='assignments'){
    [projects,members,assignments]=await Promise.all([query('projects'),query('members'),query('assignments')]);
    if(page==='assignments'){
-    const {data:allAssignmentRows,error:allAssignmentRowsError}=await supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(10000);
+    const [{data:allAssignmentRows,error:allAssignmentRowsError},{data:assignmentSubmissions,error:assignmentSubmissionsError}]=await Promise.all([
+     supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(10000),
+     supabase.from('delivery_submissions').select('submission_id,assignment_id,status,submitted_at').order('submitted_at',{ascending:false}).limit(5000)
+    ]);
     if(allAssignmentRowsError)throw allAssignmentRowsError;
+    if(assignmentSubmissionsError)throw assignmentSubmissionsError;
+    for(const sub of (assignmentSubmissions||[])){
+     if(sub.assignment_id&&!assignmentLatestSubmissions.has(String(sub.assignment_id)))assignmentLatestSubmissions.set(String(sub.assignment_id),sub);
+    }
     assignments=allAssignmentRows||[];
     assignments=await hideUnconfirmedLegacyAutoAssignments(assignments);
     rows=assignments.slice();
@@ -2521,15 +2547,18 @@ async function records(){
      const assignedDates=items.map(a=>a.assigned_date).filter(Boolean).sort();
      const assignedDate=assignedDates[0]||null;
      const inRevision=items.some(a=>a.delivery_stage==='revision');
-     const deadlineValues=items.map(a=>inRevision?(a.revision_deadline_at||a.delivery_deadline_at):(a.delivery_deadline_at||a.due_date)).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b);
+     const latestFor=a=>assignmentLatestSubmissions.get(String(a.assignment_id||''))||null;
+     const deadlineValues=items.map(a=>assignmentDeadline(a)).filter(Boolean).sort((a,b)=>a-b);
      const commonDeadline=deadlineValues[0]||null;
-     const allDelivered=items.every(a=>['Delivered','Approved'].includes(a.delivery_status));
-     const deliveredCount=items.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
-     const groupStatus=allDelivered?'Delivered':inRevision?'In Revision':commonDeadline&&commonDeadline.getTime()<Date.now()?'Late Delivery':deliveredCount?'Partially Delivered':items.every(a=>a.delivery_status==='Rejected')?'Rejected':'Pending';
+     const allDelivered=items.every(a=>assignmentHasDelivered(a,latestFor(a)));
+     const deliveredCount=items.filter(a=>assignmentHasDelivered(a,latestFor(a))).length;
+     const lateCount=items.filter(a=>assignmentIsLate(a,latestFor(a))).length;
+     const isLate=!allDelivered&&lateCount>0;
+     const groupStatus=allDelivered?'Delivered':isLate?'Late':inRevision?'In Revision':deliveredCount?'Partially Delivered':items.every(a=>a.delivery_status==='Rejected')?'Rejected':'Pending';
      const latestDelivery=items.map(a=>a.delivered_at).filter(Boolean).sort().at(-1)||null;
-     const countdown=allDelivered?'<span class="pill green">Completed</span>':!commonDeadline?'<span class="muted">Deadline not set</span>':(()=>{
+     const countdown=allDelivered?'<span class="pill green">Completed</span>':!commonDeadline?'<span class="muted">Deadline not set</span>':isLate?'<span class="assignment-countdown assignment-countdown-expired pill red" data-expired="true">00:00:00</span>':(()=>{
       const remaining=commonDeadline.getTime()-Date.now();
-      if(remaining<=0)return `<span class="pill red">${inRevision?'Revision Late':'Late Delivery'}</span>`;
+      if(remaining<=0)return '<span class="assignment-countdown assignment-countdown-expired pill red" data-expired="true">00:00:00</span>';
       return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
      })();
      const memberDeliveryCell=profile?.role==='admin'&&first.project_id?(()=>{
@@ -3051,8 +3080,9 @@ async function deliveries(){
   const latestByAssignment=new Map();
   for(const sub of (subs||[])){if(!latestByAssignment.has(sub.assignment_id))latestByAssignment.set(sub.assignment_id,sub);}
   if(!isAdmin){
-    $('#page-content').innerHTML=`<div class="notice">Submit a file, a Google Drive/Dropbox link, or both. Your submission is visible to you and the administrator. Completed and cancelled projects are cleared from Deliveries; your submission history remains saved.</div><div class="grid" style="gap:14px">${mine.length?mine.map(a=>{const sub=latestByAssignment.get(a.assignment_id);return `<article class="card"><div class="card-head"><div><h3>${esc(projectName(a.project_id))}</h3><small class="muted">Assignment: ${esc(a.assignment_id)}</small></div>${status(sub?.status||a.delivery_status||'Pending')}</div><p class="muted" style="font-size:12px">Due: ${esc(a.delivery_stage==='revision'&&a.revision_deadline_at?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):a.due_date?formatDateDisplay(a.due_date):'Not set')}</p><p style="font-size:12px">${assignmentClockMarkup(a)}</p>${sub?`<p style="font-size:12px">Latest submission: ${formatDateTimeDisplay(sub.submitted_at)} · ${status(sub.status)}</p>${sub.review_notes?`<div class="notice">Admin feedback: ${esc(sub.review_notes)}</div>`:''}`:'<p class="muted" style="font-size:12px">No delivery submitted yet.</p>'}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-assignment-view="${esc(a.assignment_id)}">View</button><button class="btn primary" data-submit="${esc(a.assignment_id)}">${sub?'Submit another version':'Submit delivery'}</button></div></article>`}).join(''):'<div class="card empty">No active projects are assigned to your account. Completed and cancelled projects have been cleared from Deliveries; their history remains saved.</div>'}</div>`;
-    document.querySelectorAll('[data-submit]').forEach(b=>b.onclick=()=>memberSubmit(b.dataset.submit,projectName(mine.find(a=>a.assignment_id===b.dataset.submit)?.project_id)));
+    $('#page-content').innerHTML=`<div class="notice">Submit a file, a Google Drive/Dropbox link, or both. Your submission is visible to you and the administrator. When the deadline expires, the countdown stays at 00:00:00, the status changes to Late, and the delivery button remains visible but disabled. Completed and cancelled projects are cleared from Deliveries; your submission history remains saved.</div><div class="grid" style="gap:14px">${mine.length?mine.map(a=>{const sub=latestByAssignment.get(a.assignment_id);const late=assignmentIsLate(a,sub);const displayStatus=late?'Late':sub?.status||a.delivery_status||'Pending';return `<article class="card"><div class="card-head"><div><h3>${esc(projectName(a.project_id))}</h3><small class="muted">Assignment: ${esc(a.assignment_id)}</small></div><span data-member-delivery-status="${esc(a.assignment_id)}">${status(displayStatus)}</span></div><p class="muted" style="font-size:12px">Due: ${esc(a.delivery_stage==='revision'&&a.revision_deadline_at?formatDateTimeDisplay(a.revision_deadline_at):a.delivery_deadline_at?formatDateTimeDisplay(a.delivery_deadline_at):a.due_date?formatDateDisplay(a.due_date):'Not set')}</p><p style="font-size:12px">${assignmentClockMarkup(a,sub)}</p>${sub?`<p style="font-size:12px">Latest submission: ${formatDateTimeDisplay(sub.submitted_at)} · ${status(sub.status)}</p>${sub.review_notes?`<div class="notice">Admin feedback: ${esc(sub.review_notes)}</div>`:''}`:'<p class="muted" style="font-size:12px">No delivery submitted yet.</p>'}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-assignment-view="${esc(a.assignment_id)}">View</button><button class="btn primary ${late?'is-deadline-locked':''}" data-submit="${esc(a.assignment_id)}" ${late?'disabled aria-disabled="true" title="Deadline passed. Contact the owner/admin to extend the deadline."':''}>${sub?'Submit another version':'Submit delivery'}</button></div><p class="deadline-lock-note" data-deadline-lock-note="${esc(a.assignment_id)}" ${late?'':'hidden'}>Deadline passed. Delivery is locked. Contact the owner/admin if an extension is needed.</p></article>`}).join(''):'<div class="card empty">No active projects are assigned to your account. Completed and cancelled projects have been cleared from Deliveries; their history remains saved.</div>'}</div>`;
+    document.querySelectorAll('[data-submit]').forEach(b=>b.onclick=()=>{if(!b.disabled)memberSubmit(b.dataset.submit,projectName(mine.find(a=>a.assignment_id===b.dataset.submit)?.project_id));});
+    startAssignmentCountdowns();
     return;
   }
   const selectedProject=isAdmin?new URLSearchParams(location.search).get('project'):null;
@@ -3068,19 +3098,29 @@ async function deliveries(){
 }
 
 async function memberSubmit(assignmentId,projectTitle,targetAssignment=null,targetMemberName=''){
-  const a=targetAssignment||window.__deliveryAssignments?.find(x=>x.assignment_id===assignmentId);
-  const target=a&&String(a.assignment_id)===String(assignmentId)?a:null;
-  let projectRef=target?.project_id;
-  if(!projectRef){
-   const {data:assignmentRef,error:assignmentRefError}=await supabase.from('assignments').select('project_id').eq('assignment_id',assignmentId).maybeSingle();
-   if(assignmentRefError){alert(assignmentRefError.message);return;}
-   projectRef=assignmentRef?.project_id;
+  const cached=targetAssignment||window.__deliveryAssignments?.find(x=>String(x.assignment_id)===String(assignmentId));
+  const {data:freshAssignment,error:freshAssignmentError}=await supabase.from('assignments')
+   .select('assignment_id,project_id,delivery_stage,delivery_deadline_at,revision_deadline_at,due_date,delivery_status')
+   .eq('assignment_id',assignmentId).maybeSingle();
+  if(freshAssignmentError){alert(freshAssignmentError.message);return;}
+  if(!freshAssignment){alert('This assignment could not be found. Refresh the page and try again.');return;}
+  const target={...(cached||{}),...freshAssignment};
+  const projectRef=target.project_id;
+  if(profile?.role!=='admin'){
+   const {data:latestSubmissionRows,error:latestSubmissionError}=await supabase.from('delivery_submissions')
+    .select('status,submitted_at').eq('assignment_id',assignmentId).order('submitted_at',{ascending:false}).limit(1);
+   if(latestSubmissionError){alert(latestSubmissionError.message);return;}
+   const latestSubmission=(latestSubmissionRows||[])[0]||null;
+   if(assignmentIsLate(target,latestSubmission)){
+    alert('The delivery deadline has passed. New submissions are locked. Contact the owner/admin to extend the deadline.');
+    return;
+   }
   }
   if(projectRef){
    const {data:projectRefRow,error:projectRefError}=await supabase.from('projects').select('status').eq('project_id',projectRef).maybeSingle();
    if(projectRefError){alert(projectRefError.message);return;}
-   if(String(projectRefRow?.status||'').toLowerCase()==='cancelled'){
-    alert('This project has been cancelled. New delivery submissions are disabled.');
+   if(isClearedProjectStatus(projectRefRow?.status)){
+    alert('This project is Completed or Cancelled. New delivery submissions are disabled.');
     return;
    }
   }
