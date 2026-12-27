@@ -1949,7 +1949,7 @@ async function setAssignmentDeadline(projectId,deadline,phase='delivery'){
  let patch;
  if(phase==='revision'){
   const nextRevision=Math.max(0,...groupRows.map(x=>Number(x.revision_count||0)))+1;
-  patch={delivery_stage:'revision',revision_deadline_at:deadline,delivery_status:'Pending',delivered_at:null,revision_count:nextRevision};
+  patch={delivery_stage:'revision',revision_deadline_at:deadline,delivery_status:'Pending',status:'In Progress',delivered_at:null,revision_count:nextRevision};
  }else{
   patch={delivery_stage:'delivery',delivery_deadline_at:deadline,revision_deadline_at:null};
  }
@@ -1967,7 +1967,7 @@ async function promptAssignmentDeadline(projectId,groupRows,phase='delivery'){
  if(Number.isNaN(parsed.getTime())){alert('Please enter a valid date and time.');return;}
  if(await setAssignmentDeadline(projectId,parsed.toISOString(),phase))await records();
 }
-async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows){
+async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows,projectRow=null){
  const rows=(groupRows||[]).filter(a=>a.member_id);
  if(!rows.length){alert('No assigned members were found for this project.');return;}
  const current=rows.map(a=>a.revision_deadline_at||a.delivery_deadline_at||a.due_date).filter(Boolean).map(v=>new Date(v)).filter(d=>!Number.isNaN(d.getTime())).sort((a,b)=>a-b)[0];
@@ -1981,7 +1981,7 @@ async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows){
   <div class="task-board-revision-summary"><div><span>Assigned members</span><strong>${rows.length}</strong></div><div><span>Revision deadline</span><strong>Shared for all members</strong></div></div>
   <form class="task-board-revision-form">
    <label>Revision delivery deadline <span>*</span><input type="datetime-local" name="revision_deadline" value="${local}" required></label>
-   <div class="task-board-revision-hint">All assigned members will receive the same new revision countdown. Their previous submission history will remain saved.</div>
+   <div class="task-board-revision-hint">All assigned members will receive the same new revision countdown. Their previous submission history will remain saved.${projectRow&&isClearedProjectStatus(projectRow.status)?' This project will return to Ongoing so it becomes visible again in Assignments and Deliveries.':''}</div>
    <p class="task-board-revision-error" hidden></p>
    <footer><button type="button" class="btn ghost" data-revision-close>Cancel</button><button type="submit" class="btn primary">Confirm In Revision</button></footer>
   </form>
@@ -2002,9 +2002,21 @@ async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows){
    error.hidden=false;return;
   }
   button.disabled=true;button.textContent='Saving…';
+  const previousProjectStatus=String(projectRow?.status||'');
+  const reopenProject=!!projectRow&&isClearedProjectStatus(previousProjectStatus);
+  if(reopenProject){
+   const {error:reopenError}=await supabase.from('projects').update({status:'Ongoing'}).eq('project_id',projectId);
+   if(reopenError){button.disabled=false;button.textContent='Confirm In Revision';error.textContent=`Could not reopen this project: ${reopenError.message}`;error.hidden=false;return;}
+  }
   const saved=await setAssignmentDeadline(projectId,parsed.toISOString(),'revision');
   if(saved){close();await records();}
-  else{button.disabled=false;button.textContent='Confirm In Revision';error.textContent='Could not update the revision deadline. Please check the connection and try again.';error.hidden=false;}
+  else{
+   if(reopenProject){
+    const {error:rollbackError}=await supabase.from('projects').update({status:previousProjectStatus}).eq('project_id',projectId);
+    if(rollbackError)console.error('Could not restore project status after revision update failed:',rollbackError);
+   }
+   button.disabled=false;button.textContent='Confirm In Revision';error.textContent='Could not update the revision deadline. Please check the connection and try again.';error.hidden=false;
+  }
  });
 }
 
@@ -2638,7 +2650,7 @@ async function records(){
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
  const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button>${!isClearedProjectStatus(p.status)?`<button class="btn warning" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}">In Revision</button>`:''}<button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+ $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}">In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2685,11 +2697,11 @@ async function records(){
   document.querySelectorAll('[data-task-project-revision]').forEach(b=>b.onclick=()=>{
    const key=String(b.dataset.taskProjectRevision);
    const p=memberAssignedProjects.find(x=>[x.project_id,x.project_code,x.id].some(v=>String(v||'')===key));
-   if(!p||isClearedProjectStatus(p.status))return;
+   if(!p)return;
    const refs=new Set([p.project_id,p.project_code,p.id].filter(Boolean).map(String));
    const groupRows=(assignments||[]).filter(a=>refs.has(String(a.project_id||''))&&a.member_id);
    const canonicalProjectId=groupRows[0]?.project_id||p.project_id||key;
-   openTaskBoardRevisionModal(canonicalProjectId,p.project_name||projectName(key),groupRows);
+   openTaskBoardRevisionModal(canonicalProjectId,p.project_name||projectName(key),groupRows,p);
   });
   document.querySelectorAll('[data-task-project-delete]').forEach(b=>b.onclick=()=>{
    const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectDelete));
