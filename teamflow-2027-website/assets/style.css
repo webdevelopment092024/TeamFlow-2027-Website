@@ -671,3 +671,136 @@
 .assignment-delivery-manage>.btn{
   margin:0;
 }
+
+/* Temporary Member contact details and editor inside Manage Member Deliveries */
+.assignment-delivery-manager-row{
+  grid-template-columns:34px minmax(0,1fr) auto minmax(150px,auto);
+}
+.assignment-delivery-manager-person .assignment-temporary-phone{
+  color:#3f6fbd;
+  font-size:10px;
+  font-weight:650;
+}
+.assignment-delivery-manager-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:6px;
+  min-width:0;
+}
+.assignment-delivery-manager-actions>.btn{
+  font-size:10px;
+  padding:7px 10px;
+  white-space:nowrap;
+}
+.assignment-delivery-manager-actions .assignment-temp-edit-button{
+  color:#315fc1;
+  background:#f0f5ff;
+  border:1px solid #dce8ff;
+}
+.assignment-temp-member-edit-backdrop{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+.assignment-temp-member-edit-modal{
+  width:min(470px,94vw);
+  max-height:90vh;
+  overflow:auto;
+  padding:23px 24px 19px;
+  border:1px solid #e7edf5;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 26px 85px rgba(15,23,42,.28);
+}
+.assignment-temp-member-edit-modal .modal-head{
+  margin-bottom:16px;
+  padding-bottom:13px;
+  border-bottom:1px solid #edf0f5;
+}
+.assignment-temp-member-edit-modal .modal-head h2{
+  margin:3px 0 0;
+  font-size:18px;
+}
+.assignment-temp-member-edit-modal .modal-head p{
+  margin:5px 0 0;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+.assignment-temp-member-edit-modal form{
+  display:grid;
+  gap:12px;
+}
+.assignment-temp-member-edit-modal form>label{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  color:var(--text);
+  font-size:11px;
+  font-weight:650;
+}
+.assignment-temp-member-edit-modal input{
+  width:100%;
+  min-width:0;
+}
+.assignment-temp-member-edit-modal .assignment-temp-member-help{
+  margin:0;
+  padding:10px 11px;
+  border:1px solid #e2ebf8;
+  border-radius:9px;
+  background:#f5f8fd;
+  color:#526987;
+  font-size:10px;
+  line-height:1.55;
+}
+.assignment-temp-member-error{
+  margin:0;
+  padding:10px 11px;
+  border-radius:9px;
+  border:1px solid #fecdd3;
+  background:#fff1f2;
+  color:#9f1239;
+  font-size:11px;
+  line-height:1.45;
+}
+.assignment-temp-member-edit-modal .modal-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin-top:5px;
+  padding-top:13px;
+  border-top:1px solid #edf0f5;
+}
+@media(max-width:640px){
+ .assignment-delivery-manager-row{
+  grid-template-columns:30px minmax(0,1fr) auto;
+  gap:8px;
+ }
+ .assignment-delivery-manager-actions{
+  grid-column:2/-1;
+  justify-content:flex-start;
+  padding-left:0;
+ }
+ .assignment-delivery-manager-status{
+  grid-column:3;
+  grid-row:1;
+ }
+ .assignment-temp-member-edit-modal{
+  width:96vw;
+  padding:17px;
+ }
+ .assignment-temp-member-edit-modal .modal-actions{
+  flex-direction:column-reverse;
+ }
+ .assignment-temp-member-edit-modal .modal-actions .btn{width:100%}
+}
+
+/* Make the assigned-member count more prominent in Delivery Options. */
+.assignment-delivery-manage-count strong{
+  font-size:14px !important;
+  font-weight:750;
+  line-height:1.35;
+  letter-spacing:.01em;
+}
