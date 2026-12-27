@@ -1463,3 +1463,152 @@ button.is-deadline-locked:disabled,
  .task-project-actions{gap:5px}
  .task-project-actions .btn{font-size:8.5px;padding:5px 4px}
 }
+
+/* Task Board: cell-level horizontal scrolling for long project and member names. */
+.task-project-register{
+ width:100%;
+ min-width:1200px;
+ table-layout:fixed;
+}
+.task-project-register th:nth-child(1),
+.task-project-register td:nth-child(1){width:330px;min-width:330px;max-width:330px}
+.task-project-register th:nth-child(2),
+.task-project-register td:nth-child(2){width:130px;min-width:130px}
+.task-project-register th:nth-child(3),
+.task-project-register td:nth-child(3){width:125px;min-width:125px}
+.task-project-register th:nth-child(4),
+.task-project-register td:nth-child(4){width:245px;min-width:245px;max-width:245px}
+.task-project-register th:nth-child(5),
+.task-project-register td:nth-child(5){width:160px;min-width:160px}
+.task-project-name-scroll,
+.task-project-member-names{
+ direction:ltr;
+ display:block;
+ width:100%;
+ max-width:100%;
+ overflow-x:auto;
+ overflow-y:hidden;
+ white-space:nowrap;
+ overscroll-behavior-x:contain;
+ scrollbar-width:thin;
+ scrollbar-color:#aeb8c6 #edf1f6;
+ padding-bottom:5px;
+ box-sizing:border-box;
+}
+.task-project-name-scroll strong{display:inline-block;white-space:nowrap;max-width:none}
+.task-project-member-names{font-size:11px;line-height:1.45}
+.task-project-name-scroll::-webkit-scrollbar,
+.task-project-member-names::-webkit-scrollbar{height:6px}
+.task-project-name-scroll::-webkit-scrollbar-track,
+.task-project-member-names::-webkit-scrollbar-track{background:#edf1f6;border-radius:99px}
+.task-project-name-scroll::-webkit-scrollbar-thumb,
+.task-project-member-names::-webkit-scrollbar-thumb{background:#aeb8c6;border-radius:99px}
+.task-project-actions .btn[data-task-project-delete]{grid-column:1/-1}
+.task-project-actions .btn.warning{
+ background:#fff7e7;
+ border:1px solid #f4dfad;
+ color:#986515;
+}
+.task-board-revision-backdrop{display:flex;align-items:center;justify-content:center;padding:18px}
+.task-board-revision-modal{
+ width:min(560px,95vw);
+ max-height:90vh;
+ overflow:auto;
+ padding:0;
+ border:1px solid #e4eaf2;
+ border-radius:16px;
+ background:#fff;
+ box-shadow:0 24px 80px rgba(16,30,55,.28);
+}
+.task-board-revision-modal>header{
+ display:flex;
+ align-items:flex-start;
+ justify-content:space-between;
+ gap:14px;
+ padding:21px 23px 17px;
+ border-bottom:1px solid #edf0f4;
+}
+.task-board-revision-eyebrow{
+ color:#a36f1d;
+ font-size:9px;
+ font-weight:850;
+ letter-spacing:.14em;
+}
+.task-board-revision-modal h2{
+ margin:6px 0 5px;
+ color:#263449;
+ font-size:19px;
+ font-weight:800;
+}
+.task-board-revision-modal header p{
+ margin:0;
+ color:#7d8999;
+ font-size:11px;
+ line-height:1.5;
+}
+.task-board-revision-summary{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:9px;
+ padding:15px 23px 0;
+}
+.task-board-revision-summary>div{
+ display:flex;
+ flex-direction:column;
+ gap:6px;
+ padding:11px 12px;
+ border:1px solid #e9edf3;
+ border-radius:9px;
+ background:#f8fafc;
+}
+.task-board-revision-summary span{color:#8a95a4;font-size:9px}
+.task-board-revision-summary strong{color:#34445a;font-size:11px}
+.task-board-revision-form{padding:17px 23px 21px}
+.task-board-revision-form label{
+ display:flex;
+ flex-direction:column;
+ gap:7px;
+ color:#4b596c;
+ font-size:11px;
+ font-weight:700;
+}
+.task-board-revision-form label span{color:#cf3d4a}
+.task-board-revision-form input{
+ width:100%;
+ min-height:42px;
+ box-sizing:border-box;
+}
+.task-board-revision-hint{
+ margin-top:11px;
+ padding:10px 12px;
+ border:1px solid #f0e2c4;
+ border-radius:8px;
+ background:#fffaf0;
+ color:#8b713f;
+ font-size:10px;
+ line-height:1.5;
+}
+.task-board-revision-error{
+ margin:10px 0 0;
+ color:#b42332;
+ font-size:11px;
+}
+.task-board-revision-form footer{
+ display:flex;
+ justify-content:flex-end;
+ gap:8px;
+ margin-top:18px;
+ padding-top:14px;
+ border-top:1px solid #edf0f4;
+}
+@media(max-width:700px){
+ .task-project-register{min-width:1150px}
+ .task-project-register th:nth-child(1),
+ .task-project-register td:nth-child(1){width:270px;min-width:270px;max-width:270px}
+ .task-project-register th:nth-child(4),
+ .task-project-register td:nth-child(4){width:210px;min-width:210px;max-width:210px}
+ .task-project-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .task-board-revision-modal>header{padding:16px}
+ .task-board-revision-summary{padding:12px 16px 0}
+ .task-board-revision-form{padding:15px 16px 17px}
+}
