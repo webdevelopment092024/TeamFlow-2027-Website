@@ -588,3 +588,66 @@
   justify-content:center;
   margin:0 auto;
 }
+
+/* In-place Delete Confirmation for Project Delivery Details */
+.delivery-group-delete-backdrop{
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ padding:18px;
+}
+.delivery-group-delete-modal{
+ width:min(480px,94vw);
+ max-height:88vh;
+ overflow:auto;
+ padding:24px 25px 20px;
+ border:1px solid #e8edf4;
+ border-radius:17px;
+ background:#fff;
+ box-shadow:0 26px 80px rgba(15,23,42,.28);
+}
+.delivery-group-delete-icon{
+ width:44px;height:44px;
+ display:grid;place-items:center;
+ margin-bottom:14px;
+ border-radius:13px;
+ background:#fff1f2;color:#cf4354;
+ font-size:22px;font-weight:850;
+}
+.delivery-group-delete-copy>span{
+ display:block;margin-bottom:6px;
+ color:#bd6570;font-size:9px;font-weight:850;letter-spacing:.14em;
+}
+.delivery-group-delete-copy h2{
+ margin:0;color:var(--text);font-size:18px;line-height:1.3;
+}
+.delivery-group-delete-copy p{
+ margin:10px 0 0;color:#536174;font-size:12px;line-height:1.6;
+}
+.delivery-group-delete-copy p strong{color:#273449;font-weight:750}
+.delivery-group-delete-copy small{
+ display:block;margin-top:10px;padding:9px 10px;
+ color:#526987;background:#f2f6fc;border:1px solid #e3ebf6;
+ border-radius:9px;font-size:10px;line-height:1.45;
+}
+.delivery-group-delete-modal .modal-actions{
+ display:flex;justify-content:flex-end;gap:9px;
+ padding-top:16px;margin-top:18px;border-top:1px solid #edf0f4;
+}
+.delivery-group-delete-modal [data-delete-sub-confirm]{
+ background:#d94859;color:#fff;border:1px solid #d94859;
+}
+.delivery-group-delete-modal [data-delete-sub-confirm]:hover{background:#bd3547}
+.delivery-group-delete-modal [data-delete-sub-confirm]:disabled{opacity:.6;cursor:wait}
+.delivery-group-delete-error{
+ padding:10px 11px;border:1px solid #fecdd3;border-radius:9px;
+ background:#fff1f2;color:#9f1239!important;font-size:11px!important;
+}
+.delivery-group-empty{
+ padding:22px 12px;text-align:center;color:var(--muted);font-size:12px;
+}
+@media(max-width:560px){
+ .delivery-group-delete-modal{width:96vw;padding:19px 17px 16px}
+ .delivery-group-delete-modal .modal-actions{flex-direction:column-reverse}
+ .delivery-group-delete-modal .modal-actions .btn{width:100%}
+}
