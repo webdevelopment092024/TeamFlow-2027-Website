@@ -309,3 +309,24 @@
  .related-link-row{grid-template-columns:minmax(0,1fr) auto}
  .assignment-related-link-view-list a{align-items:flex-start}
 }
+
+/* Individual delivery actions for each assigned member; Owner/Admin can submit on behalf. */
+.assignment-project-table{min-width:2150px}
+.assignment-project-table th:nth-child(1),.assignment-project-table td:nth-child(1){width:205px}
+.assignment-project-table th:nth-child(2),.assignment-project-table td:nth-child(2){width:125px}
+.assignment-project-table th:nth-child(3),.assignment-project-table td:nth-child(3){width:245px}
+.assignment-project-table th:nth-child(4),.assignment-project-table td:nth-child(4){width:230px}
+.assignment-project-table th:nth-child(5),.assignment-project-table td:nth-child(5){width:280px}
+.assignment-project-table th:nth-child(6),.assignment-project-table td:nth-child(6){width:115px}
+.assignment-project-table th:nth-child(7),.assignment-project-table td:nth-child(7){width:165px}
+.assignment-project-table th:nth-child(8),.assignment-project-table td:nth-child(8){width:140px}
+.assignment-project-table th:nth-child(9),.assignment-project-table td:nth-child(9){width:140px}
+.assignment-project-table th:nth-child(10),.assignment-project-table td:nth-child(10){width:115px}
+.assignment-project-table th:nth-child(11),.assignment-project-table td:nth-child(11){width:170px}
+.assignment-project-table th:nth-child(12),.assignment-project-table td:nth-child(12){width:200px}
+.assignment-member-delivery-list{display:grid;gap:7px;min-width:0}
+.assignment-member-delivery-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 8px;border:1px solid #e9eef5;border-radius:9px;background:#fbfdff;min-width:0}
+.assignment-member-delivery-person{display:flex;flex-direction:column;gap:3px;min-width:0}
+.assignment-member-delivery-person strong{font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.assignment-member-delivery-person small{font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.assignment-member-delivery-line .btn{font-size:10px;padding:7px 10px;white-space:nowrap}
