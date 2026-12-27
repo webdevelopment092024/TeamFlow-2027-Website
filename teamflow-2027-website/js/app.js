@@ -1804,7 +1804,7 @@ async function records(){
    })).sort((a,b)=>String(projectName(a.key)).localeCompare(String(projectName(b.key))));
    const displayDate=raw=>raw?formatDateDisplay(raw):'—';
    return `<div class="table-wrap assignment-project-table-wrap"><table class="assignment-project-table">
-    <thead><tr><th>Project</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Delivery Option (Owner/Admin)</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
+    <thead><tr><th>Project</th><th>Project Code</th><th>Assigned Members</th><th>Member IDs</th><th>Delivery Options</th><th>Assigned Date</th><th>Shared Deadline</th><th>Countdown</th><th>Delivery Status</th><th>Delivery Date</th>${profile?.role==='admin'?'<th>Submission</th><th>Action</th>':''}</tr></thead>
     <tbody>${grouped.map(group=>{
      const items=group.items,first=items[0],project=projects.find(p=>String(p.project_id)===String(first.project_id));
      const projectCode=project?.project_code||'—';
