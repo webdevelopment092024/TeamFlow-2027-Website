@@ -368,3 +368,33 @@
  .assignment-delivery-avatar{width:29px;height:29px}
  .assignment-delivery-manager-summary>div{padding:9px}
 }
+
+/* Deliveries page: compact project-level submission register */
+.delivery-project-summary-table{width:100%;min-width:980px;table-layout:fixed}
+.delivery-project-summary-table th:nth-child(1),.delivery-project-summary-table td:nth-child(1){width:24%}
+.delivery-project-summary-table th:nth-child(2),.delivery-project-summary-table td:nth-child(2){width:24%}
+.delivery-project-summary-table th:nth-child(3),.delivery-project-summary-table td:nth-child(3){width:12%}
+.delivery-project-summary-table th:nth-child(4),.delivery-project-summary-table td:nth-child(4){width:16%}
+.delivery-project-summary-table th:nth-child(5),.delivery-project-summary-table td:nth-child(5){width:15%}
+.delivery-project-summary-table th:nth-child(6),.delivery-project-summary-table td:nth-child(6){width:160px}
+.delivery-project-members{font-size:11px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
+.delivery-submission-count{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 6px;border-radius:8px;background:#edf3ff;color:#285cc2;font-weight:750;font-size:11px}
+.delivery-summary-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.delivery-summary-chips .pill{font-size:9px;padding:5px 7px;white-space:nowrap}
+.delivery-project-group-modal{width:min(1050px,95vw);max-height:90vh;overflow:auto;padding:22px 24px}
+.delivery-project-group-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.delivery-project-group-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+.delivery-project-group-summary span{font-size:10px;color:var(--muted)}
+.delivery-project-group-summary strong{font-size:13px;overflow-wrap:anywhere}
+.delivery-project-group-modal .card-head{margin:8px 0}
+.delivery-project-group-modal .table-wrap{max-height:54vh;overflow:auto}
+.delivery-project-group-modal table{min-width:850px}
+.delivery-project-group-modal td{vertical-align:middle}
+.delivery-group-review-actions{display:flex;gap:5px;flex-wrap:wrap;min-width:190px}
+.delivery-group-review-actions .btn{font-size:10px;padding:6px 8px;white-space:nowrap}
+.delivery-project-group-modal .modal-actions{margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}
+@media(max-width:640px){
+ .delivery-project-group-modal{width:96vw;padding:15px;max-height:92vh}
+ .delivery-project-group-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .delivery-group-review-actions{min-width:170px}
+}
