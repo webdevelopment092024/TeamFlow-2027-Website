@@ -1360,3 +1360,21 @@
  .assigned-project-load-note{margin:10px 14px 0}
  .assigned-project-details-footer{padding:11px 14px}
 }
+
+/* Visual cue for the member-specific, private project detail view. */
+.member-assigned-project-details-modal .assigned-project-eyebrow{
+ color:#278268;
+}
+.member-assigned-project-details-modal .member-own-payment-highlights>div{
+ border-color:#dfe9f5;
+ background:linear-gradient(145deg,#fff,#f4f8ff);
+}
+.member-assigned-project-details-modal .member-own-payment-highlights>div:first-child strong{
+ color:#245db8;
+}
+.member-assigned-project-details-modal .member-own-payment-highlights>div:nth-child(2) strong{
+ color:#16835d;
+}
+.member-assigned-project-details-modal .member-own-payment-highlights>div:nth-child(3) strong{
+ color:#b7791f;
+}
