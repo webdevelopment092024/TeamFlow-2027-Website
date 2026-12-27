@@ -75,7 +75,7 @@ async function openRecordView(title,row,extra={}){
  };
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop open';
- overlay.style.zIndex='12000';
+ overlay.style.zIndex='12400';
 
  if(page==='members'&&record.member_id&&record.full_name){
   const groupDefs=[
@@ -115,6 +115,67 @@ async function openRecordView(title,row,extra={}){
     image.src=photoUrl;image.style.display='block';
    }else if(loading)loading.textContent='Image unavailable';
   }
+  return;
+ }
+
+ if(title==='Delivery Submission Details'){
+  const submittedAt=record.submitted_at?formatDateTimeDisplay(record.submitted_at):'—';
+  const reviewedAt=record.reviewed_at?formatDateTimeDisplay(record.reviewed_at):'—';
+  const currentStatus=status(record.status||'Pending Review');
+  const hasFile=Boolean(record.file_path);
+  const hasLink=Boolean(record.external_url);
+  const modalMarkup=`<section class="modal delivery-submission-view-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-submission-view-title">
+   <div class="delivery-submission-view-head">
+    <div class="delivery-submission-view-icon">↗</div>
+    <div class="delivery-submission-view-heading">
+     <span>TEAM DELIVERY · SUBMISSION</span>
+     <h2 id="delivery-submission-view-title">Submission Details</h2>
+     <p>${esc(record.project_name||'Project')}</p>
+    </div>
+    <div class="delivery-submission-view-head-status">${currentStatus}</div>
+    <button type="button" class="btn ghost" data-view-close aria-label="Close">✕</button>
+   </div>
+   <div class="delivery-submission-view-summary">
+    <div><span>Submitted</span><strong>${esc(submittedAt)}</strong></div>
+    <div><span>Member</span><strong>${esc(record.member_name||record.member_id||'—')}</strong></div>
+    <div><span>Assignment ID</span><strong>${esc(record.assignment_id||'—')}</strong></div>
+   </div>
+   <div class="delivery-submission-view-section">
+    <div class="delivery-submission-section-title"><span class="delivery-submission-step">01</span><div><h3>Submitted Work</h3><p>Files and external references provided by the member.</p></div></div>
+    <div class="delivery-submission-assets">
+     ${hasFile?`<div class="delivery-submission-asset"><div class="delivery-submission-asset-icon">▣</div><div class="delivery-submission-asset-meta"><strong>${esc(record.file_name||'Uploaded file')}</strong><small>Uploaded attachment</small></div><button type="button" class="btn ghost" data-download-delivery-file>Download</button></div>`:''}
+     ${hasLink?`<a class="delivery-submission-asset delivery-submission-link" href="${esc(record.external_url)}" target="_blank" rel="noopener noreferrer"><div class="delivery-submission-asset-icon">↗</div><div class="delivery-submission-asset-meta"><strong>External Submission Link</strong><small>${esc(record.external_url)}</small></div><span class="delivery-submission-open">Open ↗</span></a>`:''}
+     ${!hasFile&&!hasLink?'<div class="delivery-submission-empty">No file or external link was attached.</div>':''}
+    </div>
+    ${record.notes?`<div class="delivery-submission-notes"><span>Member Note</span><p>${esc(record.notes)}</p></div>`:''}
+   </div>
+   <div class="delivery-submission-view-section">
+    <div class="delivery-submission-section-title"><span class="delivery-submission-step">02</span><div><h3>Review Information</h3><p>Administrator review result and feedback.</p></div></div>
+    <div class="delivery-submission-review-grid">
+     <div><span>Review Status</span><strong>${currentStatus}</strong></div>
+     <div><span>Reviewed At</span><strong>${esc(reviewedAt)}</strong></div>
+    </div>
+    ${record.review_notes?`<div class="delivery-submission-feedback"><span>Administrator Feedback</span><p>${esc(record.review_notes)}</p></div>`:'<div class="delivery-submission-no-feedback">No review feedback was added.</div>'}
+   </div>
+   <div class="delivery-submission-view-footer"><button type="button" class="btn ghost" data-view-close>Close</button></div>
+  </section>`;
+  overlay.innerHTML=modalMarkup;
+  document.body.appendChild(overlay);
+  const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  overlay.querySelectorAll('[data-view-close]').forEach(b=>b.addEventListener('click',close));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',onKey);
+  overlay.querySelector('[data-download-delivery-file]')?.addEventListener('click',async e=>{
+   const button=e.currentTarget,original=button.textContent;
+   button.disabled=true;button.textContent='Preparing…';
+   try{
+    const {data,error}=await supabase.storage.from('team-deliveries').createSignedUrl(String(record.file_path),300);
+    if(error)throw error;
+    const link=document.createElement('a');link.href=data.signedUrl;link.target='_blank';link.rel='noopener';link.click();
+   }catch(error){alert(error.message||'Could not prepare the download link.');}
+   finally{button.disabled=false;button.textContent=original;}
+  });
   return;
  }
 
