@@ -1722,7 +1722,7 @@ function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,
    <div class="assignment-delivery-manager-status">${status(deliveryState)}</div>
    <div class="assignment-delivery-manager-actions">
     ${temporary?`<button type="button" class="btn ghost assignment-temp-edit-button" data-edit-temp-member="${esc(a.member_id)}">Edit Details</button>`:''}
-    ${approved?'<span class="assignment-delivery-completed-label">Completed</span>':`<button type="button" class="btn ${isDelivered?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${isDelivered?'Resubmit':'Deliver'}</button>`}
+    ${approved?'':`<button type="button" class="btn ${isDelivered?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${isDelivered?'Resubmit':'Deliver'}</button>`}
    </div>
   </div>`;
  }).join('');
