@@ -1612,3 +1612,14 @@ button.is-deadline-locked:disabled,
  .task-board-revision-summary{padding:12px 16px 0}
  .task-board-revision-form{padding:15px 16px 17px}
 }
+
+/* Task Board: show active revision state and disable repeat revision actions. */
+.task-project-actions .btn.is-revision-active:disabled{
+ opacity:1;
+ cursor:not-allowed;
+ background:#fff7e6;
+ border:1px solid #f0d79b;
+ color:#936414;
+ box-shadow:none;
+ filter:none;
+}
