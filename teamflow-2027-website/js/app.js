@@ -1626,7 +1626,9 @@ async function confirmDeleteUnlinkedAssignment(assignmentId){
 function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,getMemberName){
  const getName=getMemberName||((id)=>id||'Member');
  const items=(assignmentRows||[]).filter(a=>a.member_id).slice().sort((a,b)=>String(getName(a.member_id)).localeCompare(String(getName(b.member_id))));
- const completed=items.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
+ const completed=items.filter(a=>a.delivery_status==='Approved').length;
+ const delivered=items.filter(a=>a.delivery_status==='Delivered').length;
+ const pending=items.filter(a=>!['Delivered','Approved'].includes(a.delivery_status)).length;
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop open';
  overlay.style.zIndex='12040';
@@ -1637,18 +1639,20 @@ function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,
   </div>
   <div class="assignment-delivery-manager-summary">
    <div><strong>${items.length}</strong><span>Assigned Members</span></div>
-   <div><strong>${completed}</strong><span>Delivered</span></div>
-   <div><strong>${Math.max(0,items.length-completed)}</strong><span>Pending</span></div>
+   <div><strong>${completed}</strong><span>Completed</span></div>
+   <div><strong>${delivered}</strong><span>Submitted · Awaiting Review</span></div>
   </div>
   <div class="assignment-delivery-manager-list">
    ${items.length?items.map(a=>{
-    const done=['Delivered','Approved'].includes(a.delivery_status);
+    const approved=a.delivery_status==='Approved';
+    const delivered=a.delivery_status==='Delivered';
     const member=getName(a.member_id);
+    const deliveryState=approved?'Completed':delivered?'Delivered':a.delivery_stage==='revision'?'In Revision':a.delivery_status||'Pending';
     return `<div class="assignment-delivery-manager-row">
      <div class="assignment-delivery-avatar">${esc(String(member||'M').trim().slice(0,1).toUpperCase())}</div>
      <div class="assignment-delivery-manager-person"><strong>${esc(member)}</strong><small>${esc(a.member_id)}</small></div>
-     <div class="assignment-delivery-manager-status">${status(done?'Delivered':a.delivery_status||'Pending')}</div>
-     <button type="button" class="btn ${done?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${done?'Resubmit':'Deliver'}</button>
+     <div class="assignment-delivery-manager-status">${status(deliveryState)}</div>
+     ${approved?'<span class="assignment-delivery-completed-label">Completed</span>':`<button type="button" class="btn ${delivered?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${delivered?'Resubmit':'Deliver'}</button>`}
     </div>`;
    }).join(''):'<div class="empty">No assigned members found.</div>'}
   </div>
@@ -1995,6 +1999,34 @@ async function openForm(cfg,editRow=null){
    $('#modal').classList.remove('open');await records();
  };
 }
+function openDeliveryReviewFeedbackModal(choice,memberLabel){
+ return new Promise(resolve=>{
+  const isRevision=choice==='Revision Requested';
+  const title=isRevision?'Request Revision':'Reject Delivery';
+  const action=isRevision?'Request Revision':'Reject Delivery';
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop open delivery-review-feedback-backdrop';
+  overlay.style.zIndex='12300';
+  overlay.innerHTML=`<section class="modal delivery-review-feedback-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-review-title">
+   <div class="delivery-review-feedback-head">
+    <div class="delivery-review-feedback-icon ${isRevision?'revision':'reject'}">${isRevision?'↻':'!'}</div>
+    <div class="delivery-review-feedback-heading"><span>${isRevision?'DELIVERY REVISION':'DELIVERY REVIEW'}</span><h2 id="delivery-review-title">${title}</h2><p>${esc(memberLabel||'Team member')}</p></div>
+    <button type="button" class="btn ghost" data-feedback-close aria-label="Close">✕</button>
+   </div>
+   <div class="delivery-review-feedback-callout ${isRevision?'revision':'reject'}"><strong>${isRevision?'The member will be asked to submit a revised version.':'This delivery will be marked as rejected.'}</strong><p>Feedback is optional. You may leave this field blank and continue.</p></div>
+   <label class="delivery-review-feedback-label" for="delivery-review-feedback-text">Feedback <span>Optional</span></label>
+   <textarea id="delivery-review-feedback-text" rows="4" maxlength="2000" placeholder="Write helpful feedback for the member (optional)…"></textarea>
+   <div class="delivery-review-feedback-footer"><button type="button" class="btn ghost" data-feedback-cancel>Cancel</button><button type="button" class="btn ${isRevision?'primary':'danger'}" data-feedback-confirm>${action}</button></div>
+  </section>`;
+  document.body.appendChild(overlay);
+  const finish=value=>{overlay.remove();resolve(value);};
+  overlay.querySelectorAll('[data-feedback-close],[data-feedback-cancel]').forEach(b=>b.addEventListener('click',()=>finish(null)));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)finish(null);});
+  overlay.querySelector('[data-feedback-confirm]').addEventListener('click',()=>finish(overlay.querySelector('#delivery-review-feedback-text').value.trim()));
+  overlay.querySelector('#delivery-review-feedback-text').focus();
+ });
+}
+
 async function openDeliveryProjectGroup(projectId,projectTitle,projectSubs,assignmentRows,members){
  const memberName=id=>members?.find(m=>String(m.member_id)===String(id))?.full_name||id||'Member';
  const escValue=v=>esc(v??'—');
@@ -2028,11 +2060,25 @@ async function openDeliveryProjectGroup(projectId,projectTitle,projectSubs,assig
   const reviewBtn=e.target.closest('[data-group-review]');
   if(reviewBtn){
    const submissionId=reviewBtn.dataset.groupReview,choice=reviewBtn.dataset.choice;
+   const sub=projectSubs.find(x=>String(x.submission_id)===String(submissionId));
+   const memberLabel=sub?`${memberName(sub.member_id)} · ${sub.member_id||''}`:'Team member';
    let note='';
-   if(choice!=='Approved'){note=prompt('Write feedback for the member (required):')||'';if(!note.trim())return alert('Please enter feedback.');}
+   if(choice!=='Approved'){
+    const feedback=await openDeliveryReviewFeedbackModal(choice,memberLabel);
+    if(feedback===null)return;
+    note=feedback;
+   }
    reviewBtn.disabled=true;reviewBtn.textContent='Saving…';
-   const {error}=await supabase.from('delivery_submissions').update({status:choice,review_notes:note,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id}).eq('submission_id',submissionId);
+   const {error}=await supabase.from('delivery_submissions').update({status:choice,review_notes:note||null,reviewed_at:new Date().toISOString(),reviewed_by:session.user.id}).eq('submission_id',submissionId);
    if(error){alert(error.message);reviewBtn.disabled=false;reviewBtn.textContent=choice==='Approved'?'Approve':choice==='Rejected'?'Reject':'Revision';return;}
+   if(sub?.assignment_id){
+    let assignmentPatch;
+    if(choice==='Approved')assignmentPatch={delivery_status:'Approved',status:'Approved'};
+    else if(choice==='Revision Requested')assignmentPatch={delivery_status:'Pending',delivery_stage:'revision',status:'In Progress',delivered_at:null};
+    else assignmentPatch={delivery_status:'Rejected',status:'Rejected'};
+    const {error:assignmentUpdateError}=await supabase.from('assignments').update(assignmentPatch).eq('assignment_id',sub.assignment_id);
+    if(assignmentUpdateError){alert(`Review saved, but the assignment status could not be updated: ${assignmentUpdateError.message}`);close();await deliveries();return;}
+   }
    close();await deliveries();return;
   }
   const deleteBtn=e.target.closest('[data-group-delete]');
