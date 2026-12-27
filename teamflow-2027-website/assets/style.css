@@ -826,3 +826,12 @@
 .assignment-project-table tbody td:nth-child(5) .assignment-delivery-manage>.btn{
   margin:0;
 }
+
+/* Assignments register: Submission column is removed; keep Action as the final column. */
+.assignment-project-table{
+  min-width:1920px;
+}
+.assignment-project-table th:nth-child(11),
+.assignment-project-table td:nth-child(11){
+  width:235px;
+}
