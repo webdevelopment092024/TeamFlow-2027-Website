@@ -1810,10 +1810,6 @@ async function records(){
    const groupRows=rows.filter(x=>String(x.project_id)===projectId);
    if(groupRows.length)openProjectMemberDeliveryManager(projectId,projectName(projectId),groupRows,memberName);
   });
-   const assignment=rows.find(x=>String(x.assignment_id)===String(b.dataset.memberDeliver));
-   if(!assignment||!assignment.member_id)return;
-   memberSubmit(assignment.assignment_id,projectName(assignment.project_id),assignment,memberName(assignment.member_id));
-  });
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
