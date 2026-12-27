@@ -1623,6 +1623,50 @@ async function confirmDeleteUnlinkedAssignment(assignmentId){
 }
 
 
+function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,getMemberName){
+ const getName=getMemberName||((id)=>id||'Member');
+ const items=(assignmentRows||[]).filter(a=>a.member_id).slice().sort((a,b)=>String(getName(a.member_id)).localeCompare(String(getName(b.member_id))));
+ const completed=items.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;
+ const overlay=document.createElement('div');
+ overlay.className='modal-backdrop open';
+ overlay.style.zIndex='12040';
+ overlay.innerHTML=`<section class="modal assignment-delivery-manager-modal" role="dialog" aria-modal="true">
+  <div class="modal-head assignment-delivery-manager-head">
+   <div><span class="assignment-delivery-eyebrow">PROJECT DELIVERY</span><h2>Manage Member Deliveries</h2><p>${esc(projectTitle)}</p></div>
+   <button type="button" class="btn ghost" data-delivery-manager-close aria-label="Close">✕</button>
+  </div>
+  <div class="assignment-delivery-manager-summary">
+   <div><strong>${items.length}</strong><span>Assigned Members</span></div>
+   <div><strong>${completed}</strong><span>Delivered</span></div>
+   <div><strong>${Math.max(0,items.length-completed)}</strong><span>Pending</span></div>
+  </div>
+  <div class="assignment-delivery-manager-list">
+   ${items.length?items.map(a=>{
+    const done=['Delivered','Approved'].includes(a.delivery_status);
+    const member=getName(a.member_id);
+    return `<div class="assignment-delivery-manager-row">
+     <div class="assignment-delivery-avatar">${esc(String(member||'M').trim().slice(0,1).toUpperCase())}</div>
+     <div class="assignment-delivery-manager-person"><strong>${esc(member)}</strong><small>${esc(a.member_id)}</small></div>
+     <div class="assignment-delivery-manager-status">${status(done?'Delivered':a.delivery_status||'Pending')}</div>
+     <button type="button" class="btn ${done?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${done?'Resubmit':'Deliver'}</button>
+    </div>`;
+   }).join(''):'<div class="empty">No assigned members found.</div>'}
+  </div>
+  <div class="modal-actions"><button type="button" class="btn ghost" data-delivery-manager-close>Close</button></div>
+ </section>`;
+ document.body.appendChild(overlay);
+ const close=()=>overlay.remove();
+ overlay.querySelectorAll('[data-delivery-manager-close]').forEach(b=>b.addEventListener('click',close));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+ overlay.querySelectorAll('[data-manager-submit]').forEach(button=>button.addEventListener('click',()=>{
+  const a=items.find(x=>String(x.assignment_id)===String(button.dataset.managerSubmit));
+  if(!a)return;
+  close();
+  memberSubmit(a.assignment_id,projectTitle,a,getName(a.member_id));
+ }));
+}
+
+
 async function records(){
  const cfg=configs[page];const rows=await query(cfg.table);
  if(page==='members'){
@@ -1717,7 +1761,12 @@ async function records(){
       return `<span class="assignment-countdown" data-deadline="${commonDeadline.getTime()}" data-phase="${inRevision?'revision':'delivery'}" data-project-group="${esc(first.project_id||'')}">--</span>`;
      })();
      const submissionCell=submissions.length?`<div class="assignment-submission-links">${submissions.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`).join(', ')}</div>`:'—';
-     const memberDeliveryCell=profile?.role==='admin'?`<div class="assignment-member-delivery-list">${items.filter(a=>a.member_id).map(a=>`<div class="assignment-member-delivery-line"><div class="assignment-member-delivery-person"><strong>${esc(memberName(a.member_id))}</strong><small>${esc(a.member_id)}</small></div><button type="button" class="btn primary" data-member-deliver="${esc(a.assignment_id)}" title="Submit delivery for ${esc(memberName(a.member_id))}">${['Delivered','Approved'].includes(a.delivery_status)?'Submit again':'Deliver'}</button></div>`).join('')||'<span class="muted">No assigned member</span>'}</div>`:'—';
+     const memberDeliveryCell=profile?.role==='admin'&&first.project_id?(()=>{
+      const assignedCount=items.filter(a=>a.member_id).length;
+      const deliveredMembers=items.filter(a=>a.member_id&&['Delivered','Approved'].includes(a.delivery_status)).length;
+      const pendingMembers=Math.max(0,assignedCount-deliveredMembers);
+      return `<div class="assignment-delivery-manage"><div class="assignment-delivery-manage-count"><strong>${assignedCount} member${assignedCount===1?'':'s'}</strong><small>${deliveredMembers} delivered · ${pendingMembers} pending</small></div><button type="button" class="btn primary" data-manage-member-delivery="${esc(first.project_id)}">Manage Deliveries</button></div>`;
+     })():profile?.role==='admin'?'<span class="muted">Project not linked</span>':'—';
      const actionCell=profile?.role!=='admin'?'—':first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-unlinked-assignment="${esc(first.assignment_id)}">View</button><button class="btn ghost" data-edit-unlinked-assignment="${esc(first.assignment_id)}">Edit</button><button class="btn danger" data-delete-unlinked-assignment="${esc(first.assignment_id)}">Delete</button></div>`;
      return `<tr>
       <td class="assignment-project-name"><strong title="${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}">${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}</strong></td>
@@ -1756,7 +1805,11 @@ async function records(){
   };
   const bindUnlinkedAssignmentDelete=()=>document.querySelectorAll('[data-delete-unlinked-assignment]').forEach(b=>b.onclick=()=>confirmDeleteUnlinkedAssignment(String(b.dataset.deleteUnlinkedAssignment)));
   const bindProjectAssignmentDelete=()=>document.querySelectorAll('[data-delete-project-assignment]').forEach(b=>b.onclick=()=>confirmDeleteProjectAssignment(String(b.dataset.deleteProjectAssignment)));
-  const bindMemberDeliveryButtons=()=>document.querySelectorAll('[data-member-deliver]').forEach(b=>b.onclick=()=>{
+  const bindMemberDeliveryButtons=()=>document.querySelectorAll('[data-manage-member-delivery]').forEach(b=>b.onclick=()=>{
+   const projectId=String(b.dataset.manageMemberDelivery);
+   const groupRows=rows.filter(x=>String(x.project_id)===projectId);
+   if(groupRows.length)openProjectMemberDeliveryManager(projectId,projectName(projectId),groupRows,memberName);
+  });
    const assignment=rows.find(x=>String(x.assignment_id)===String(b.dataset.memberDeliver));
    if(!assignment||!assignment.member_id)return;
    memberSubmit(assignment.assignment_id,projectName(assignment.project_id),assignment,memberName(assignment.member_id));
