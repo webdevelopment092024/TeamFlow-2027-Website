@@ -7,58 +7,46 @@ function money(v){return new Intl.NumberFormat('en-BD',{style:'currency',currenc
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function isClearedProjectStatus(value){return ['completed','complete','done','cancelled','canceled'].includes(String(value||'').trim().toLowerCase());}
 
-async function ensureProjectAllocationAssignments(projectRows, assignmentRows){
- if(profile?.role!=='admin')return {assignments:assignmentRows||[],created:0};
- const activeProjects=(projectRows||[]).filter(p=>
-  p?.project_id!==null&&p?.project_id!==undefined&&String(p.project_id).trim()!==''&&!isClearedProjectStatus(p.status)
- );
- const activeIds=[...new Set(activeProjects.map(p=>String(p.project_id).trim()))];
- if(!activeIds.length)return {assignments:assignmentRows||[],created:0};
- const {data:allocations,error:allocationError}=await supabase
-  .from('project_worker_payments')
-  .select('project_id,member_id,assigned_amount')
-  .in('project_id',activeIds)
-  .limit(5000);
- if(allocationError)throw allocationError;
- const current=[...(assignmentRows||[])];
- const pairKey=(projectId,memberId)=>`${String(projectId||'').trim()}::${String(memberId||'').trim()}`;
- const existingPairs=new Set(current.filter(a=>a.project_id&&a.member_id).map(a=>pairKey(a.project_id,a.member_id)));
- const projectHasRows=new Set(current.filter(a=>a.project_id).map(a=>String(a.project_id).trim()));
- const projectHasOwner=new Set(current.filter(a=>a.project_id&&a.is_project_assignment_owner===true).map(a=>String(a.project_id).trim()));
- const projectMap=new Map(activeProjects.map(p=>[String(p.project_id).trim(),p]));
- const missing=[];
- for(const allocation of (allocations||[])){
-  const projectId=String(allocation.project_id||'').trim();
-  const memberId=String(allocation.member_id||'').trim();
-  if(!projectId||!memberId||!projectMap.has(projectId))continue;
-  const key=pairKey(projectId,memberId);
-  if(existingPairs.has(key))continue;
-  const isFirstForProject=!projectHasRows.has(projectId);
-  const project=projectMap.get(projectId);
-  const now=new Date();
-  const localToday=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  missing.push({
-   project_id:projectId,
-   member_id:memberId,
-   assigned_date:dateToISO(project?.start_date)||localToday,
-   agreed_payment:Number(allocation.assigned_amount||0),
-   status:'Assigned',
-   delivery_status:'Pending',
-   is_project_assignment_owner:isFirstForProject&&!projectHasOwner.has(projectId),
-   notes:'Automatically created from the Project team allocation.',
-   related_links:Array.isArray(project?.related_links)?project.related_links:[]
+
+const LEGACY_AUTO_ASSIGNMENT_NOTE='Automatically created from the Project team allocation.';
+async function hideUnconfirmedLegacyAutoAssignments(rows){
+ const source=Array.isArray(rows)?rows:[];
+ const candidates=source.filter(a=>String(a.notes||'').trim()===LEGACY_AUTO_ASSIGNMENT_NOTE&&a.assignment_id);
+ if(!candidates.length)return source;
+ const ids=[...new Set(candidates.map(a=>String(a.assignment_id)))];
+ const projectIds=[...new Set(candidates.map(a=>String(a.project_id||'')).filter(Boolean))];
+ const memberIds=[...new Set(candidates.map(a=>String(a.member_id||'')).filter(Boolean))];
+ try{
+  const requests=await Promise.all([
+   supabase.from('delivery_submissions').select('assignment_id').in('assignment_id',ids),
+   supabase.from('tasks').select('assignment_id').in('assignment_id',ids),
+   supabase.from('work_logs').select('assignment_id').in('assignment_id',ids),
+   projectIds.length&&memberIds.length
+    ?supabase.from('payments').select('payment_id,project_id,member_id').in('project_id',projectIds).in('member_id',memberIds)
+    :Promise.resolve({data:[],error:null}),
+   projectIds.length&&memberIds.length
+    ?supabase.from('project_member_payment_details').select('id,project_id,member_id').in('project_id',projectIds).in('member_id',memberIds)
+    :Promise.resolve({data:[],error:null})
+  ]);
+  const failed=requests.find(r=>r.error);
+  if(failed)throw failed.error;
+  const referenced=new Set();
+  for(const result of requests.slice(0,3)){
+   (result.data||[]).forEach(row=>{if(row.assignment_id)referenced.add(String(row.assignment_id));});
+  }
+  const paymentPairs=new Set();
+  for(const result of requests.slice(3)){
+   (result.data||[]).forEach(row=>paymentPairs.add(`${String(row.project_id)}::${String(row.member_id)}`));
+  }
+  candidates.forEach(row=>{
+   if(paymentPairs.has(`${String(row.project_id)}::${String(row.member_id)}`))referenced.add(String(row.assignment_id));
   });
-  existingPairs.add(key);
-  projectHasRows.add(projectId);
-  if(isFirstForProject)projectHasOwner.add(projectId);
+  const hidden=new Set(candidates.filter(a=>!referenced.has(String(a.assignment_id))).map(a=>String(a.assignment_id)));
+  return source.filter(a=>!hidden.has(String(a.assignment_id)));
+ }catch(error){
+  console.warn('Could not verify legacy auto-created assignments; keeping them visible for safety.',error);
+  return source;
  }
- if(!missing.length)return {assignments:current,created:0};
- const {data:createdRows,error:insertError}=await supabase
-  .from('assignments')
-  .insert(missing)
-  .select('*');
- if(insertError)throw insertError;
- return {assignments:[...current,...(createdRows||missing)],created:missing.length};
 }
 
 function dateToISO(value){
@@ -1829,9 +1817,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      }
     }
    }
-   const as=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',projectId);if(as.error){msg.textContent=as.error.message;return;}
-   const existing=new Set((as.data||[]).map(a=>a.member_id)),missing=workerIds.filter(id=>!existing.has(id)).map(member_id=>({project_id:projectId,member_id,status:'Assigned',delivery_status:'Pending',assigned_date:new Date().toISOString().slice(0,10)}));
-   if(missing.length){const r=await supabase.from('assignments').insert(missing);if(r.error){msg.textContent=r.error.message;return;}}
        const mode=fd.get('distribution_mode')||'equal',pool=Number(c.total_payment_bdt||0);let alloc;
     if(mode==='equal')alloc=workerIds.map(member_id=>({project_id:projectId,member_id,distribution_mode:mode,assigned_amount:Number((pool/workerIds.length).toFixed(2)),object_payment_breakdown:{},paid_amount:Number(oldW.find(w=>w.member_id===member_id)?.paid_amount||0)}));
     else{
@@ -2425,26 +2410,15 @@ async function records(){
    );
  }
  let projects=[],members=[],assignments=[];
- let assignmentSyncCreated=0,assignmentSyncWarning='',assignmentActiveProjectCount=0,assignmentClearedProjectCount=0;
  if(page==='projects'||page==='assignments'){
    [projects,members,assignments]=await Promise.all([query('projects'),query('members'),query('assignments')]);
    if(page==='assignments'){
     const {data:allAssignmentRows,error:allAssignmentRowsError}=await supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(10000);
     if(allAssignmentRowsError)throw allAssignmentRowsError;
     assignments=allAssignmentRows||[];
+    assignments=await hideUnconfirmedLegacyAutoAssignments(assignments);
     rows=assignments.slice();
-    try{
-     const sync=await ensureProjectAllocationAssignments(projects,assignments);
-     assignments=sync.assignments;
-     assignmentSyncCreated=sync.created;
-     rows=assignments.slice();
-    }catch(syncError){
-     assignmentSyncWarning=syncError.message||String(syncError);
-     console.error('Could not sync Project team allocations into Assignments:',syncError);
-    }
     const clearedProjects=(projects||[]).filter(p=>isClearedProjectStatus(p.status));
-    assignmentClearedProjectCount=clearedProjects.length;
-    assignmentActiveProjectCount=Math.max(0,(projects||[]).length-assignmentClearedProjectCount);
     const clearedProjectIds=new Set(clearedProjects
       .filter(p=>p.project_id!==null&&p.project_id!==undefined&&String(p.project_id).trim()!=='')
       .map(p=>String(p.project_id).trim()));
@@ -2460,16 +2434,15 @@ async function records(){
     supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(10000)
    ]);
    const loadError=projectResult.error||memberResult.error||assignmentResult.error;if(loadError)throw loadError;
-   projects=projectResult.data||[];members=memberResult.data||[];assignments=assignmentResult.data||[];
-   const taskBoardSync=await ensureProjectAllocationAssignments(projects,assignments);
-   assignments=taskBoardSync.assignments;
+   projects=projectResult.data||[];members=memberResult.data||[];
+   assignments=await hideUnconfirmedLegacyAutoAssignments(assignmentResult.data||[]);
  }else if(page==='tasks'){
    const [memberResult,assignmentResult]=await Promise.all([
     query('members'),
     supabase.from('assignments').select('*').eq('member_id',profile.member_id).order('created_at',{ascending:false}).limit(5000)
    ]);
    if(assignmentResult.error)throw assignmentResult.error;
-   members=memberResult;assignments=assignmentResult.data||[];
+   members=memberResult;assignments=await hideUnconfirmedLegacyAutoAssignments(assignmentResult.data||[]);
  }
  const projectName=id=>projects.find(p=>String(p.project_id)===String(id))?.project_name||id||'—';
  const memberName=id=>members.find(m=>String(m.member_id)===String(id))?.full_name||id||'—';
@@ -2527,7 +2500,7 @@ async function records(){
 
  const projectTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Project</th><th>Code</th><th>Platform</th><th>Status</th><th>Price (USD)</th><th>Project Owner</th><th>Assigned Members</th><th>Action</th></tr></thead><tbody>${arr.map(p=>{const assigned=assignments.filter(a=>String(a.project_id)===String(p.project_id));const names=assigned.map(a=>memberName(a.member_id)).filter(Boolean);return `<tr><td>${esc(p.project_name)}</td><td>${esc(p.project_code||p.project_id||'—')}</td><td>${esc(p.source_platform||'—')}</td><td>${status(p.status||'—')}</td><td>${esc(p.price_usd??'—')}</td><td>${esc(members.find(m=>String(m.member_id)===String(p.owner_member_id))?.full_name||'—')}</td><td>${names.length?names.map(esc).join(', '):'<span class="muted">No one has been assigned yet.</span>'}</td>${deleteCell('projects',p)}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet.</div>';
   const assignmentTable=arr=>{
-   if(!arr.length)return '<div class="empty">No active project assignments. Completed and Cancelled projects are cleared from this list; their history remains saved.</div>';
+   if(!arr.length)return '<div class="empty">No assignments yet. Click Add New, select a Project to load its pre-assigned members, then Save. The Project will appear here only after it is saved as an assignment.</div>';
    const groups=new Map();
    arr.forEach(a=>{
     const projectKey=String(a.project_id||'').trim()||`__unlinked_${a.assignment_id}`;
@@ -2584,7 +2557,7 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects marked Completed or Cancelled are cleared from the active Assignments list. All other assigned projects stay visible, including work that is Pending, In Progress or In Revision. Existing delivery and payment history is retained.</div>${assignmentSyncCreated?`<div class="notice">${assignmentSyncCreated} missing member assignment record${assignmentSyncCreated===1?' was':'s were'} automatically created from Projects team allocations.</div>`:''}${assignmentSyncWarning?`<div class="notice" style="border-color:#f0c36d;color:#8a5a12">Project member sync needs attention: ${esc(assignmentSyncWarning)}</div>`:''}${!rows.length?`<div class="notice">Sync check: ${assignmentActiveProjectCount} active Project(s), ${assignmentClearedProjectCount} Completed/Cancelled Project(s), and ${assignmentSyncCreated} missing member assignment record(s) created from Project allocations. For a missing active Project, open Projects → Edit and make sure its Team Members are selected and saved.</div>`:''}`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2830,9 +2803,26 @@ async function openForm(cfg,editRow=null){
      const selectedMemberIds=[...new Set(formData.getAll('member_id').filter(Boolean).map(String))];
      if(!selectedMemberIds.length){$('#form-message').textContent='Select at least one team member.';return;}
      if(!data.project_id){$('#form-message').textContent='Select a project.';return;}
-     const {data:existingGroup,error:existingGroupError}=await supabase.from('assignments').select('assignment_id').eq('project_id',data.project_id).eq('is_project_assignment_owner',true).limit(1);
+     const {data:existingGroup,error:existingGroupError}=await supabase.from('assignments').select('assignment_id,member_id,notes').eq('project_id',data.project_id);
      if(existingGroupError){$('#form-message').textContent=existingGroupError.message;return;}
-     if((existingGroup||[]).length){$('#form-message').textContent='This project has already been assigned. A project can be assigned only once; add all required members in the same assignment.';return;}
+     if((existingGroup||[]).length){
+      const legacyOnly=existingGroup.every(row=>String(row.notes||'').trim()===LEGACY_AUTO_ASSIGNMENT_NOTE);
+      if(!legacyOnly){$('#form-message').textContent='This project has already been assigned. A project can be assigned only once; edit the existing assignment to make changes.';return;}
+      const legacyIds=existingGroup.map(row=>row.assignment_id).filter(Boolean);
+      const legacyMembers=[...new Set(existingGroup.map(row=>String(row.member_id||'')).filter(Boolean))];
+      const [subCheck,taskCheck,logCheck,paymentCheck]=await Promise.all([
+       supabase.from('delivery_submissions').select('submission_id').in('assignment_id',legacyIds).limit(1),
+       supabase.from('tasks').select('task_id').in('assignment_id',legacyIds).limit(1),
+       supabase.from('work_logs').select('work_entry_id').in('assignment_id',legacyIds).limit(1),
+       legacyMembers.length?supabase.from('payments').select('payment_id').eq('project_id',data.project_id).in('member_id',legacyMembers).limit(1):Promise.resolve({data:[],error:null})
+      ]);
+      const failed=[subCheck,taskCheck,logCheck,paymentCheck].find(result=>result.error);
+      if(failed){$('#form-message').textContent=`Could not verify existing Project records: ${failed.error.message}`;return;}
+      if([subCheck,taskCheck,logCheck,paymentCheck].some(result=>(result.data||[]).length)){
+       $('#form-message').textContent='This Project already has delivery, task, work log or payment history. Open the existing assignment instead of creating it again.';
+       return;
+      }
+     }
      delete data.member_id;
      if(data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
      const {data:projectAssignmentRows,error:projectAssignmentRowsError}=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',data.project_id);
@@ -3048,17 +3038,7 @@ async function deliveries(){
     supabase.from('delivery_submissions').select('*').order('submitted_at',{ascending:false}).limit(1000)
   ]);
   if(pe||me||se)throw (pe||me||se);
-  let deliverySyncCreated=0,deliverySyncWarning='';
-  if(isAdmin){
-   try{
-    const sync=await ensureProjectAllocationAssignments(projects,assignments);
-    assignments=sync.assignments;
-    deliverySyncCreated=sync.created;
-   }catch(syncError){
-    deliverySyncWarning=syncError.message||String(syncError);
-    console.error('Could not sync Project team allocations into Deliveries:',syncError);
-   }
-  }
+  assignments=await hideUnconfirmedLegacyAutoAssignments(assignments);
   // Match only the canonical Project ID stored on assignments. Completed and
   // Cancelled project groups are hidden from the active delivery list only.
   const clearedProjectIds=new Set((projects||[])
@@ -3082,7 +3062,7 @@ async function deliveries(){
   const visibleAssignmentIds=new Set(visibleAssignments.map(a=>a.assignment_id));
   const visibleSubs=(subs||[]).filter(x=>visibleAssignmentIds.has(x.assignment_id));
   const counts={total:visibleAssignments.length,submitted:visibleAssignments.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length,approved:visibleAssignments.filter(a=>a.delivery_status==='Approved').length};
-  $('#page-content').innerHTML=`<div class="notice">Only Projects marked Completed or Cancelled are cleared from active Deliveries. Planned, ongoing, pending and revision work stays visible; delivery history remains saved.</div>${deliverySyncCreated?`<div class="notice">${deliverySyncCreated} missing member assignment record${deliverySyncCreated===1?' was':'s were'} automatically created from Projects team allocations.</div>`:''}${deliverySyncWarning?`<div class="notice" style="border-color:#f0c36d;color:#8a5a12">Project member sync needs attention: ${esc(deliverySyncWarning)}</div>`:''}${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap"><table class="delivery-project-summary-table"><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><strong>${esc(title)}</strong></td><td class="delivery-project-members" title="${esc(names.join(', '))}">${esc(names.join(', '))}</td><td><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td>${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No active submissions for this project. Completed and Cancelled projects are cleared from Deliveries; their submission history remains saved.</div>'}</div>`;
+  $('#page-content').innerHTML=`<div class="notice">Deliveries shows only saved assignments. Creating a project allocation in Projects does not automatically create a delivery assignment. Completed and Cancelled projects are hidden from the active list; saved delivery history remains available.</div>${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap"><table class="delivery-project-summary-table"><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><strong>${esc(title)}</strong></td><td class="delivery-project-members" title="${esc(names.join(', '))}">${esc(names.join(', '))}</td><td><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td>${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No active submissions for this project. Completed and Cancelled projects are cleared from Deliveries; their submission history remains saved.</div>'}</div>`;
    startAssignmentCountdowns();
   document.querySelectorAll('[data-assignment-view]').forEach(b=>{b.onclick=()=>{const row=mine.find(a=>String(a.assignment_id)===String(b.dataset.assignmentView));if(row)openRecordView('My Project Assignment',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-admin-assignment-view]').forEach(b=>{b.onclick=()=>{const row=ownAssignments.find(a=>String(a.assignment_id)===String(b.dataset.adminAssignmentView));if(row)openRecordView('Assignment Details',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-manage-delivery-project]').forEach(b=>b.onclick=()=>{const pid=String(b.dataset.manageDeliveryProject);const groupSubs=visibleSubs.filter(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));return String(a?.project_id||`unlinked-${sub.assignment_id}`)===pid;});const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===pid)?.project_id)||'Unlinked project';const projectCode=projects.find(p=>String(p.project_id)===pid)?.project_code||'—';openDeliveryProjectGroup(pid.startsWith('unlinked-')?'—':pid,projectCode,title,groupSubs,visibleAssignments,members);});
 }
