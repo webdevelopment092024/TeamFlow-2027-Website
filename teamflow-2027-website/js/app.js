@@ -2105,11 +2105,11 @@ async function openDeliveryProjectGroup(projectId,projectCode,projectTitle,proje
    <td>${canReview?`<div class="delivery-group-review-actions"><button class="btn primary" data-group-review="${escValue(sub.submission_id)}" data-choice="Approved">Approve</button><button class="btn ghost" data-group-review="${escValue(sub.submission_id)}" data-choice="Revision Requested">Revision</button><button class="btn danger" data-group-review="${escValue(sub.submission_id)}" data-choice="Rejected">Reject</button></div>`:escValue(sub.review_notes||'Reviewed')}</td>
    <td><button class="btn ghost" data-group-view="${escValue(sub.submission_id)}">View</button> <button class="btn danger" data-group-delete="${escValue(sub.submission_id)}">Delete</button></td>
   </tr>`;
- }).join('');
+ }).join('')||'<tr><td colspan="6"><div class="delivery-group-empty">No delivery submissions remain for this project.</div></td></tr>';
  overlay.innerHTML=`<section class="modal delivery-project-group-modal" role="dialog" aria-modal="true">
   <div class="modal-head"><div><h2>Project Delivery Details</h2><p class="muted">${esc(projectTitle)}</p></div><button type="button" class="btn ghost" data-group-close>✕</button></div>
-  <div class="delivery-project-group-summary"><div><span>Project Code</span><strong>${esc(projectCode||'—')}</strong></div><div><span>Submissions</span><strong>${projectSubs.length}</strong></div><div><span>Members</span><strong>${new Set(projectSubs.map(x=>String(x.member_id))).size}</strong></div></div>
-  <div class="card-head"><h3>Member Deliveries</h3><span>${projectSubs.length} submissions</span></div>
+  <div class="delivery-project-group-summary"><div><span>Project Code</span><strong>${esc(projectCode||'—')}</strong></div><div data-group-summary-submissions><span>Submissions</span><strong>${projectSubs.length}</strong></div><div data-group-summary-members><span>Members</span><strong>${new Set(assignmentRows.map(x=>String(x.member_id))).size}</strong></div></div>
+  <div class="card-head"><h3>Member Deliveries</h3><span data-group-submission-label>${projectSubs.length} submissions</span></div>
   <div class="table-wrap"><table><thead><tr><th>Member</th><th>Submitted</th><th>Files / Link</th><th>Status</th><th>Review</th><th>Action</th></tr></thead><tbody>${renderRows()}</tbody></table></div>
   <div class="modal-actions"><button type="button" class="btn ghost" data-group-close>Close</button></div>
  </section>`;
@@ -2154,12 +2154,61 @@ async function openDeliveryProjectGroup(projectId,projectCode,projectTitle,proje
   const deleteBtn=e.target.closest('[data-group-delete]');
   if(deleteBtn){
    const sub=projectSubs.find(x=>String(x.submission_id)===String(deleteBtn.dataset.groupDelete));
-   if(!sub||!confirm('Delete this delivery submission? This cannot be undone.'))return;
-   const {error}=await supabase.from('delivery_submissions').delete().eq('submission_id',sub.submission_id);
-   if(error){alert(error.message);return;}
-   const {error:updateError}=await supabase.from('assignments').update({delivery_status:'Pending',delivered_at:null}).eq('assignment_id',sub.assignment_id);
-   if(updateError){alert('Submission deleted, but assignment status could not be reset: '+updateError.message);return;}
-   close();await deliveries();return;
+   if(!sub)return;
+   const memberLabel=memberName(sub.member_id);
+   const confirmLayer=document.createElement('div');
+   confirmLayer.className='modal-backdrop open delivery-group-delete-backdrop';
+   confirmLayer.style.zIndex='12300';
+   confirmLayer.innerHTML=`<section class="modal delivery-group-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-group-delete-title">
+    <div class="delivery-group-delete-icon">!</div>
+    <div class="delivery-group-delete-copy">
+     <span>CONFIRM DELETION</span>
+     <h2 id="delivery-group-delete-title">Delete this submission?</h2>
+     <p>This will permanently remove the delivery submitted by <strong>${esc(memberLabel)}</strong> for <strong>${esc(projectTitle)}</strong>.</p>
+     <small>The Project Delivery Details window will remain open.</small>
+    </div>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-delete-sub-cancel>Cancel</button><button type="button" class="btn danger" data-delete-sub-confirm>Yes, Delete Submission</button></div>
+   </section>`;
+   document.body.appendChild(confirmLayer);
+   const closeConfirm=()=>confirmLayer.remove();
+   confirmLayer.querySelectorAll('[data-delete-sub-cancel]').forEach(b=>b.addEventListener('click',closeConfirm));
+   confirmLayer.addEventListener('click',ev=>{if(ev.target===confirmLayer)closeConfirm();});
+   confirmLayer.querySelector('[data-delete-sub-confirm]').addEventListener('click',async ev=>{
+    const confirmButton=ev.currentTarget;
+    confirmButton.disabled=true;confirmButton.textContent='Deleting…';
+    try{
+     const {error:deleteError}=await supabase.from('delivery_submissions').delete().eq('submission_id',sub.submission_id);
+     if(deleteError)throw deleteError;
+     let assignmentWarning='';
+     if(sub.assignment_id){
+      const {error:updateError}=await supabase.from('assignments').update({delivery_status:'Pending',delivered_at:null}).eq('assignment_id',sub.assignment_id);
+      if(updateError)assignmentWarning='The submission was deleted, but the assignment status could not be reset: '+updateError.message;
+     }
+     const index=projectSubs.findIndex(x=>String(x.submission_id)===String(sub.submission_id));
+     if(index>=0)projectSubs.splice(index,1);
+     const tbody=overlay.querySelector('tbody');
+     if(tbody)tbody.innerHTML=renderRows();
+     const submissionSummary=overlay.querySelector('[data-group-summary-submissions] strong');
+     if(submissionSummary)submissionSummary.textContent=String(projectSubs.length);
+     const memberSummary=overlay.querySelector('[data-group-summary-members] strong');
+     if(memberSummary)memberSummary.textContent=String(new Set(assignmentRows.map(x=>String(x.member_id))).size);
+     const submissionLabel=overlay.querySelector('[data-group-submission-label]');
+     if(submissionLabel)submissionLabel.textContent=`${projectSubs.length} ${projectSubs.length===1?'submission':'submissions'}`;
+     closeConfirm();
+     try{await deliveries();}catch(refreshError){console.warn('Delivery list refresh failed:',refreshError);}
+     if(assignmentWarning)alert(assignmentWarning);
+    }catch(error){
+     const copy=confirmLayer.querySelector('.delivery-group-delete-copy');
+     if(copy){
+      const message=document.createElement('p');
+      message.className='delivery-group-delete-error';
+      message.textContent=error.message||String(error);
+      copy.appendChild(message);
+     }
+     confirmButton.disabled=false;confirmButton.textContent='Yes, Delete Submission';
+    }
+   });
+   return;
   }
   const viewBtn=e.target.closest('[data-group-view]');
   if(viewBtn){
