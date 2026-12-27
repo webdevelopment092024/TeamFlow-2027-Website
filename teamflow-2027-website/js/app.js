@@ -291,7 +291,8 @@ async function openRecordView(title,row,extra={}){
     const total=Number(b.total_bdt??breakdown[`type_${t.key}_total_bdt`]??count*Number(b.rate_bdt??breakdown[`type_${t.key}_rate_bdt`]??0));
     return {name:t.name,count,total};
    }).filter(x=>x.count>0||x.total>0);
-   const objHtml=memberObjectTypes.length?`<div class="assigned-project-member-objects">${memberObjectTypes.map(x=>`<span>${esc(x.name)}: ${x.count} objects · ${bd(x.total)}</span>`).join('')}</div>`:'';
+   const memberFixed=Number(breakdown.fixed_payment_bdt||0),memberBonus=Number(breakdown.bonus_payment_bdt||0);
+    const objHtml=memberObjectTypes.length||memberFixed>0||memberBonus>0?`<div class="assigned-project-member-objects">${memberObjectTypes.map(x=>`<span>${esc(x.name)}: ${x.count} objects · ${bd(x.total)}</span>`).join('')}${memberFixed>0?`<span>Fixed: ${bd(memberFixed)}</span>`:''}${memberBonus>0?`<span>Bonus: ${bd(memberBonus)}</span>`:''}</div>`:'';
    return `<article class="assigned-project-member-card"><div class="assigned-project-member-identity"><span class="assigned-project-member-avatar">${esc(displayMember(id).slice(0,1).toUpperCase())}</span><div><strong>${esc(displayMember(id))}</strong><small>${esc(id)}</small></div></div><div class="assigned-project-member-delivery">${status(deliveryStatus)}${latest.delivered_at?`<small>Delivered: ${esc(formatDateDisplay(latest.delivered_at))}</small>`:''}${latest.due_date?`<small>Deadline: ${esc(formatDateDisplay(latest.due_date))}</small>`:''}</div><div class="assigned-project-member-payment"><div><span>Assigned</span><strong>${bd(assigned)}</strong></div><div><span>Paid</span><strong>${bd(paid)}</strong></div><div><span>Due</span><strong>${bd(due)}</strong></div>${objHtml}</div></article>`;
   }).join('')}</div></section>`:'';
   if(!isAdminView){
@@ -329,6 +330,8 @@ async function openRecordView(title,row,extra={}){
    }).filter(x=>x.count>0||x.rate>0||x.total>0);
    const ownObjectCount=ownObjectRows.reduce((n,x)=>n+x.count,0);
    const ownObjectTotal=ownObjectRows.reduce((n,x)=>n+x.total,0);
+   const ownFixedPayment=Number(ownBreakdown.fixed_payment_bdt||0);
+   const ownBonusPayment=Number(ownBreakdown.bonus_payment_bdt||0);
    const ownLinks=parseRelatedLinks(ownAssignment?.related_links?.length?ownAssignment.related_links:record.related_links);
    const memberLinksHtml=ownLinks.length?`<div class="assigned-project-related-links">${ownLinks.map((url,i)=>/^https?:\/\//i.test(String(url))?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong><em>Open ↗</em></a>`:`<div><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong></div>`).join('')}</div>`:'';
    const ownProjectFields=[
@@ -350,7 +353,8 @@ async function openRecordView(title,row,extra={}){
     ownField('Assignment Status',ownAssignment?.status,'status'),
     ownField('Agreed Payment',ownAssignment?.agreed_payment!==null&&ownAssignment?.agreed_payment!==undefined?bd(ownAssignment.agreed_payment):'')
    ];
-   const ownObjectSection=ownObjectRows.length?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>Only the object entries assigned to your account.</p></div></div><div class="assigned-project-object-total"><span>My Total Objects</span><strong>${ownObjectCount.toLocaleString('en-US')}</strong></div><div class="assigned-project-object-grid">${ownObjectRows.map(x=>`<article><div class="assigned-project-object-name">${esc(x.name)}</div><div><span>Object Count</span><strong>${x.count.toLocaleString('en-US')}</strong></div><div><span>Rate / Object</span><strong>${bd(x.rate)}</strong></div><div class="assigned-project-object-pay"><span>Total Payment</span><strong>${bd(x.total)}</strong></div></article>`).join('')}</div><div class="assigned-project-object-footer"><div><span>My Object Payment Total</span><strong>${bd(ownObjectTotal)}</strong></div></div></section>`:`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>No object entries have been recorded for your assignment.</p></div></div></section>`;
+   const hasOwnObjectPayment=ownObjectRows.length>0||ownFixedPayment>0||ownBonusPayment>0;
+   const ownObjectSection=hasOwnObjectPayment?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>Only the object and fixed/bonus payment entries assigned to your account.</p></div></div>${ownObjectRows.length?`<div class="assigned-project-object-total"><span>My Total Objects</span><strong>${ownObjectCount.toLocaleString('en-US')}</strong></div><div class="assigned-project-object-grid">${ownObjectRows.map(x=>`<article><div class="assigned-project-object-name">${esc(x.name)}</div><div><span>Object Count</span><strong>${x.count.toLocaleString('en-US')}</strong></div><div><span>Rate / Object</span><strong>${bd(x.rate)}</strong></div><div class="assigned-project-object-pay"><span>Total Payment</span><strong>${bd(x.total)}</strong></div></article>`).join('')}</div>`:''}<div class="assigned-project-object-footer">${ownObjectRows.length?`<div><span>My Object Payment Total</span><strong>${bd(ownObjectTotal)}</strong></div>`:''}${ownFixedPayment>0?`<div><span>Fixed Payment For Fixed Price Project</span><strong>${bd(ownFixedPayment)}</strong></div>`:''}${ownBonusPayment>0?`<div><span>Bonus Payment</span><strong>${bd(ownBonusPayment)}</strong></div>`:''}</div></section>`:`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>No object, fixed or bonus payment entries have been recorded for your assignment.</p></div></div></section>`;
    const ownPaymentFields=[
     ownField('Assigned Amount',bd(assignedAmount)),
     ownField('Total Paid',bd(paidAmount)),
@@ -734,16 +738,18 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      return {name:t.name,count,rate,total};
     });
     const enteredRows=rows.filter(r=>r.count>0||r.rate>0||r.total>0);
-    const hasEnteredBreakdown=hasBreakdown&&enteredRows.length>0;
+    const fixedPayment=Number(breakdown.fixed_payment_bdt||0);
+    const bonusPayment=Number(breakdown.bonus_payment_bdt||0);
+    const hasEnteredBreakdown=(hasBreakdown&&enteredRows.length>0)||fixedPayment>0||bonusPayment>0;
     const objectCount=enteredRows.reduce((sum,r)=>sum+r.count,0);
     const objectPayment=Number(enteredRows.reduce((sum,r)=>sum+r.total,0).toFixed(2));
     const assigned=Number(allocation?.assigned_amount||0),paid=Number(allocation?.paid_amount||0);
     const due=Math.max(0,Number((assigned-paid).toFixed(2)));
     return `<article class="pd-member-object-card">
      <div class="pd-member-object-head"><div><span class="pd-member-number">${index+1}</span><div><h4>${esc(memberName(memberId))}</h4><code>${esc(memberId)}</code></div></div><span class="pd-distribution-tag">${esc(allocation?.distribution_mode||'Assigned')}</span></div>
-     ${hasEnteredBreakdown?`<div class="table-wrap"><table class="pd-member-object-table"><thead><tr><th>Object Type</th><th>Object Count</th><th>Total Payment</th></tr></thead><tbody>${enteredRows.map(r=>`<tr><td>${r.name}</td><td>${r.count.toLocaleString('en-US')}</td><td><strong>${advMoney(r.total)}</strong></td></tr>`).join('')}</tbody></table></div>
-      <div class="pd-member-object-totals"><div><span>Total Objects</span><strong>${objectCount.toLocaleString('en-US')}</strong></div><div><span>Object Payment Total</span><strong>${advMoney(objectPayment)}</strong></div></div>`
-      :`<div class="pd-member-no-breakdown">No object entries recorded for this member.</div>`}
+     ${hasEnteredBreakdown?`${enteredRows.length?`<div class="table-wrap"><table class="pd-member-object-table"><thead><tr><th>Object Type</th><th>Object Count</th><th>Total Payment</th></tr></thead><tbody>${enteredRows.map(r=>`<tr><td>${r.name}</td><td>${r.count.toLocaleString('en-US')}</td><td><strong>${advMoney(r.total)}</strong></td></tr>`).join('')}</tbody></table></div>`:''}
+      <div class="pd-member-object-totals">${enteredRows.length?`<div><span>Total Objects</span><strong>${objectCount.toLocaleString('en-US')}</strong></div><div><span>Object Payment Total</span><strong>${advMoney(objectPayment)}</strong></div>`:''}${fixedPayment>0?`<div><span>Fixed Payment</span><strong>${advMoney(fixedPayment)}</strong></div>`:''}${bonusPayment>0?`<div><span>Bonus Payment</span><strong>${advMoney(bonusPayment)}</strong></div>`:''}</div>`
+      :`<div class="pd-member-no-breakdown">No object, fixed or bonus payment entries recorded for this member.</div>`}
      ${allocation?`<div class="pd-member-payment-state"><div><span>Assigned Amount</span><strong>${advMoney(assigned)}</strong></div><div><span>Paid Amount</span><strong>${advMoney(paid)}</strong></div><div><span>Due Amount</span><strong>${advMoney(due)}</strong></div></div>`:'<div class="pd-member-no-breakdown">No worker payment allocation found.</div>'}
     </article>`;
    }).join('');
@@ -1414,6 +1420,15 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .adv-worker-object-assigned span,.adv-worker-object-footer span{font-size:11px;color:#64748b}
     .adv-worker-object-assigned strong,.adv-worker-object-footer strong{font-size:18px;color:#1d4ed8}
     .adv-worker-object-types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .adv-worker-object-section-label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 8px}
+    .adv-worker-object-section-label strong{font-size:13px;color:#334155}
+    .adv-worker-object-section-label span{font-size:10px;color:#718096;text-align:right}
+    .adv-worker-fixed-bonus-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;padding:12px;border:1px solid #dbe6f4;border-radius:10px;background:#fbfdff}
+    .adv-worker-fixed-bonus-row label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:650;color:#4b5b70;min-width:0}
+    .adv-worker-fixed-bonus-row input{width:100%;min-width:0;background:#fff}
+    .adv-worker-fixed-bonus-row input::placeholder{color:#a0acba;font-weight:400}
+    @media(max-width:700px){.adv-worker-fixed-bonus-row{grid-template-columns:1fr}.adv-worker-object-section-label{align-items:flex-start;flex-direction:column}.adv-worker-object-section-label span{text-align:left}}
+
     .adv-worker-type-subgroup{padding:12px;border:1px solid #e8edf5;border-radius:10px;background:#f8fbff}
     .adv-worker-type-subgroup h5{margin:0 0 10px;font-size:13px;color:#334155}
     .adv-worker-type-inputs{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -1443,7 +1458,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="adv-worker-options-scroll" id="adv-worker-options-scroll"><div class="adv-worker-options form-grid" id="adv-workers">${[...members].sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))).map(m=>`<label class="adv-worker-option" data-worker-temporary="${isTemporaryWorker(m)?'true':'false'}" data-worker-search="${esc(`${memberDisplayLabel(m)} ${m.member_id||''} ${m.phone||''}`.toLowerCase())}"><input type="checkbox" name="worker_ids" value="${esc(m.member_id)}" ${selected.includes(m.member_id)?'checked':''}> <span><strong>${esc(memberDisplayLabel(m))}</strong><small>${esc(m.member_id)}</small></span></label>`).join('')}</div></div>
       <div class="adv-worker-no-results" id="adv-worker-no-results" hidden>No matching team members.</div>
      </div>
-    </div><div id="adv-temporary-workers" class="adv-temporary-workers"></div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment: enter Type I–V object counts and per-object rates for each worker; totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
+    </div><div id="adv-temporary-workers" class="adv-temporary-workers"></div><div id="adv-individual-amounts" class="form-grid"></div><p class="muted">Equal: the worker payment pool is divided evenly. Individual Object Payment is optional: enter Type I–V counts/rates and/or Fixed Payment and Bonus for each member as applicable. Leave any fields blank when not needed. Worker totals are calculated automatically and combined allocations cannot exceed the project payment pool.</p></section>
    <div class="modal-actions"><button type="submit" class="btn primary">${edit?'Save changes':'Create project'}</button><span id="adv-form-message" class="form-message"></span></div></form></div>`;
   const form=$('#adv-project-form'),fill=()=>{const c=calcAdvProject(new FormData(form));Object.entries(c).forEach(([k,v])=>{if(form.elements[k])form.elements[k].value=Number(v).toFixed(2);});};
   const workerPicker=$('#adv-worker-picker'),workerPickerToggle=$('#adv-worker-picker-toggle'),workerPickerPanel=$('#adv-worker-picker-panel'),workerSearch=$('#adv-worker-search'),workerOptions=$('#adv-workers'),workerSelected=$('#adv-worker-selected'),workerPickerLabel=$('#adv-worker-picker-label'),workerNoResults=$('#adv-worker-no-results'),tempWorkerHost=$('#adv-temporary-workers');
@@ -1601,7 +1616,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    };
    const updateWorkerCard=card=>{
     const breakdown={};
-    let totalObjects=0,totalPayment=0;
+    let totalObjects=0,objectPayment=0;
+    const fixedPayment=Number(card.querySelector('[data-worker-field="fixed_payment_bdt"]')?.value||0);
+    const bonusPayment=Number(card.querySelector('[data-worker-field="bonus_payment_bdt"]')?.value||0);
     workerObjectTypes.forEach(t=>{
      const count=Number(card.querySelector(`[data-worker-field="type_${t.key}_count"]`)?.value||0);
      const rate=Number(card.querySelector(`[data-worker-field="type_${t.key}_rate_bdt"]`)?.value||0);
@@ -1610,16 +1627,17 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      if(totalInput)totalInput.value=amount.toFixed(2);
      breakdown[`type_${t.key}`]={count,rate_bdt:rate,total_bdt:amount};
      totalObjects+=count;
-     totalPayment+=amount;
+     objectPayment+=amount;
     });
-    totalPayment=Number(totalPayment.toFixed(2));
+    objectPayment=Number(objectPayment.toFixed(2));
+    const totalPayment=Number((objectPayment+fixedPayment+bonusPayment).toFixed(2));
     const objectsEl=card.querySelector('[data-worker-total-objects]');
     const assignedEls=card.querySelectorAll('[data-worker-assigned-total]');
     if(objectsEl)objectsEl.value=String(totalObjects);
     assignedEls.forEach(el=>el.textContent=advMoney(totalPayment));
     card.dataset.calculatedAssigned=String(totalPayment);
     card.dataset.calculatedObjects=String(totalObjects);
-    card.dataset.breakdownJson=JSON.stringify({...breakdown,total_objects:totalObjects,total_payment_bdt:totalPayment});
+    card.dataset.breakdownJson=JSON.stringify({...breakdown,total_objects:totalObjects,object_payment_bdt:objectPayment,fixed_payment_bdt:fixedPayment,bonus_payment_bdt:bonusPayment,total_payment_bdt:totalPayment});
    };
    const saveWorkerObjectDraft=card=>{
     updateWorkerCard(card);
@@ -1655,12 +1673,12 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      const liveDraft=workerObjectDrafts.get(String(cb.value));
      const liveFields=liveDraft?.fields||{};
      const saved=liveDraft?.breakdown||readOldWorkerBreakdown(old);
-     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
-     const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Enter object counts and rates to replace this older fixed allocation.</p>`:'';
+     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_')||['fixed_payment_bdt','bonus_payment_bdt'].includes(k));
+     const legacyHint=old&&!hasBreakdown?`<p class="muted adv-worker-legacy-hint">Previously assigned: ${advMoney(old.assigned_amount)}. Existing allocation is preserved unless you enter object counts/rates or a fixed/bonus amount.</p>`:'';
      return `<div class="adv-worker-object-card" data-worker-card="${esc(cb.value)}">
       <div class="adv-worker-object-head"><div><h4>${esc(workerLabel)}</h4><small>${esc(workerSubline)}</small></div><div class="adv-worker-object-assigned"><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
       ${legacyHint}
-      <div class="adv-worker-object-types">${workerObjectTypes.map(t=>{
+      <div class="adv-worker-object-section-label"><strong>Object Payment</strong><span>Optional — complete only the types applicable to this member.</span></div><div class="adv-worker-object-types">${workerObjectTypes.map(t=>{
        const savedType=saved[`type_${t.key}`]||{};
        const count=Number(liveFields[`type_${t.key}_count`]??savedType.count??saved[`type_${t.key}_count`]??0);
        const rate=Number(liveFields[`type_${t.key}_rate_bdt`]??savedType.rate_bdt??saved[`type_${t.key}_rate_bdt`]??0);
@@ -1672,6 +1690,10 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
         </div>
        </div>`;
       }).join('')}</div>
+      <div class="adv-worker-fixed-bonus-row">
+       <label>Fixed Payment For Fixed Price Project (BDT)<input type="number" min="0" step="any" data-worker-field="fixed_payment_bdt" value="${liveFields.fixed_payment_bdt??saved.fixed_payment_bdt??''}" placeholder="Optional"></label>
+       <label>Bonus Payment (BDT)<input type="number" min="0" step="any" data-worker-field="bonus_payment_bdt" value="${liveFields.bonus_payment_bdt??saved.bonus_payment_bdt??''}" placeholder="Optional"></label>
+      </div>
       <div class="adv-worker-object-footer"><label>Total Number of Objects<input type="number" readonly data-worker-total-objects value="${Number(liveFields.total_objects??saved.total_objects??workerObjectTypes.reduce((n,t)=>n+Number((saved[`type_${t.key}`]||{}).count??0),0))}"></label><div><span>Worker Assigned Total</span><strong data-worker-assigned-total>${advMoney(liveDraft?(liveDraft.useLegacy?liveDraft.legacyAssigned:liveDraft.calculatedAssigned):(old?.assigned_amount||0))}</strong></div></div>
      </div>`;
     }).join('');
@@ -1679,13 +1701,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      const old=oldW.find(w=>w.member_id===card.dataset.workerCard);
      const liveDraft=workerObjectDrafts.get(String(card.dataset.workerCard));
      const saved=liveDraft?.breakdown||readOldWorkerBreakdown(old);
-     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_'));
+     const hasBreakdown=Object.keys(saved).some(k=>k.startsWith('type_')||['fixed_payment_bdt','bonus_payment_bdt'].includes(k));
      updateWorkerCard(card);
      if((liveDraft?.useLegacy===true)||(!hasBreakdown&&old)){
       card.dataset.legacyAssigned=String(Number(liveDraft?.legacyAssigned??old?.assigned_amount??0));
       card.dataset.useLegacy=String(liveDraft?.useLegacy??true);
       const updateAssigned=()=>{
-       const anyInput=[...card.querySelectorAll('[data-worker-field$="_count"],[data-worker-field$="_rate_bdt"]')].some(x=>Number(x.value||0)!==0);
+       const anyInput=[...card.querySelectorAll('[data-worker-field$="_count"],[data-worker-field$="_rate_bdt"],[data-worker-field="fixed_payment_bdt"],[data-worker-field="bonus_payment_bdt"]')].some(x=>Number(x.value||0)!==0);
        card.dataset.useLegacy=String(!anyInput);
        const amount=anyInput?Number(card.dataset.calculatedAssigned||0):Number(card.dataset.legacyAssigned||0);
        card.querySelectorAll('[data-worker-assigned-total]').forEach(el=>el.textContent=advMoney(amount));
@@ -1726,8 +1748,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      const previewAmounts=workerIds.map(id=>preAmounts.get(id)??Number(oldW.find(w=>String(w.member_id)===String(id))?.assigned_amount||0));
      const previewTotal=Number(previewAmounts.reduce((sum,n)=>sum+n,0).toFixed(2));
      if(previewTotal>Number(c.total_payment_bdt||0)+0.01){msg.textContent=`Worker object-based allocations ${previewTotal.toFixed(2)} exceed project worker payment pool ${Number(c.total_payment_bdt||0).toFixed(2)}.`;return;}
-     const emptyIndex=previewAmounts.findIndex(n=>n<=0);
-     if(emptyIndex>=0){const id=workerIds[emptyIndex],draft=temporaryDrafts.get(id),worker=members.find(m=>String(m.member_id)===String(id));msg.textContent=`Enter at least one object count and payment rate for ${draft?draft.name||'Temporary Member':worker?.full_name||id}.`;return;}
      const paidConflict=workerIds.find((id,i)=>Number(oldW.find(w=>String(w.member_id)===String(id))?.paid_amount||0)>previewAmounts[i]+0.005);
      if(paidConflict){msg.textContent='A worker’s new assigned amount cannot be lower than the amount already paid. Increase the allocation or review payment history.';return;}
     }
@@ -1826,8 +1846,6 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      });
      const sum=Number(alloc.reduce((x,y)=>x+y.assigned_amount,0).toFixed(2));
      if(sum>pool+0.01){msg.textContent=`Worker object-based allocations ${sum.toFixed(2)} exceed project worker payment pool ${pool.toFixed(2)}.`;return;}
-     const noAmount=alloc.find(a=>a.assigned_amount<=0);
-     if(noAmount){msg.textContent=`Enter at least one object count and payment rate for ${memberName(noAmount.member_id)}.`;return;}
     }
    const invalidPaid=alloc.find(a=>a.paid_amount>a.assigned_amount);if(invalidPaid){msg.textContent=`Assigned amount for ${memberName(invalidPaid.member_id)} is lower than the amount already paid. Increase allocation or review payment history.`;return;}
    const wr=await supabase.from('project_worker_payments').upsert(alloc,{onConflict:'project_id,member_id'});if(wr.error){msg.textContent=wr.error.message;return;}
