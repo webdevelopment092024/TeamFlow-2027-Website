@@ -1684,8 +1684,9 @@ async function confirmDeleteUnlinkedAssignment(assignmentId){
 }
 
 
-function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,getMemberName){
+function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,getMemberName,getMemberRecord){
  const getName=getMemberName||((id)=>id||'Member');
+ const getRecord=getMemberRecord||(()=>null);
  const items=(assignmentRows||[]).filter(a=>a.member_id).slice().sort((a,b)=>String(getName(a.member_id)).localeCompare(String(getName(b.member_id))));
  const completed=items.filter(a=>a.delivery_status==='Approved').length;
  const delivered=items.filter(a=>a.delivery_status==='Delivered').length;
@@ -1693,6 +1694,38 @@ function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,
  const overlay=document.createElement('div');
  overlay.className='modal-backdrop open';
  overlay.style.zIndex='12040';
+ const isTemporary=member=>{
+  const role=String(member?.role||'').trim().toLowerCase();
+  const name=String(member?.full_name||'').trim().toLowerCase();
+  return role==='temporary member'||name==='temporary member'||name.startsWith('temporary member (');
+ };
+ const temporaryName=member=>{
+  const fullName=String(member?.full_name||'').trim();
+  const match=fullName.match(/^Temporary Member\s*\((.*?)\)\s*$/i);
+  return match?match[1].trim():'';
+ };
+ const renderItems=()=>items.map(a=>{
+  const approved=a.delivery_status==='Approved';
+  const isDelivered=a.delivery_status==='Delivered';
+  const member=getRecord(a.member_id);
+  const displayName=getName(a.member_id);
+  const phone=String(member?.phone||'').trim();
+  const temporary=isTemporary(member);
+  const deliveryState=approved?'Completed':isDelivered?'Delivered':a.delivery_stage==='revision'?'In Revision':a.delivery_status||'Pending';
+  return `<div class="assignment-delivery-manager-row ${temporary?'is-temporary-member':''}">
+   <div class="assignment-delivery-avatar">${esc(String(displayName||'M').trim().slice(0,1).toUpperCase())}</div>
+   <div class="assignment-delivery-manager-person">
+    <strong>${esc(displayName)}</strong>
+    <small>${esc(a.member_id)}</small>
+    ${temporary?`<small class="assignment-temporary-phone">${phone?`Mobile: ${esc(phone)}`:'Mobile number not added yet'}</small>`:''}
+   </div>
+   <div class="assignment-delivery-manager-status">${status(deliveryState)}</div>
+   <div class="assignment-delivery-manager-actions">
+    ${temporary?`<button type="button" class="btn ghost assignment-temp-edit-button" data-edit-temp-member="${esc(a.member_id)}">Edit Details</button>`:''}
+    ${approved?'<span class="assignment-delivery-completed-label">Completed</span>':`<button type="button" class="btn ${isDelivered?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${isDelivered?'Resubmit':'Deliver'}</button>`}
+   </div>
+  </div>`;
+ }).join('');
  overlay.innerHTML=`<section class="modal assignment-delivery-manager-modal" role="dialog" aria-modal="true">
   <div class="modal-head assignment-delivery-manager-head">
    <div><span class="assignment-delivery-eyebrow">PROJECT DELIVERY</span><h2>Manage Member Deliveries</h2><p>${esc(projectTitle)}</p></div>
@@ -1703,35 +1736,85 @@ function openProjectMemberDeliveryManager(projectId,projectTitle,assignmentRows,
    <div><strong>${completed}</strong><span>Completed</span></div>
    <div><strong>${delivered}</strong><span>Submitted · Awaiting Review</span></div>
   </div>
-  <div class="assignment-delivery-manager-list">
-   ${items.length?items.map(a=>{
-    const approved=a.delivery_status==='Approved';
-    const delivered=a.delivery_status==='Delivered';
-    const member=getName(a.member_id);
-    const deliveryState=approved?'Completed':delivered?'Delivered':a.delivery_stage==='revision'?'In Revision':a.delivery_status||'Pending';
-    return `<div class="assignment-delivery-manager-row">
-     <div class="assignment-delivery-avatar">${esc(String(member||'M').trim().slice(0,1).toUpperCase())}</div>
-     <div class="assignment-delivery-manager-person"><strong>${esc(member)}</strong><small>${esc(a.member_id)}</small></div>
-     <div class="assignment-delivery-manager-status">${status(deliveryState)}</div>
-     ${approved?'<span class="assignment-delivery-completed-label">Completed</span>':`<button type="button" class="btn ${delivered?'ghost':'primary'}" data-manager-submit="${esc(a.assignment_id)}">${delivered?'Resubmit':'Deliver'}</button>`}
-    </div>`;
-   }).join(''):'<div class="empty">No assigned members found.</div>'}
-  </div>
+  <div class="assignment-delivery-manager-list">${items.length?renderItems():'<div class="empty">No assigned members found.</div>'}</div>
   <div class="modal-actions"><button type="button" class="btn ghost" data-delivery-manager-close>Close</button></div>
  </section>`;
  document.body.appendChild(overlay);
  const close=()=>overlay.remove();
  overlay.querySelectorAll('[data-delivery-manager-close]').forEach(b=>b.addEventListener('click',close));
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
- overlay.querySelectorAll('[data-manager-submit]').forEach(button=>button.addEventListener('click',()=>{
-  const a=items.find(x=>String(x.assignment_id)===String(button.dataset.managerSubmit));
-  if(!a)return;
-  close();
-  memberSubmit(a.assignment_id,projectTitle,a,getName(a.member_id));
- }));
+ overlay.addEventListener('click',e=>{
+  const editButton=e.target.closest('[data-edit-temp-member]');
+  if(editButton){
+   const memberId=String(editButton.dataset.editTempMember);
+   const member=getRecord(memberId);
+   if(!member)return;
+   openTemporaryMemberDetailsEditor(member,async updated=>{
+    Object.assign(member,updated);
+    const list=overlay.querySelector('.assignment-delivery-manager-list');
+    if(list)list.innerHTML=renderItems();
+    try{await records();}catch(err){console.warn('Assignment list refresh failed after temporary member update:',err);}
+   });
+   return;
+  }
+  const submitButton=e.target.closest('[data-manager-submit]');
+  if(submitButton){
+   const a=items.find(x=>String(x.assignment_id)===String(submitButton.dataset.managerSubmit));
+   if(!a)return;
+   close();
+   memberSubmit(a.assignment_id,projectTitle,a,getName(a.member_id));
+  }
+ });
 }
 
-
+function openTemporaryMemberDetailsEditor(member,onSaved){
+ const current=String(member.full_name||'').trim().match(/^Temporary Member\s*\((.*?)\)\s*$/i);
+ const initialName=current?current[1].trim():'';
+ const initialPhone=String(member.phone||'').trim();
+ const layer=document.createElement('div');
+ layer.className='modal-backdrop open assignment-temp-member-edit-backdrop';
+ layer.style.zIndex='12070';
+ layer.innerHTML=`<section class="modal assignment-temp-member-edit-modal" role="dialog" aria-modal="true" aria-labelledby="assignment-temp-member-edit-title">
+  <div class="modal-head">
+   <div><span class="assignment-delivery-eyebrow">TEMPORARY MEMBER</span><h2 id="assignment-temp-member-edit-title">Member Details</h2><p class="muted">${esc(member.member_id||'')}</p></div>
+   <button type="button" class="btn ghost" data-temp-edit-close aria-label="Close">✕</button>
+  </div>
+  <form data-temp-member-form>
+   <label>Member Name<input type="text" name="member_name" value="${esc(initialName)}" placeholder="Enter member name" maxlength="120" required></label>
+   <label>Mobile Number<input type="tel" name="phone" value="${esc(initialPhone)}" placeholder="01XXXXXXXXX" inputmode="numeric" maxlength="14" required></label>
+   <p class="assignment-temp-member-help">Use a valid 11-digit Bangladesh mobile number. This updates the existing Temporary Member; the Member ID and delivery history remain unchanged.</p>
+   <p class="assignment-temp-member-error" data-temp-member-error hidden></p>
+   <div class="modal-actions"><button type="button" class="btn ghost" data-temp-edit-close>Cancel</button><button type="submit" class="btn primary">Save Details</button></div>
+  </form>
+ </section>`;
+ document.body.appendChild(layer);
+ const close=()=>layer.remove();
+ layer.querySelectorAll('[data-temp-edit-close]').forEach(button=>button.addEventListener('click',close));
+ layer.addEventListener('click',event=>{if(event.target===layer)close();});
+ const form=layer.querySelector('[data-temp-member-form]');
+ const error=layer.querySelector('[data-temp-member-error]');
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  error.hidden=true;error.textContent='';
+  const name=String(form.elements.member_name.value||'').trim();
+  const rawPhone=String(form.elements.phone.value||'').trim();
+  const digits=rawPhone.replace(/\D/g,'').replace(/^880/,'0');
+  if(!name){error.textContent='Enter the Temporary Member name.';error.hidden=false;return;}
+  if(!/^01[3-9]\d{8}$/.test(digits)){error.textContent='Enter a valid 11-digit Bangladesh mobile number.';error.hidden=false;return;}
+  const save=form.querySelector('[type="submit"]');
+  save.disabled=true;save.textContent='Saving…';
+  const {error:saveError}=await supabase.from('members')
+   .update({full_name:`Temporary Member (${name})`,phone:digits,role:'Temporary Member'})
+   .eq('member_id',member.member_id);
+  if(saveError){
+   error.textContent=saveError.message||'Could not save member details.';
+   error.hidden=false;save.disabled=false;save.textContent='Save Details';return;
+  }
+  const updated={full_name:`Temporary Member (${name})`,phone:digits,role:'Temporary Member'};
+  close();
+  if(typeof onSaved==='function')await onSaved(updated);
+ });
+}
 async function records(){
  const cfg=configs[page];const rows=await query(cfg.table);
  if(page==='members'){
@@ -1873,7 +1956,7 @@ async function records(){
   const bindMemberDeliveryButtons=()=>document.querySelectorAll('[data-manage-member-delivery]').forEach(b=>b.onclick=()=>{
    const projectId=String(b.dataset.manageMemberDelivery);
    const groupRows=rows.filter(x=>String(x.project_id)===projectId);
-   if(groupRows.length)openProjectMemberDeliveryManager(projectId,projectName(projectId),groupRows,memberName);
+   if(groupRows.length)openProjectMemberDeliveryManager(projectId,projectName(projectId),groupRows,memberName,id=>members.find(m=>String(m.member_id)===String(id))||null);
   });
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
@@ -1945,6 +2028,7 @@ async function openForm(cfg,editRow=null){
  $('#modal-title').textContent=(editRow?'Edit ':'Add ')+cfg.title;
  const recordModal=$('#modal').querySelector('.modal');if(recordModal)recordModal.style.width=page==='members'?'min(900px,100%)':'';
  let projectOpts=[],memberOpts=[];
+ const projectAssignedMemberIds=new Set();
  if(page==='projects'||page==='assignments'){
    const mr=await supabase.from('members').select('member_id,full_name,status').order('full_name');
    if(mr.error){$('#form-message').textContent=mr.error.message;return;}
@@ -1965,7 +2049,7 @@ async function openForm(cfg,editRow=null){
    if(page==='projects'&&key==='owner_member_id')return `<label>${label}<select name="owner_member_id"><option value="">No project owner</option>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.owner_member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='project_id')return `<label>${label}<select name="project_id" required><option value="">Select project…</option>${projectOpts.map(o=>`<option value="${esc(o.value)}" ${editRow&&String(editRow.project_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
    if(page==='assignments'&&key==='member_id'&&editRow)return `<label class="wide">${label}<select name="member_id" required>${memberOpts.map(o=>`<option value="${esc(o.value)}" ${String(editRow.member_id)===String(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;
-   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<details class="member-multi" style="position:relative"><summary class="member-multi-summary" style="list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:white;color:var(--text);display:flex;justify-content:space-between;align-items:center"><span data-member-summary>Select team members…</span><span aria-hidden="true">▾</span></summary><div class="member-multi-options" style="position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:220px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(15,23,42,.14)">${memberOpts.map(o=>`<label style="display:flex;gap:9px;align-items:center;padding:8px 6px;cursor:pointer;font-weight:400"><input type="checkbox" name="member_id" value="${esc(o.value)}" style="width:auto;margin:0"><span>${esc(o.label)}</span></label>`).join('')}</div></details><small class="muted">Choose all members for this project now. A project can only be assigned once; each selected member is linked under the same project assignment.</small></label>`;
+   if(page==='assignments'&&key==='member_id')return `<label class="wide">${label}<details class="member-multi" style="position:relative"><summary class="member-multi-summary" style="list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:white;color:var(--text);display:flex;justify-content:space-between;align-items:center"><span data-member-summary>Select team members…</span><span aria-hidden="true">▾</span></summary><div class="member-multi-options" style="position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:220px;overflow:auto;background:white;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(15,23,42,.14)">${memberOpts.map(o=>`<label style="display:flex;gap:9px;align-items:center;padding:8px 6px;cursor:pointer;font-weight:400"><input type="checkbox" name="member_id" value="${esc(o.value)}" style="width:auto;margin:0"><span>${esc(o.label)}</span></label>`).join('')}</div></details><small class="muted" data-project-member-note>Members already assigned in Projects are selected automatically. Manage those project members from Projects; you can add extra members here.</small></label>`;
    const rawVal=editRow?.[key]??'';const val=type==='datetime-local'&&rawVal?(()=>{const d=new Date(rawVal);return Number.isNaN(d.getTime())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);})():rawVal;
    return `<label class="${type==='textarea'?'wide':''}">${label}${type==='select'?`<select name="${key}" ${required?'required':''}><option value="">Select…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(val)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select>`:type==='textarea'?`<textarea name="${key}" rows="3">${esc(val)}</textarea>`:`<input name="${key}" type="${type}" value="${esc(val)}" ${required?'required':''} ${type==='number'?'step="any"':''}>`}</label>`;
  }).join('');
@@ -2002,8 +2086,60 @@ async function openForm(cfg,editRow=null){
  const memberPicker=document.querySelector('.member-multi');
  if(memberPicker){
    const summary=memberPicker.querySelector('[data-member-summary]');
+   const note=memberPicker.querySelector('[data-project-member-note]');
    const updateMemberSummary=()=>{const chosen=[...memberPicker.querySelectorAll('input[name="member_id"]:checked')];summary.textContent=chosen.length?chosen.map(x=>x.parentElement.querySelector('span').textContent).join(', '):'Select team members…';};
-   memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>cb.addEventListener('change',updateMemberSummary));
+   memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>cb.addEventListener('change',()=>{
+     if(projectAssignedMemberIds.has(String(cb.value))&&!cb.checked){
+       cb.checked=true;
+       if(note)note.textContent='This member is already assigned in Projects. Remove or change the member from the Projects page.';
+     }
+     updateMemberSummary();
+   }));
+   if(page==='assignments'&&!editRow){
+     const projectSelect=$('#record-form').elements.project_id;
+     let projectLoadToken=0;
+     const loadProjectMembers=async()=>{
+       const token=++projectLoadToken;
+       const projectId=String(projectSelect?.value||'').trim();
+       projectAssignedMemberIds.clear();
+       memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>{cb.checked=false;delete cb.dataset.projectAssigned;});
+       if(note)note.textContent='Select a project to load its assigned members automatically.';
+       updateMemberSummary();
+       if(!projectId)return;
+       if(note)note.textContent='Loading members assigned in Projects…';
+       if(projectSelect)projectSelect.disabled=true;
+       try{
+         const [paymentResult,assignmentResult]=await Promise.all([
+           supabase.from('project_worker_payments').select('member_id').eq('project_id',projectId),
+           supabase.from('assignments').select('member_id').eq('project_id',projectId)
+         ]);
+         if(token!==projectLoadToken)return;
+         if(paymentResult.error)throw paymentResult.error;
+         if(assignmentResult.error)throw assignmentResult.error;
+         const ids=[...new Set([
+           ...(paymentResult.data||[]).map(row=>String(row.member_id||'').trim()),
+           ...(assignmentResult.data||[]).map(row=>String(row.member_id||'').trim())
+         ].filter(Boolean))];
+         ids.forEach(id=>projectAssignedMemberIds.add(id));
+         memberPicker.querySelectorAll('input[name="member_id"]').forEach(cb=>{
+           if(projectAssignedMemberIds.has(String(cb.value))){
+             cb.checked=true;
+             cb.dataset.projectAssigned='true';
+           }
+         });
+         updateMemberSummary();
+         if(note)note.textContent=ids.length
+           ? `${ids.length} member${ids.length===1?'':'s'} loaded from Projects with their names and Member IDs. These members are preselected.`
+           : 'No members are assigned to this Project in Projects yet. Select members manually.';
+       }catch(error){
+         if(token===projectLoadToken&&note)note.textContent=`Could not load Project members: ${error.message||error}`;
+       }finally{
+         if(token===projectLoadToken&&projectSelect)projectSelect.disabled=false;
+       }
+     };
+     projectSelect?.addEventListener('change',loadProjectMembers);
+     if(projectSelect?.value)await loadProjectMembers();
+   }
  }
  $('#form-message').textContent='';$('#modal').classList.add('open');
  $('#record-form').onsubmit=async e=>{e.preventDefault();const formData=new FormData(e.currentTarget);const data=Object.fromEntries(formData.entries());if(page==='assignments')data.related_links=parseRelatedLinks(data.related_links);if(data.delivery_deadline_at)data.delivery_deadline_at=new Date(data.delivery_deadline_at).toISOString();for(const [k,v] of Object.entries(data))if(v==='')data[k]=null;
@@ -2049,8 +2185,32 @@ async function openForm(cfg,editRow=null){
      if((existingGroup||[]).length){$('#form-message').textContent='This project has already been assigned. A project can be assigned only once; add all required members in the same assignment.';return;}
      delete data.member_id;
      if(data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
-     const rows=selectedMemberIds.map((member_id,index)=>({...data,member_id,delivery_stage:'delivery',is_project_assignment_owner:index===0}));
-     const {error}=await supabase.from(cfg.table).insert(rows);if(error){$('#form-message').textContent=error.message;return;}
+     const {data:projectAssignmentRows,error:projectAssignmentRowsError}=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',data.project_id);
+     if(projectAssignmentRowsError){$('#form-message').textContent=projectAssignmentRowsError.message;return;}
+     const existingByMember=new Map((projectAssignmentRows||[]).filter(row=>row.member_id).map(row=>[String(row.member_id),row]));
+     const rowsToInsert=[];
+     for(const member_id of selectedMemberIds){
+       const existingRow=existingByMember.get(String(member_id));
+       const rowPatch={...data,member_id,delivery_stage:'delivery',is_project_assignment_owner:false};
+       if(existingRow){
+         const {error:updateError}=await supabase.from('assignments').update(rowPatch).eq('assignment_id',existingRow.assignment_id);
+         if(updateError){$('#form-message').textContent=`Could not update existing Project member assignment: ${updateError.message}`;return;}
+       }else rowsToInsert.push(rowPatch);
+     }
+     if(rowsToInsert.length){
+       const {error:insertError}=await supabase.from(cfg.table).insert(rowsToInsert);
+       if(insertError){$('#form-message').textContent=insertError.message;return;}
+     }
+     // Mark exactly one existing member row as the project-level group owner.
+     const {data:allProjectRows,error:allProjectRowsError}=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',data.project_id).order('created_at',{ascending:true});
+     if(allProjectRowsError){$('#form-message').textContent=allProjectRowsError.message;return;}
+     if(allProjectRows?.length){
+       const {error:clearOwnerError}=await supabase.from('assignments').update({is_project_assignment_owner:false}).eq('project_id',data.project_id);
+       if(clearOwnerError){$('#form-message').textContent=clearOwnerError.message;return;}
+       const ownerRow=selectedMemberIds.map(id=>allProjectRows.find(row=>String(row.member_id)===String(id))).find(Boolean)||allProjectRows[0];
+       const {error:ownerError}=await supabase.from('assignments').update({is_project_assignment_owner:true}).eq('assignment_id',ownerRow.assignment_id);
+       if(ownerError){$('#form-message').textContent=ownerError.message;return;}
+     }
    }else{
      const {error}=await supabase.from(cfg.table).insert(data);if(error){
       if(uploadedMemberPhotoPath)await supabase.storage.from('member-photos').remove([uploadedMemberPhotoPath]);
