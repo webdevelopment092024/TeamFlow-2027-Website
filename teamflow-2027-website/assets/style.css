@@ -1416,24 +1416,33 @@ button.is-deadline-locked:disabled,
 }
 .deadline-lock-note[hidden]{display:none!important}
 
-/* Task Board project row: Admin actions */
-.task-project-register{min-width:1260px}
+/* Task Board project row: Admin actions — keep every label inside its button. */
+.task-project-register{min-width:1280px}
 .task-project-register th:last-child,
-.task-project-register td:last-child{width:205px;min-width:205px}
+.task-project-register td:last-child{width:230px;min-width:230px;max-width:230px}
 .task-project-actions{
  display:grid;
  grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:stretch;
  gap:6px;
+ width:100%;
  min-width:0;
 }
 .task-project-actions .btn{
+ display:flex;
  width:100%;
  min-width:0;
- min-height:32px;
+ min-height:36px;
+ align-items:center;
  justify-content:center;
- padding:6px 8px;
- font-size:10px;
- white-space:nowrap;
+ padding:5px 6px;
+ box-sizing:border-box;
+ font-size:9px;
+ line-height:1.2;
+ text-align:center;
+ white-space:normal;
+ overflow-wrap:break-word;
+ word-break:normal;
 }
 .task-project-actions .btn.danger{
  background:#fff2f2;
@@ -1443,4 +1452,14 @@ button.is-deadline-locked:disabled,
 .task-project-actions .btn.primary{
  background:#356de8;
  color:#fff;
+}
+.task-project-actions .btn[data-task-project-manage]{
+ white-space:normal;
+ overflow-wrap:normal;
+}
+@media(max-width:700px){
+ .task-project-register th:last-child,
+ .task-project-register td:last-child{width:220px;min-width:220px;max-width:220px}
+ .task-project-actions{gap:5px}
+ .task-project-actions .btn{font-size:8.5px;padding:5px 4px}
 }
