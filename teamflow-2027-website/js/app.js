@@ -549,10 +549,10 @@ async function dashboard(){
  $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">TOTAL PROJECTS</div><div class="kpi-value">${p.length}</div><div class="kpi-foot">Imported and new projects</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${active}</div><div class="kpi-foot">Currently ongoing</div></div><div class="card"><div class="kpi-label">TEAM MEMBERS</div><div class="kpi-value">${m.length}</div><div class="kpi-foot">Visible to your account</div></div><div class="card"><div class="kpi-label">OPEN TASKS</div><div class="kpi-value">${t.filter(x=>!['Done','Completed','Cancelled'].includes(x.status)).length}</div><div class="kpi-foot">Not yet completed</div></div><div class="card"><div class="kpi-label">CANCELLATION RECOVERY DUE</div><div class="kpi-value">${money(recoveryDue)}</div><div class="kpi-foot">Separate reconciliation balance</div></div></div>${cancellationHtml}<div class="grid two-col" style="margin-top:14px"><div class="card"><div class="card-head"><h3>Recent projects</h3><a href="projects.html">View all →</a></div>${renderTable(p.slice(0,7),['project_name','project_code','source_platform','status'])}</div><div class="card"><div class="card-head"><h3>Payment snapshot</h3><span>BDT</span></div><div class="kpi-label">Paid payments</div><div class="kpi-value">${money(total)}</div><div class="kpi-foot">Historical amounts recorded as paid</div><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><div class="kpi-label">Outstanding / pending</div><div class="kpi-value">${money(pending)}</div><div class="kpi-foot">Not marked as paid</div></div></div>`;
  document.querySelectorAll('[data-view-record]').forEach(b=>{b.onclick=()=>{const row=p.find(r=>String(r.id)===String(b.dataset.viewId));if(row)openRecordView('Project Details',row);};});
 }
-async function deleteRecord(table,key,value){
+async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=null){
  if(profile.role!=='admin')return alert('Only Admin can delete records.');
  if(!value)return alert('This record has no usable primary key. Refresh the page and try again.');
- const row=(window.__rows||[]).find(r=>String(r[key])===String(value));
+ const row=rowOverride||(window.__rows||[]).find(r=>String(r[key])===String(value));
  const name=row?.project_name||row?.full_name||row?.title||row?.client_name||row?.assignment_id||row?.member_id||value;
  if(!confirm('Are you sure you want to delete this item?'))return;
  try{
@@ -577,7 +577,7 @@ async function deleteRecord(table,key,value){
      const {error:subErr}=await supabase.from('delivery_submissions').delete().eq('assignment_id',value);if(subErr)throw subErr;
    }
    const {error}=await supabase.from(table).delete().eq(key,value);if(error)throw error;
-   if(table==='projects')await advancedProjects();else await records();
+   if(typeof refreshAfterDelete==='function')await refreshAfterDelete();else if(table==='projects')await advancedProjects();else await records();
  }catch(err){alert(err.message||String(err));}
 }
 
@@ -1849,6 +1849,17 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    $('#adv-form-host').innerHTML='';await advancedProjects();
   };
  }
+ const requestedTaskBoardEdit=new URLSearchParams(location.search).get('edit');
+ if(requestedTaskBoardEdit){
+  const targetProject=projects.find(p=>[p.id,p.project_id,p.project_code].some(v=>String(v||'')===String(requestedTaskBoardEdit)));
+  const params=new URLSearchParams(location.search);
+  params.delete('edit');
+  const remainingQuery=params.toString();
+  history.replaceState(null,'',`${location.pathname}${remainingQuery?`?${remainingQuery}`:''}${location.hash}`);
+  if(targetProject)showForm(targetProject);
+  else alert('The requested Project could not be found. Refresh the Projects page and try again.');
+ }
+
 }
 
 function assignmentDeadline(a){
@@ -2586,7 +2597,7 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;return `<tr><td><strong>${esc(p.project_name||'—')}</strong></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(p.status||'—')}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2612,10 +2623,35 @@ async function records(){
   });
  const bindViewButtons=()=>document.querySelectorAll('[data-view-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.viewRecord,key=b.dataset.viewKey,row=rows.find(r=>String(r[key])===String(b.dataset.viewId));if(row)openRecordView(`${configs[table]?.title||table.replaceAll('_',' ')} Details`,row);});
  const bindTaskProjectViews=()=>document.querySelectorAll('[data-task-project-view]').forEach(b=>b.onclick=()=>{const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectView));if(p)openRecordView('Assigned Project Details',p);});
+
+ const bindTaskProjectActions=()=>{
+  if(profile?.role!=='admin')return;
+  document.querySelectorAll('[data-task-project-edit]').forEach(b=>b.onclick=()=>{
+   const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectEdit));
+   const projectKey=p?.id||p?.project_id||p?.project_code||b.dataset.taskProjectEdit;
+   if(projectKey)location.href=`projects.html?edit=${encodeURIComponent(projectKey)}`;
+  });
+  document.querySelectorAll('[data-task-project-manage]').forEach(b=>b.onclick=()=>{
+   const key=String(b.dataset.taskProjectManage);
+   const p=memberAssignedProjects.find(x=>[x.project_id,x.project_code,x.id].some(v=>String(v||'')===key));
+   if(!p)return;
+   const refs=new Set([p.project_id,p.project_code,p.id].filter(Boolean).map(String));
+   const groupRows=(assignments||[]).filter(a=>refs.has(String(a.project_id||''))&&a.member_id);
+   if(!groupRows.length){alert('No assigned member records were found for this project.');return;}
+   openProjectMemberDeliveryManager(p.project_id||key,p.project_name||projectName(key),groupRows,memberName,id=>members.find(m=>String(m.member_id)===String(id))||null);
+  });
+  document.querySelectorAll('[data-task-project-delete]').forEach(b=>b.onclick=()=>{
+   const p=memberAssignedProjects.find(x=>String(x.id||x.project_id||x.project_code)===String(b.dataset.taskProjectDelete));
+   const key=p?.id||b.dataset.taskProjectDelete;
+   if(!p||!key){alert('Project details could not be found. Refresh the Task Board and try again.');return;}
+   deleteRecord('projects','id',key,p,()=>records());
+  });
+ };
+
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
  const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
- if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
- $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}};
+ if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
+ $('#search').oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}};
  if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
