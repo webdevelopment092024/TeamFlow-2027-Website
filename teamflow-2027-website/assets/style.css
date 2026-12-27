@@ -651,3 +651,23 @@
  .delivery-group-delete-modal .modal-actions{flex-direction:column-reverse}
  .delivery-group-delete-modal .modal-actions .btn{width:100%}
 }
+
+/* Final alignment: keep Delivery Options content at the top of each project row. */
+.assignment-project-table td:nth-child(5){
+  vertical-align:top !important;
+}
+.assignment-delivery-manage{
+  align-items:center;
+  justify-content:flex-start;
+  min-height:0;
+  padding:8px 4px 4px;
+  text-align:center;
+}
+.assignment-delivery-manage-count{
+  align-items:center;
+  justify-content:flex-start;
+  text-align:center;
+}
+.assignment-delivery-manage>.btn{
+  margin:0;
+}
