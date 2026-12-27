@@ -804,3 +804,25 @@
   line-height:1.35;
   letter-spacing:.01em;
 }
+
+/* Align every Assignment project-row cell to the same top baseline. */
+.assignment-project-table tbody td{
+  vertical-align:top !important;
+  padding-top:12px !important;
+  padding-bottom:12px !important;
+}
+.assignment-project-table tbody td:first-child{
+  vertical-align:top !important;
+}
+.assignment-project-table tbody td:nth-child(5) .assignment-delivery-manage{
+  justify-content:flex-start;
+  padding:0 4px !important;
+  margin:0;
+  min-height:0;
+}
+.assignment-project-table tbody td:nth-child(5) .assignment-delivery-manage-count{
+  margin:0;
+}
+.assignment-project-table tbody td:nth-child(5) .assignment-delivery-manage>.btn{
+  margin:0;
+}
