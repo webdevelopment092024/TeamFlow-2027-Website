@@ -119,6 +119,173 @@ async function openRecordView(title,row,extra={}){
   return;
  }
 
+ if(title==='Assigned Project Details'){
+  const projectId=String(record.project_id||record.project_code||'').trim();
+  let projectAssignments=[],workerAllocations=[],projectMembers=[];
+  let relatedLoadMessage='';
+  try{
+   const queries=await Promise.all([
+    projectId?supabase.from('assignments').select('assignment_id,member_id,assigned_date,due_date,delivery_status,delivery_stage,delivered_at,status,agreed_payment').eq('project_id',projectId).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null}),
+    projectId?supabase.from('project_worker_payments').select('*').eq('project_id',projectId).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null})
+   ]);
+   if(queries[0].error)throw queries[0].error;
+   if(queries[1].error)throw queries[1].error;
+   projectAssignments=queries[0].data||[];
+   workerAllocations=queries[1].data||[];
+   const memberIds=[...new Set([...projectAssignments.map(x=>x.member_id),...workerAllocations.map(x=>x.member_id),record.owner_member_id].filter(Boolean).map(String))];
+   if(memberIds.length){
+    const {data,error}=await supabase.from('members').select('member_id,full_name,role').in('member_id',memberIds);
+    if(error)throw error;
+    projectMembers=data||[];
+   }
+  }catch(loadError){
+   relatedLoadMessage='Some team or payment details could not be loaded for this account.';
+   console.warn('Assigned Project Details related data:',loadError);
+  }
+  const memberById=new Map(projectMembers.map(m=>[String(m.member_id),m]));
+  const displayMember=id=>memberById.get(String(id))?.full_name||String(id||'Member');
+  const present=(value)=>value!==null&&value!==undefined&&String(value).trim()!==''&&String(value).trim()!=='—'&&String(value).trim()!=='-';
+  const showNum=(value)=>Number(value||0)!==0;
+  const bd=(value)=>advMoney(value);
+  const usd=(value)=>`$${Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const pct=(value)=>`${Number(value||0).toLocaleString('en-US',{maximumFractionDigits:2})}%`;
+  const detailValue=(key,value)=>{
+   if(!present(value))return '';
+   if(key==='status')return status(value);
+   if(['start_date','end_date'].includes(key))return esc(formatDateDisplay(value));
+   if(key==='created_at')return esc(formatDateTimeDisplay(value));
+   if(key==='price_usd'||key==='price_after_commission_usd'||key==='bonus_usd'||key==='bonus_after_commission_usd'||key==='promote_deduct_price_usd'||key==='promote_deduct_bonus_usd')return esc(usd(value));
+   if(['commission_percent','deduct_for_promote_percent','payment_percent','bonus_percent','provide_percent','worker_payment_percent'].includes(key))return esc(pct(value));
+   if(['usd_to_bdt_rate'].includes(key))return esc(Number(value).toLocaleString('en-US',{maximumFractionDigits:4}));
+   if(key.endsWith('_bdt'))return esc(bd(value));
+   if(key==='project_link'&&/^https?:\/\//i.test(String(value)))return `<a href="${esc(value)}" target="_blank" rel="noopener noreferrer">Open project link ↗</a>`;
+   return esc(String(value)).replace(/\n/g,'<br>');
+  };
+  const field=(label,key,opts={})=>{
+   const v=record[key];
+   if(!present(v))return '';
+   if(opts.hideZero!==false&&typeof v!=='boolean'&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)===0)return '';
+   return `<div class="assigned-project-detail-field ${opts.emphasis?'is-emphasis':''}"><span>${esc(label)}</span><strong>${detailValue(key,v)}</strong></div>`;
+  };
+  const group=(title,subtitle,fields,extraClass='')=>{
+   const content=fields.join('');
+   return content?`<section class="assigned-project-section ${extraClass}"><div class="assigned-project-section-heading"><div><h3>${esc(title)}</h3>${subtitle?`<p>${esc(subtitle)}</p>`:''}</div></div><div class="assigned-project-fields">${content}</div></section>`:'';
+  };
+  let rawLinks=record.related_links;
+  if(typeof rawLinks==='string'){
+   const text=rawLinks.trim();
+   if(text){try{rawLinks=JSON.parse(text);}catch(_){rawLinks=text.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);}}
+  }
+  const linkItems=Array.isArray(rawLinks)?rawLinks.map(x=>typeof x==='string'?x:(x?.url||x?.link||'')).filter(Boolean):[];
+  const relatedLinksHtml=linkItems.length?`<div class="assigned-project-related-links">${linkItems.map((url,i)=>/^https?:\/\//i.test(String(url))?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong><em>Open ↗</em></a>`:`<div><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong></div>`).join('')}</div>`:
+    (present(record.related_links)&&!Array.isArray(rawLinks)?`<div class="assigned-project-note">${esc(String(record.related_links))}</div>`:'');
+  const typeDefs=[
+   {key:'i',name:'Type I'},{key:'ii',name:'Type II'},{key:'iii',name:'Type III'},{key:'iv',name:'Type IV'},{key:'v',name:'Type V'}
+  ];
+  const objectRows=typeDefs.map(t=>{
+   const count=Number(record[`type_${t.key}_count`]||0);
+   const rate=Number(record[`type_${t.key}_rate_bdt`]||0);
+   const total=Number(record[`type_${t.key}_total_bdt`]||0);
+   return {name:t.name,count,rate,total};
+  }).filter(x=>x.count>0||x.rate>0||x.total>0);
+  const objectsTotal=objectRows.reduce((n,x)=>n+x.count,0);
+  const objectPaymentTotal=objectRows.reduce((n,x)=>n+x.total,0);
+  const objectSection=objectRows.length||showNum(record.total_objects)||showNum(record.fixed_payment_bdt)||showNum(record.bonus_payment_bdt)
+   ?`<section class="assigned-project-section assigned-project-object-section"><div class="assigned-project-section-heading"><div><h3>Object Payment</h3><p>Only object types with recorded entries are shown.</p></div></div>
+     ${showNum(record.total_objects)?`<div class="assigned-project-object-total"><span>Total Number of Objects</span><strong>${Number(record.total_objects).toLocaleString('en-US')}</strong></div>`:''}
+     ${objectRows.length?`<div class="assigned-project-object-grid">${objectRows.map(x=>`<article><div class="assigned-project-object-name">${esc(x.name)}</div><div><span>Object Count</span><strong>${x.count.toLocaleString('en-US')}</strong></div><div><span>Rate / Object</span><strong>${bd(x.rate)}</strong></div><div class="assigned-project-object-pay"><span>Total Payment</span><strong>${bd(x.total)}</strong></div></article>`).join('')}</div>`:''}
+     <div class="assigned-project-object-footer">${showNum(record.fixed_payment_bdt)?`<div><span>Fixed Payment</span><strong>${bd(record.fixed_payment_bdt)}</strong></div>`:''}${showNum(record.bonus_payment_bdt)?`<div><span>Bonus Payment</span><strong>${bd(record.bonus_payment_bdt)}</strong></div>`:''}<div><span>Object Payment Total</span><strong>${bd(objectPaymentTotal)}</strong></div></div>
+    </section>`:'';
+  const assignmentByMember=new Map();
+  projectAssignments.forEach(a=>{
+   const id=String(a.member_id||'');
+   if(!id)return;
+   const current=assignmentByMember.get(id)||[];
+   current.push(a);assignmentByMember.set(id,current);
+  });
+  const allMemberIds=[...new Set([...assignmentByMember.keys(),...workerAllocations.map(w=>String(w.member_id||'')).filter(Boolean)])];
+  const teamHtml=allMemberIds.length?`<section class="assigned-project-section assigned-project-team-section"><div class="assigned-project-section-heading"><div><h3>Assigned Team & Delivery</h3><p>Member-wise delivery and payment overview.</p></div><span>${allMemberIds.length} members</span></div><div class="assigned-project-team-list">${allMemberIds.map((id,index)=>{
+   const allocation=workerAllocations.find(w=>String(w.member_id)===id);
+   const rows=assignmentByMember.get(id)||[];
+   const latest=rows[rows.length-1]||{};
+   const isApproved=rows.some(a=>a.delivery_status==='Approved');
+   const isDelivered=rows.some(a=>a.delivery_status==='Delivered');
+   const deliveryStatus=isApproved?'Completed':isDelivered?'Submitted · Awaiting Review':latest.delivery_stage==='revision'?'In Revision':latest.delivery_status||'Pending';
+   const assigned=Number(allocation?.assigned_amount??latest.agreed_payment??0);
+   const paid=Number(allocation?.paid_amount||0);
+   const due=Math.max(0,Number((assigned-paid).toFixed(2)));
+   let breakdown=allocation?.object_payment_breakdown||{};
+   if(typeof breakdown==='string'){try{breakdown=JSON.parse(breakdown);}catch(_){breakdown={};}}
+   const memberObjectTypes=typeDefs.map(t=>{
+    const b=breakdown[`type_${t.key}`]||{};
+    const count=Number(b.count??breakdown[`type_${t.key}_count`]??0);
+    const total=Number(b.total_bdt??breakdown[`type_${t.key}_total_bdt`]??count*Number(b.rate_bdt??breakdown[`type_${t.key}_rate_bdt`]??0));
+    return {name:t.name,count,total};
+   }).filter(x=>x.count>0||x.total>0);
+   const objHtml=memberObjectTypes.length?`<div class="assigned-project-member-objects">${memberObjectTypes.map(x=>`<span>${esc(x.name)}: ${x.count} objects · ${bd(x.total)}</span>`).join('')}</div>`:'';
+   return `<article class="assigned-project-member-card"><div class="assigned-project-member-identity"><span class="assigned-project-member-avatar">${esc(displayMember(id).slice(0,1).toUpperCase())}</span><div><strong>${esc(displayMember(id))}</strong><small>${esc(id)}</small></div></div><div class="assigned-project-member-delivery">${status(deliveryStatus)}${latest.delivered_at?`<small>Delivered: ${esc(formatDateDisplay(latest.delivered_at))}</small>`:''}${latest.due_date?`<small>Deadline: ${esc(formatDateDisplay(latest.due_date))}</small>`:''}</div><div class="assigned-project-member-payment"><div><span>Assigned</span><strong>${bd(assigned)}</strong></div><div><span>Paid</span><strong>${bd(paid)}</strong></div><div><span>Due</span><strong>${bd(due)}</strong></div>${objHtml}</div></article>`;
+  }).join('')}</div></section>`:'';
+  const overviewFields=[
+   field('Project ID','project_id'),field('Project Code','project_code'),field('G Code','g_code'),
+   field('Project Status','status'),field('Project Type','project_type'),field('Category','category')
+  ];
+  const clientPlatformFields=[
+   field('Platform','source_platform'),field('Client','client_name'),
+   field('Platform Link','project_link'),
+   (record.owner_member_id?`<div class="assigned-project-detail-field"><span>Project Owner</span><strong>${esc(displayMember(record.owner_member_id))}<small class="assigned-project-field-sub">${esc(record.owner_member_id)}</small></strong></div>`:'')
+  ];
+  const timelineFields=[
+   field('Start Date','start_date'),field('End Date','end_date'),field('Payment Period','payment_timespan'),field('Created At','created_at')
+  ];
+  const pricingFields=[
+   field('Project Price','price_usd'),field('Price After Commission','price_after_commission_usd'),field('Bonus','bonus_usd'),
+   field('Bonus After Commission','bonus_after_commission_usd'),field('Commission','commission_percent'),
+   field('Promotion Deduction','deduct_for_promote_percent'),field('Promotion Deduction · Price','promote_deduct_price_usd'),
+   field('Promotion Deduction · Bonus','promote_deduct_bonus_usd'),field('USD to BDT Rate','usd_to_bdt_rate'),
+   field('Converted Project Price (BDT)','price_bdt')
+  ];
+  const entitlementFields=[
+   field('Payment Percentage','payment_percent'),field('Payment Entitlement','payment_should_bdt'),
+   field('Bonus Percentage','bonus_percent'),field('Bonus Entitlement','bonus_should_bdt'),
+   field('Main + Bonus Entitlement','main_bonus_should_bdt')
+  ];
+  const financialFields=[
+   field('Total Project Value','total_get_project_bdt'),field('Team Payment Budget','team_payment_budget_bdt'),
+   field('Manager Payment','manager_payment_bdt'),field('Margin','margin_bdt'),
+   field('Total Worker Payment','total_payment_bdt'),field('Worker Payment %','worker_payment_percent'),
+   field('Worker Percentage Payment','worker_percentage_payment_bdt'),field('Worker Payment Share','provide_percent'),
+   field('My Income','my_income_bdt'),field('Payment Weather','payment_weather')
+  ];
+  const headerStatus=status(record.status||'—');
+  overlay.innerHTML=`<section class="modal assigned-project-details-modal" role="dialog" aria-modal="true" aria-labelledby="assigned-project-details-title">
+   <header class="assigned-project-details-header"><div class="assigned-project-header-main"><span class="assigned-project-eyebrow">TASK BOARD · PROJECT OVERVIEW</span><h2 id="assigned-project-details-title">${esc(record.project_name||'Assigned Project')}</h2><div class="assigned-project-header-meta"><span>Code: <strong>${esc(record.project_code||'—')}</strong></span>${record.project_id?`<span>Project ID: <strong>${esc(record.project_id)}</strong></span>`:''}</div></div><div class="assigned-project-header-actions">${headerStatus}<button type="button" class="btn ghost" data-view-close aria-label="Close">✕</button></div></header>
+   <div class="assigned-project-highlight-grid">
+    ${showNum(record.price_usd)?`<div><span>Project Price</span><strong>${usd(record.price_usd)}</strong></div>`:''}
+    ${showNum(record.total_payment_bdt)?`<div><span>Worker Payment Pool</span><strong>${bd(record.total_payment_bdt)}</strong></div>`:''}
+    ${showNum(record.my_income_bdt)?`<div><span>My Income</span><strong>${bd(record.my_income_bdt)}</strong></div>`:''}
+   </div>
+   ${group('Project Overview','Core project identification and workflow.',overviewFields,'assigned-project-overview-section')}
+   ${group('Client & Platform','Where the project came from and who it is for.',clientPlatformFields)}
+   ${group('Timeline','Project dates and payment period.',timelineFields)}
+   ${group('Price, Commission & Promotion','Project value after commission and promotional deductions.',pricingFields)}
+   ${group('Payment Entitlement','Expected payment portions based on the project agreement.',entitlementFields)}
+   ${objectSection}
+   ${group('Financial Summary','Worker payment and retained income.',financialFields,'assigned-project-financial-section')}
+   ${teamHtml}
+   ${relatedLinksHtml?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>Related Links</h3><p>Project references and working documents.</p></div></div>${relatedLinksHtml}</section>`:''}
+   ${present(record.notes)?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>Project Notes</h3></div></div><div class="assigned-project-note">${esc(record.notes).replace(/\n/g,'<br>')}</div></section>`:''}
+   ${relatedLoadMessage?`<div class="assigned-project-load-note">${esc(relatedLoadMessage)}</div>`:''}
+   <footer class="assigned-project-details-footer"><button type="button" class="btn ghost" data-view-close>Close</button></footer>
+  </section>`;
+  document.body.appendChild(overlay);
+  const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  overlay.querySelectorAll('[data-view-close]').forEach(b=>b.addEventListener('click',close));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',onKey);
+  return;
+ }
+
  if(title==='Delivery Submission Details'){
   const submittedAt=record.submitted_at?formatDateTimeDisplay(record.submitted_at):'—';
   const reviewedAt=record.reviewed_at?formatDateTimeDisplay(record.reviewed_at):'—';
@@ -2117,7 +2284,7 @@ async function records(){
  }
  let memberAssignedProjects=[];
  if(page==='tasks'){
-   const projectFields='id,project_id,project_name,project_code,status,owner_member_id,created_at';
+   const projectFields='*';
    const assignedIds=[...new Set((assignments||[]).map(a=>String(a.project_id||'').trim()).filter(Boolean))];
    if(profile.role==='admin'){
      const assignedSet=new Set(assignedIds);
