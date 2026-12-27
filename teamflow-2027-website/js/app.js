@@ -121,25 +121,39 @@ async function openRecordView(title,row,extra={}){
 
  if(title==='Assigned Project Details'){
   const projectId=String(record.project_id||record.project_code||'').trim();
+  const isAdminView=profile?.role==='admin';
+  const ownMemberId=String(profile?.member_id||'').trim();
   let projectAssignments=[],workerAllocations=[],projectMembers=[];
   let relatedLoadMessage='';
   try{
-   const queries=await Promise.all([
-    projectId?supabase.from('assignments').select('assignment_id,member_id,assigned_date,due_date,delivery_status,delivery_stage,delivered_at,status,agreed_payment').eq('project_id',projectId).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null}),
-    projectId?supabase.from('project_worker_payments').select('*').eq('project_id',projectId).order('created_at',{ascending:true}):Promise.resolve({data:[],error:null})
-   ]);
+   const assignmentRequest=projectId
+    ?supabase.from('assignments').select(isAdminView?'*':'assignment_id,member_id,assigned_date,due_date,delivery_deadline_at,revision_deadline_at,delivery_status,delivery_stage,delivered_at,status,agreed_payment,notes,related_links').eq('project_id',projectId).order('created_at',{ascending:true})
+    :Promise.resolve({data:[],error:null});
+   const allocationRequest=projectId
+    ?supabase.from('project_worker_payments').select(isAdminView?'*':'member_id,distribution_mode,assigned_amount,object_payment_breakdown,paid_amount').eq('project_id',projectId)
+    :Promise.resolve({data:[],error:null});
+   if(!isAdminView){
+    if(!ownMemberId)throw new Error('Your Member ID is not linked to this login. Contact the administrator.');
+    assignmentRequest?.eq?.('member_id',ownMemberId);
+    allocationRequest?.eq?.('member_id',ownMemberId);
+   }
+   const queries=await Promise.all([assignmentRequest,allocationRequest]);
    if(queries[0].error)throw queries[0].error;
    if(queries[1].error)throw queries[1].error;
    projectAssignments=queries[0].data||[];
    workerAllocations=queries[1].data||[];
-   const memberIds=[...new Set([...projectAssignments.map(x=>x.member_id),...workerAllocations.map(x=>x.member_id),record.owner_member_id].filter(Boolean).map(String))];
+   const memberIds=isAdminView
+    ?[...new Set([...projectAssignments.map(x=>x.member_id),...workerAllocations.map(x=>x.member_id)].filter(Boolean).map(String))]
+    :[ownMemberId];
    if(memberIds.length){
-    const {data,error}=await supabase.from('members').select('member_id,full_name,role').in('member_id',memberIds);
+    let memberRequest=supabase.from('members').select('member_id,full_name,role').in('member_id',memberIds);
+    if(!isAdminView)memberRequest=memberRequest.eq('member_id',ownMemberId);
+    const {data,error}=await memberRequest;
     if(error)throw error;
     projectMembers=data||[];
    }
   }catch(loadError){
-   relatedLoadMessage='Some team or payment details could not be loaded for this account.';
+   relatedLoadMessage='Some project information could not be loaded for this account.';
    console.warn('Assigned Project Details related data:',loadError);
   }
   const memberById=new Map(projectMembers.map(m=>[String(m.member_id),m]));
@@ -225,6 +239,96 @@ async function openRecordView(title,row,extra={}){
    const objHtml=memberObjectTypes.length?`<div class="assigned-project-member-objects">${memberObjectTypes.map(x=>`<span>${esc(x.name)}: ${x.count} objects · ${bd(x.total)}</span>`).join('')}</div>`:'';
    return `<article class="assigned-project-member-card"><div class="assigned-project-member-identity"><span class="assigned-project-member-avatar">${esc(displayMember(id).slice(0,1).toUpperCase())}</span><div><strong>${esc(displayMember(id))}</strong><small>${esc(id)}</small></div></div><div class="assigned-project-member-delivery">${status(deliveryStatus)}${latest.delivered_at?`<small>Delivered: ${esc(formatDateDisplay(latest.delivered_at))}</small>`:''}${latest.due_date?`<small>Deadline: ${esc(formatDateDisplay(latest.due_date))}</small>`:''}</div><div class="assigned-project-member-payment"><div><span>Assigned</span><strong>${bd(assigned)}</strong></div><div><span>Paid</span><strong>${bd(paid)}</strong></div><div><span>Due</span><strong>${bd(due)}</strong></div>${objHtml}</div></article>`;
   }).join('')}</div></section>`:'';
+  if(!isAdminView){
+   const ownAssignment=projectAssignments.find(a=>String(a.member_id)===ownMemberId)||null;
+   const ownAllocation=workerAllocations.find(w=>String(w.member_id)===ownMemberId)||null;
+   const ownName=displayMember(ownMemberId);
+   const assignedAmount=Number(ownAllocation?.assigned_amount??ownAssignment?.agreed_payment??0);
+   const paidAmount=Number(ownAllocation?.paid_amount||0);
+   const dueAmount=Math.max(0,Number((assignedAmount-paidAmount).toFixed(2)));
+   const ownDeliveryState=!ownAssignment?'Not Assigned'
+    :ownAssignment.delivery_status==='Approved'?'Completed'
+    :ownAssignment.delivery_stage==='revision'?'In Revision'
+    :ownAssignment.delivery_status==='Delivered'?'Submitted · Awaiting Review'
+    :ownAssignment.delivery_status||'Pending';
+   const ownDeadline=ownAssignment?.delivery_stage==='revision'
+    ?(ownAssignment.revision_deadline_at||ownAssignment.due_date)
+    :(ownAssignment.delivery_deadline_at||ownAssignment.due_date);
+   const ownDate=(value,withTime=false)=>{
+    if(!present(value))return '';
+    return esc(withTime?formatDateTimeDisplay(value):formatDateDisplay(value));
+   };
+   const ownField=(label,value,kind='text')=>{
+    if(!present(value))return '';
+    let rendered=kind==='date'?ownDate(value):kind==='datetime'?ownDate(value,true):kind==='status'?status(value):esc(String(value)).replace(/\n/g,'<br>');
+    return `<div class="assigned-project-detail-field"><span>${esc(label)}</span><strong>${rendered}</strong></div>`;
+   };
+   let ownBreakdown=ownAllocation?.object_payment_breakdown||{};
+   if(typeof ownBreakdown==='string'){try{ownBreakdown=JSON.parse(ownBreakdown);}catch(_){ownBreakdown={};}}
+   const ownObjectRows=typeDefs.map(t=>{
+    const raw=ownBreakdown[`type_${t.key}`]||{};
+    const count=Number(raw.count??ownBreakdown[`type_${t.key}_count`]??0);
+    const rate=Number(raw.rate_bdt??ownBreakdown[`type_${t.key}_rate_bdt`]??0);
+    const total=Number(raw.total_bdt??ownBreakdown[`type_${t.key}_total_bdt`]??count*rate);
+    return {name:t.name,count,rate,total};
+   }).filter(x=>x.count>0||x.rate>0||x.total>0);
+   const ownObjectCount=ownObjectRows.reduce((n,x)=>n+x.count,0);
+   const ownObjectTotal=ownObjectRows.reduce((n,x)=>n+x.total,0);
+   const ownLinks=parseRelatedLinks(ownAssignment?.related_links?.length?ownAssignment.related_links:record.related_links);
+   const memberLinksHtml=ownLinks.length?`<div class="assigned-project-related-links">${ownLinks.map((url,i)=>/^https?:\/\//i.test(String(url))?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong><em>Open ↗</em></a>`:`<div><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(url)}</strong></div>`).join('')}</div>`:'';
+   const ownProjectFields=[
+    ownField('Project Code',record.project_code),
+    ownField('Project Type',record.project_type),
+    ownField('Category',record.category),
+    ownField('Platform',record.source_platform),
+    ownField('Project Status',record.status,'status')
+   ];
+   const ownTimelineFields=[
+    ownField('Project Start Date',record.start_date,'date'),
+    ownField('Project End Date',record.end_date,'date'),
+    ownField('Assigned Date',ownAssignment?.assigned_date,'date'),
+    ownField('Delivery Deadline',ownDeadline,'datetime'),
+    ownField('Delivered Date',ownAssignment?.delivered_at,'date')
+   ];
+   const ownAssignmentFields=[
+    ownField('Delivery Status',ownDeliveryState,'status'),
+    ownField('Assignment Status',ownAssignment?.status,'status'),
+    ownField('Agreed Payment',ownAssignment?.agreed_payment!==null&&ownAssignment?.agreed_payment!==undefined?bd(ownAssignment.agreed_payment):'')
+   ];
+   const ownObjectSection=ownObjectRows.length?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>Only the object entries assigned to your account.</p></div></div><div class="assigned-project-object-total"><span>My Total Objects</span><strong>${ownObjectCount.toLocaleString('en-US')}</strong></div><div class="assigned-project-object-grid">${ownObjectRows.map(x=>`<article><div class="assigned-project-object-name">${esc(x.name)}</div><div><span>Object Count</span><strong>${x.count.toLocaleString('en-US')}</strong></div><div><span>Rate / Object</span><strong>${bd(x.rate)}</strong></div><div class="assigned-project-object-pay"><span>Total Payment</span><strong>${bd(x.total)}</strong></div></article>`).join('')}</div><div class="assigned-project-object-footer"><div><span>My Object Payment Total</span><strong>${bd(ownObjectTotal)}</strong></div></div></section>`:`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>My Object Payment</h3><p>No object entries have been recorded for your assignment.</p></div></div></section>`;
+   const ownPaymentFields=[
+    ownField('Assigned Amount',bd(assignedAmount)),
+    ownField('Total Paid',bd(paidAmount)),
+    ownField('Remaining Due',bd(dueAmount)),
+    ownField('Distribution Method',ownAllocation?.distribution_mode||'')
+   ];
+   overlay.innerHTML=`<section class="modal assigned-project-details-modal member-assigned-project-details-modal" role="dialog" aria-modal="true" aria-labelledby="assigned-project-details-title">
+    <header class="assigned-project-details-header"><div class="assigned-project-header-main"><span class="assigned-project-eyebrow">MY TASK BOARD · PRIVATE PROJECT VIEW</span><h2 id="assigned-project-details-title">${esc(record.project_name||'My Assigned Project')}</h2><div class="assigned-project-header-meta"><span>Member: <strong>${esc(ownName)}</strong></span><span>Member ID: <strong>${esc(ownMemberId)}</strong></span>${present(record.project_code)?`<span>Project Code: <strong>${esc(record.project_code)}</strong></span>`:''}</div></div><div class="assigned-project-header-actions">${status(ownDeliveryState)}<button type="button" class="btn ghost" data-view-close aria-label="Close">✕</button></div></header>
+    <div class="assigned-project-highlight-grid member-own-payment-highlights">
+     <div><span>My Assigned Amount</span><strong>${bd(assignedAmount)}</strong></div>
+     <div><span>My Total Paid</span><strong>${bd(paidAmount)}</strong></div>
+     <div><span>My Remaining Due</span><strong>${bd(dueAmount)}</strong></div>
+    </div>
+    ${group('Project Information','Basic information needed to identify and complete your assigned work.',ownProjectFields,'assigned-project-overview-section')}
+    ${group('My Assignment & Delivery','Your assignment details, delivery status and deadline.',ownTimelineFields.concat(ownAssignmentFields))}
+    ${ownObjectSection}
+    ${group('My Payment Summary','Only the payment allocation and payment history totals linked to your Member ID.',ownPaymentFields,'assigned-project-financial-section')}
+    ${present(record.project_link)?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>Project Work Link</h3><p>Open the project reference provided for your work.</p></div></div><div class="assigned-project-note"><a href="${esc(record.project_link)}" target="_blank" rel="noopener noreferrer">Open Project Link ↗</a></div></section>`:''}
+    ${memberLinksHtml?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>Related Links</h3><p>Reference links available for this assignment.</p></div></div>${memberLinksHtml}</section>`:''}
+    ${present(ownAssignment?.notes)?`<section class="assigned-project-section"><div class="assigned-project-section-heading"><div><h3>Assignment Instructions</h3><p>Notes attached to your assignment.</p></div></div><div class="assigned-project-note">${esc(ownAssignment.notes).replace(/\n/g,'<br>')}</div></section>`:''}
+    ${!ownAssignment?'<div class="assigned-project-load-note">No assignment record was returned for your Member ID. Contact the administrator if you believe this is incorrect.</div>':''}
+    ${relatedLoadMessage?`<div class="assigned-project-load-note">${esc(relatedLoadMessage)}</div>`:''}
+    <footer class="assigned-project-details-footer"><button type="button" class="btn ghost" data-view-close>Close</button></footer>
+   </section>`;
+   document.body.appendChild(overlay);
+   const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+   const onKey=e=>{if(e.key==='Escape')close();};
+   overlay.querySelectorAll('[data-view-close]').forEach(b=>b.addEventListener('click',close));
+   overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+   document.addEventListener('keydown',onKey);
+   return;
+  }
+
   const overviewFields=[
    field('Project ID','project_id'),field('Project Code','project_code'),field('G Code','g_code'),
    field('Project Status','status'),field('Project Type','project_type'),field('Category','category')
@@ -2284,7 +2388,7 @@ async function records(){
  }
  let memberAssignedProjects=[];
  if(page==='tasks'){
-   const projectFields='*';
+   const projectFields=profile.role==='admin'?'*':'id,project_id,project_name,project_code,project_type,status,source_platform,category,start_date,end_date,project_link,related_links,payment_timespan,created_at';
    const assignedIds=[...new Set((assignments||[]).map(a=>String(a.project_id||'').trim()).filter(Boolean))];
    if(profile.role==='admin'){
      const assignedSet=new Set(assignedIds);
