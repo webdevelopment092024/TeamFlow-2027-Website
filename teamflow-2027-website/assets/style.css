@@ -1378,3 +1378,40 @@
 .member-assigned-project-details-modal .member-own-payment-highlights>div:nth-child(3) strong{
  color:#b7791f;
 }
+
+/* Delivery deadline lock: keep the button visible, but clearly inactive after expiry. */
+.assignment-countdown.assignment-countdown-expired,
+.assignment-countdown-expired{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ min-width:82px;
+ padding:6px 10px;
+ border:1px solid #fecaca;
+ border-radius:8px;
+ background:#fff1f2;
+ color:#c62838;
+ font-size:12px;
+ font-weight:850;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+button.is-deadline-locked:disabled,
+.btn.is-deadline-locked:disabled{
+ opacity:.52;
+ filter:grayscale(.35);
+ cursor:not-allowed;
+ box-shadow:none;
+ pointer-events:none;
+}
+.deadline-lock-note{
+ margin:9px 0 0;
+ padding:8px 10px;
+ border:1px solid #fecaca;
+ border-radius:8px;
+ background:#fff7f7;
+ color:#b42332;
+ font-size:11px;
+ line-height:1.45;
+}
+.deadline-lock-note[hidden]{display:none!important}
