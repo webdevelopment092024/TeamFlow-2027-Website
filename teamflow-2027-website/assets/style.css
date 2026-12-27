@@ -835,3 +835,78 @@
 .assignment-project-table td:nth-child(11){
   width:235px;
 }
+
+/* Task Board project register */
+.task-project-register{min-width:1050px}
+.task-project-register td{vertical-align:middle}
+.task-project-member-names{max-width:260px;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.5}
+.task-project-progress{display:grid;gap:5px;min-width:100px}
+.task-project-progress>div:first-child{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px}
+.task-project-progress small{color:var(--muted)}
+.task-project-progress-track{height:6px;border-radius:99px;background:#e9eef5;overflow:hidden}
+.task-project-progress-track span{display:block;height:100%;border-radius:99px;background:#3971e8}
+
+/* Project cancellation and payment reconciliation */
+.adv-project-action-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0;white-space:normal}
+.adv-project-action-stack .btn{min-width:0;width:100%;justify-content:center;padding:6px 7px;font-size:10px}
+.adv-project-action-stack .btn.warning{background:#fff7e7;color:#9b6818;border:1px solid #f4dfad}
+.project-cancellation-backdrop,.project-cancellation-settlement-backdrop{display:flex;align-items:center;justify-content:center;padding:16px}
+.project-cancellation-modal,.project-cancellation-record-modal,.project-cancellation-settlement-modal{
+ width:min(900px,96vw);max-height:92vh;overflow:auto;padding:22px 24px;
+ border:1px solid #e6ebf2;border-radius:17px;background:#fff;box-shadow:0 28px 90px rgba(15,23,42,.3)
+}
+.project-cancellation-record-modal{width:min(1120px,97vw)}
+.project-cancellation-settlement-modal{width:min(570px,95vw)}
+.project-cancellation-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:14px;border-bottom:1px solid #edf0f4;margin-bottom:15px}
+.project-cancellation-head>div{min-width:0}
+.project-cancellation-head>div>span{display:block;color:#8b5e16;font-weight:850;font-size:9px;letter-spacing:.14em;margin-bottom:5px}
+.project-cancellation-head h2{margin:0;font-size:19px;color:var(--text)}
+.project-cancellation-head p{margin:5px 0 0;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.project-cancellation-alert{padding:12px 13px;border:1px solid #f0dfb7;background:#fff9eb;border-radius:11px;margin-bottom:14px}
+.project-cancellation-alert strong{display:block;font-size:12px;color:#825b19}
+.project-cancellation-alert p{margin:5px 0 0;font-size:10px;line-height:1.55;color:#806d4b}
+.project-cancellation-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.project-cancellation-fields label,.project-cancellation-settlement-modal form>label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:650;color:var(--text);min-width:0}
+.project-cancellation-fields input,.project-cancellation-fields textarea,.project-cancellation-settlement-modal input,.project-cancellation-settlement-modal select,.project-cancellation-settlement-modal textarea{width:100%;min-width:0}
+.project-cancellation-reason{grid-column:1/-1}
+.project-cancellation-reason span{font-size:9px;color:#bf5966;font-weight:700}
+.project-cancellation-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:17px 0 9px}
+.project-cancellation-section-head h3{font-size:13px;margin:0;color:var(--text)}
+.project-cancellation-section-head p{font-size:10px;color:var(--muted);margin:4px 0 0;line-height:1.5}
+.project-cancellation-section-head>span{font-size:10px;color:var(--muted);white-space:nowrap}
+.project-cancellation-member-list{display:grid;gap:7px;max-height:280px;overflow:auto;padding:2px}
+.project-cancellation-member{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(80px,.7fr) minmax(80px,.7fr) minmax(150px,1fr);align-items:center;gap:10px;padding:10px 11px;border:1px solid #e9eef5;border-radius:10px;background:#fbfcfe;min-width:0}
+.project-cancellation-member-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.project-cancellation-member-info strong{font-size:11px;overflow-wrap:anywhere}
+.project-cancellation-member-info small{font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.project-cancellation-member>div:not(:first-child){display:flex;flex-direction:column;gap:4px}
+.project-cancellation-member>div>span,.project-cancellation-member label>span{font-size:9px;color:var(--muted)}
+.project-cancellation-member>div>strong{font-size:11px}
+.project-cancellation-member label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.project-cancellation-member input{min-width:0;width:100%;padding:7px 8px}
+.project-cancellation-footnote{margin-top:10px;padding:10px 11px;border-radius:9px;background:#f4f7fb;color:#64748b;font-size:10px;line-height:1.55}
+.project-cancellation-error{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:11px}
+.project-cancellation-record-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:13px 0}
+.project-cancellation-record-summary>div{display:flex;flex-direction:column;gap:5px;padding:11px 12px;background:#f8fafc;border:1px solid #e7edf4;border-radius:10px;min-width:0}
+.project-cancellation-record-summary span{font-size:9px;color:var(--muted)}
+.project-cancellation-record-summary strong{font-size:13px;overflow-wrap:anywhere}
+.project-cancellation-reason-view{padding:11px 12px;background:#fff9eb;border:1px solid #f1e4c8;border-radius:10px}
+.project-cancellation-reason-view span{font-size:9px;color:#8b6a35;font-weight:750}
+.project-cancellation-reason-view p{font-size:11px;color:var(--text);white-space:pre-wrap;margin:5px 0 0;line-height:1.55}
+.project-cancellation-table-wrap{max-width:100%;overflow:auto}
+.project-cancellation-table-wrap table{min-width:1050px}
+.project-cancellation-table-wrap td small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.project-cancel-due{color:#c04452}
+.project-cancel-settled{color:#16835d}
+.project-cancellation-record-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid #edf0f4}
+.project-cancellation-record-footer>span{font-size:10px;color:var(--muted)}
+.project-cancellation-settlement-modal form{display:grid;gap:11px}
+.project-cancellation-settlement-modal .modal-actions{margin-top:4px}
+@media(max-width:760px){
+ .project-cancellation-modal,.project-cancellation-record-modal,.project-cancellation-settlement-modal{width:97vw;padding:16px}
+ .project-cancellation-member{grid-template-columns:1fr 1fr;gap:8px}
+ .project-cancellation-member-info{grid-column:1/-1}
+ .project-cancellation-fields{grid-template-columns:1fr}
+ .project-cancellation-record-summary{grid-template-columns:1fr 1fr}
+ .adv-project-action-stack{grid-template-columns:1fr}
+}
