@@ -2008,16 +2008,6 @@ async function openTaskBoardRevisionModal(projectId,projectTitle,groupRows){
  });
 }
 
-function markAssignmentRevision(projectId){
- const defaultDate=new Date(Date.now()+24*60*60*1000);
- const local=new Date(defaultDate.getTime()-defaultDate.getTimezoneOffset()*60000).toISOString().slice(0,16);
- const value=prompt('Set the shared revision deadline (YYYY-MM-DDTHH:MM) for all members on this project:',local);
- if(value===null)return;
- const parsed=new Date(value);
- if(Number.isNaN(parsed.getTime())){alert('Please enter a valid date and time.');return;}
- if(await setAssignmentDeadline(projectId,parsed.toISOString(),'revision'))await records();
-}
-
 function parseRelatedLinks(value){
  if(Array.isArray(value))return [...new Set(value.map(x=>String(x||'').trim()).filter(Boolean))];
  if(typeof value==='string'&&value.trim()){
@@ -2657,7 +2647,8 @@ async function records(){
   });
   const bindAssignmentRevisionButtons=()=>document.querySelectorAll('[data-project-revision]').forEach(b=>b.onclick=()=>{
    const projectId=String(b.dataset.projectRevision);
-   if(rows.some(x=>String(x.project_id)===projectId))markAssignmentRevision(projectId);
+   const groupRows=rows.filter(x=>String(x.project_id)===projectId);
+   if(groupRows.length)openTaskBoardRevisionModal(projectId,projectName(projectId),groupRows);
   });
   const bindProjectAssignmentViewEdit=()=>{
    document.querySelectorAll('[data-view-assignment-project]').forEach(b=>b.onclick=()=>openProjectAssignmentView(String(b.dataset.viewAssignmentProject)));
