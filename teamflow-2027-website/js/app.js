@@ -3974,6 +3974,24 @@ async function memberProjects(){
  .member-project-detail-stat{border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0;background:var(--card,#fff);box-shadow:0 1px 2px rgba(16,24,40,.03)}
  .member-project-detail-stat small{display:block;color:var(--muted);font-size:11px;letter-spacing:.02em}
  .member-project-detail-stat strong{display:block;margin-top:6px;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+ .member-project-payment-summary{background:linear-gradient(135deg,#f8fbff 0%,#f4f7fc 100%);border-color:#d9e4f2}
+ .member-project-payment-summary h3{font-size:15px;letter-spacing:-.01em}
+ .member-project-payment-summary-grid{gap:12px}
+ .member-project-payment-summary-grid .member-project-detail-stat{position:relative;overflow:hidden;min-height:82px;padding:14px 15px 13px 18px;border-radius:13px;background:#fff;border-color:#e2e8f0;box-shadow:0 5px 14px rgba(15,23,42,.055)}
+ .member-project-payment-summary-grid .member-project-detail-stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#64748b}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(1){background:linear-gradient(135deg,#eff6ff 0%,#fff 100%);border-color:#bfdbfe}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(1):before{background:#3b82f6}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(2){background:linear-gradient(135deg,#ecfdf5 0%,#fff 100%);border-color:#a7f3d0}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(2):before{background:#10b981}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(3){background:linear-gradient(135deg,#fff7ed 0%,#fff 100%);border-color:#fed7aa}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(3):before{background:#f97316}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(4){background:linear-gradient(135deg,#f5f3ff 0%,#fff 100%);border-color:#ddd6fe}
+ .member-project-payment-summary-grid .member-project-detail-stat:nth-child(4):before{background:#8b5cf6}
+ .member-project-payment-summary-grid .member-project-detail-stat small{font-size:11px;font-weight:650;color:#64748b;letter-spacing:.035em}
+ .member-project-payment-summary-grid .member-project-detail-stat strong{font-size:18px;font-weight:800;letter-spacing:-.025em;color:#172033}
+ @media(max-width:700px){.member-project-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:420px){.member-project-payment-summary-grid{grid-template-columns:1fr}}
+
  .member-project-allocation-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.member-project-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .member-project-allocation-card,.member-project-history-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card,#fff);min-width:0}.member-project-allocation-card{width:100%;box-sizing:border-box}
  .member-project-card-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:750}
@@ -4145,7 +4163,7 @@ async function memberProjects(){
    <div class="member-project-card-heading"><span>Payment Allocation ${i+1}</span>${status(p.payment_status)}</div>
    <div class="member-project-allocation-breakdown"><b>Distribution:</b> ${esc(p.distribution_mode||'—')}</div>
    <div class="member-project-component-section"><h4>Payment Components</h4>${paymentBreakdownCards(p)}</div>
-   <div class="member-project-card-metrics member-project-total-highlights"><div class="total-assigned"><small>Total Assigned</small><strong>${money(p.assigned)}</strong><span>Assigned amount</span></div><div class="total-paid"><small>Total Paid</small><strong>${money(p.paid)}</strong><span>Payment received</span></div><div class="total-due"><small>Total Due</small><strong>${money(p.due)}</strong><span>Remaining balance</span></div></div>
+   
   </article>`).join('')}</div>`:'<div class="member-project-detail-empty">No payment allocation has been assigned to this member for this project.</div>';
   const historyHtml=txs.length?`<div class="member-project-history-grid">${txs.map(t=>`<article class="member-project-history-card">
    <div><small>Payment Date</small><strong>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'—'}</strong></div>
@@ -4178,7 +4196,7 @@ async function memberProjects(){
     <div class="member-project-detail-stat"><small>Assigned Date</small><strong>${esc(row.assigned_date?formatDateDisplay(row.assigned_date):'—')}</strong></div>
     <div class="member-project-detail-stat"><small>Deadline</small><strong>${esc(row.deadline?formatDateDisplay(row.deadline):'—')}</strong></div>
    </div>
-   <div class="member-project-detail-section"><h3>Payment Summary</h3><div class="member-project-detail-grid">
+   <div class="member-project-detail-section member-project-payment-summary"><h3>Payment Summary</h3><div class="member-project-detail-grid member-project-payment-summary-grid">
     <div class="member-project-detail-stat"><small>Assigned (BDT)</small><strong>${money(assigned)}</strong></div>
     <div class="member-project-detail-stat"><small>Paid (BDT)</small><strong>${money(paid)}</strong></div>
     <div class="member-project-detail-stat"><small>Due (BDT)</small><strong>${money(due)}</strong></div>
