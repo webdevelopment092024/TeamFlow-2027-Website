@@ -1623,3 +1623,28 @@ button.is-deadline-locked:disabled,
  box-shadow:none;
  filter:none;
 }
+
+/* Keep long delivery/revision countdown labels fully readable inside their own cell. */
+.assignment-countdown-cell{
+ display:block;
+ width:100%;
+ max-width:100%;
+ min-width:0;
+ overflow-x:auto;
+ overflow-y:hidden;
+ white-space:nowrap;
+ padding-bottom:3px;
+ scrollbar-width:thin;
+ scrollbar-color:#aeb8c6 transparent;
+}
+.assignment-countdown-cell .assignment-countdown{
+ display:inline-flex;
+ width:max-content;
+ min-width:max-content;
+ max-width:none;
+ white-space:nowrap;
+ flex:0 0 auto;
+}
+.assignment-countdown-cell::-webkit-scrollbar{height:4px}
+.assignment-countdown-cell::-webkit-scrollbar-thumb{background:#aeb8c6;border-radius:6px}
+.assignment-countdown-cell::-webkit-scrollbar-track{background:transparent}
