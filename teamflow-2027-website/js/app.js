@@ -3677,17 +3677,23 @@ async function projectMemberPayments(){
 
 async function memberProjects(){
  if(profile?.role!=='admin'){location.href='dashboard.html';return;}
- const [projectResult,memberResult,assignmentResult,submissionResult]=await Promise.all([
+ const [projectResult,memberResult,assignmentResult,submissionResult,paymentResult,transactionResult]=await Promise.all([
   supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(20000),
   supabase.from('members').select('*').order('full_name').limit(10000),
   supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(30000),
-  supabase.from('delivery_submissions').select('*').order('submitted_at',{ascending:false}).limit(30000)
+  supabase.from('delivery_submissions').select('*').order('submitted_at',{ascending:false}).limit(30000),
+  supabase.from('project_worker_payments').select('*').limit(30000),
+  supabase.from('project_worker_payment_transactions').select('*').order('payment_date',{ascending:false}).order('created_at',{ascending:false}).limit(50000)
  ]);
- const loadError=projectResult.error||memberResult.error||assignmentResult.error||submissionResult.error;
+ const loadError=projectResult.error||memberResult.error||assignmentResult.error||submissionResult.error||paymentResult.error||transactionResult.error;
  if(loadError)throw loadError;
  const projects=projectResult.data||[],members=memberResult.data||[];
  const assignments=await hideUnconfirmedLegacyAutoAssignments(assignmentResult.data||[]);
  const submissions=submissionResult.data||[];
+ const workerPayments=paymentResult.data||[];
+ const workerTransactions=transactionResult.data||[];
+ const transactionsByAllocation=new Map();
+ workerTransactions.forEach(tx=>{const key=String(tx.worker_payment_id||'');if(!key)return;if(!transactionsByAllocation.has(key))transactionsByAllocation.set(key,[]);transactionsByAllocation.get(key).push(tx);});
  const projectByRef=new Map();
  projects.forEach(p=>[p.project_id,p.id,p.project_code].filter(v=>v!==null&&v!==undefined&&String(v).trim()).forEach(v=>projectByRef.set(String(v),p)));
  const memberById=new Map(members.map(m=>[String(m.member_id),m]));
@@ -3785,6 +3791,15 @@ async function memberProjects(){
    <div class="card"><div class="card-head"><h3>Monthly Project Activity</h3></div><div id="member-project-monthly"></div></div>
   </div>
   <div class="card"><div class="card-head"><h3>Member Performance</h3></div><div id="member-project-performance"></div></div>
+  <div class="member-payment-summary-grid" id="member-payment-summary"></div>
+  <div class="member-project-analytics-grid">
+   <div class="card"><div class="card-head"><h3>Project-wise Payment Details</h3><span id="member-payment-record-count" class="muted"></span></div>
+    <div class="member-payment-toolbar"><input class="search" id="member-payment-search" placeholder="Search project, member, code or payment status…"><button class="btn ghost" type="button" id="member-payment-export-excel">Export Excel</button><button class="btn ghost" type="button" id="member-payment-export-pdf">Export PDF</button></div>
+    <div id="member-payment-register"></div>
+   </div>
+   <div class="card"><div class="card-head"><h3>Monthly Payment Activity</h3></div><div id="member-payment-monthly"></div></div>
+  </div>
+  <div class="card"><div class="card-head"><h3>Detailed Payment History</h3><span id="member-payment-history-count" class="muted"></span></div><div id="member-payment-history"></div></div>
  </section>`;
  const styles=document.createElement('style');styles.id='member-projects-style';
  styles.textContent=`
@@ -3800,6 +3815,23 @@ async function memberProjects(){
  .member-project-donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 0}.member-project-donut{width:170px;height:170px;border-radius:50%;background:conic-gradient(#3b82f6 0 25%,#16a34a 25% 50%,#d97706 50% 75%,#dc2626 75% 100%);position:relative;flex:none}.member-project-donut:after{content:'';position:absolute;inset:28px;border-radius:50%;background:var(--card,#fff)}.member-project-donut-center{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:700}.member-project-legend{display:grid;gap:9px}.member-project-legend span{display:flex;align-items:center;gap:8px;font-size:12px}.member-project-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
  .member-project-bars{display:grid;gap:12px;padding:10px 0}.member-project-bar-row{display:grid;grid-template-columns:48px 1fr 32px;align-items:center;gap:9px;font-size:12px}.member-project-bar-track{height:12px;background:#edf1f5;border-radius:9px;overflow:hidden}.member-project-bar-fill{height:100%;background:#3b82f6;border-radius:9px}
  .member-project-performance{width:100%;border-collapse:collapse}.member-project-performance th,.member-project-performance td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+ .member-payment-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+ .member-payment-stat{background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}
+ .member-payment-stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+ .member-payment-stat strong{display:block;font-size:23px;margin-top:8px}
+ .member-payment-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+ .member-payment-toolbar .search{flex:1;min-width:220px}
+ .member-payment-register-table,.member-payment-history-table{width:100%;border-collapse:collapse;min-width:900px}
+ .member-payment-register-table th,.member-payment-register-table td,.member-payment-history-table th,.member-payment-history-table td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px;vertical-align:top}
+ .member-payment-amount{font-weight:700;white-space:nowrap}
+ .member-payment-breakdown{white-space:normal;min-width:160px;line-height:1.55;color:var(--muted)}
+ .member-payment-status{white-space:nowrap}
+ .member-payment-monthly{display:grid;gap:12px;padding:10px 0}
+ .member-payment-month-row{display:grid;grid-template-columns:48px 1fr 110px;align-items:center;gap:9px;font-size:12px}
+ .member-payment-month-track{height:12px;background:#edf1f5;border-radius:9px;overflow:hidden}
+ .member-payment-month-fill{height:100%;background:#16a34a;border-radius:9px}
+ @media(max-width:850px){.member-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:520px){.member-payment-summary-grid{grid-template-columns:1fr 1fr}.member-payment-stat strong{font-size:19px}}
  @media(max-width:850px){.member-project-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.member-project-analytics-grid{grid-template-columns:1fr}}
  @media(max-width:520px){.member-project-summary-grid{grid-template-columns:1fr 1fr}.member-project-stat strong{font-size:21px}.member-project-toolbar .search{min-width:100%}}
  `;
@@ -3842,10 +3874,80 @@ async function memberProjects(){
   const stats=[...memberStats.values()].sort((a,b)=>(b.completed-a.completed)||(b.delivery-a.delivery)||a.name.localeCompare(b.name));
   $('#member-project-performance').innerHTML=stats.length?`<div class="table-wrap"><table class="member-project-performance"><thead><tr><th>Member</th><th>Ongoing</th><th>Completed</th><th>Delivery</th><th>Cancelled</th><th>Total</th></tr></thead><tbody>${stats.map(m=>`<tr><td>${esc(m.name)}<small class="muted" style="display:block">${esc(m.id)}</small></td><td>${m.ongoing}</td><td>${m.completed}</td><td>${m.delivery}</td><td>${m.cancelled}</td><td><b>${m.ongoing+m.completed+m.delivery+m.cancelled}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No member project records found.</div>';
  };
- const refresh=()=>{renderSummary();renderTables();renderAnalytics();};
+ const selectedPaymentRows=()=>{
+  if(selectedFilter==='__all__')return paymentRows;
+  if(selectedFilter==='__owner__')return paymentRows.filter(r=>String(r.project_owner_id||'')===ownerId);
+  return paymentRows.filter(r=>String(r.member_id)===selectedFilter);
+ };
+ const money=n=>`BDT ${new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0))}`;
+ const paymentBreakdown=row=>{
+  let raw=row.object_payment_breakdown||{};
+  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{raw={};}}
+  const labels=[];
+  ['i','ii','iii','iv','v'].forEach(t=>{
+   const v=raw?.[`type_${t}`]||raw?.[t]||{};
+   const count=Number(v.count??v.number_of_objects??raw?.[`type_${t}_count`]??0),rate=Number(v.rate_bdt??v.rate??raw?.[`type_${t}_rate_bdt`]??0),total=Number(v.total_bdt??v.total??raw?.[`type_${t}_total_bdt`]??count*rate);
+   if(count||rate||total)labels.push(`Type ${t.toUpperCase()}: ${count} × ${money(rate)} = ${money(total)}`);
+  });
+  const fixed=Number(raw.fixed_payment_bdt||0),bonus=Number(raw.bonus_payment_bdt||0);
+  if(fixed)labels.push(`Fixed Payment: ${money(fixed)}`);
+  if(bonus)labels.push(`Bonus: ${money(bonus)}`);
+  return labels.length?labels.join('<br>'):'—';
+ };
+ const paymentRows=workerPayments.map(w=>{
+  const project=projectByRef.get(String(w.project_id||'')),member=memberById.get(String(w.member_id||''));
+  const assigned=Number(w.assigned_amount||0),paid=Number(w.paid_amount||0),due=Math.max(0,Number((assigned-paid).toFixed(2)));
+  const transactions=transactionsByAllocation.get(String(w.id||''))||[];
+  const activeTransactions=transactions.filter(t=>!t.is_cancelled);
+  const activeTxTotal=activeTransactions.reduce((sum,t)=>sum+Number(t.amount||0),0);
+  const legacyPaid=Math.max(0,Number((paid-activeTxTotal).toFixed(2)));
+  return {id:w.id,project_id:w.project_id,project_name:project?.project_name||'Unknown project',project_code:project?.project_code||project?.project_id||'—',project_status:project?.status||'—',project_owner_id:String(project?.owner_member_id||''),member_id:String(w.member_id||''),member_name:member?.full_name||w.member_id||'Unknown member',distribution_mode:w.distribution_mode||'—',object_payment_breakdown:w.object_payment_breakdown,assigned,paid,due,payment_status:due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid',transactions,activeTransactions,legacyPaid};
+ });
+ const renderPaymentAnalytics=()=>{
+  const base=selectedPaymentRows();
+  const assigned=base.reduce((sum,r)=>sum+r.assigned,0),paid=base.reduce((sum,r)=>sum+r.paid,0),due=base.reduce((sum,r)=>sum+r.due,0);
+  const activeTx=base.flatMap(r=>r.activeTransactions.map(t=>({...t,project_name:r.project_name,project_code:r.project_code,member_name:r.member_name,member_id:r.member_id})));
+  $('#member-payment-summary').innerHTML=[
+   ['TOTAL ASSIGNED',money(assigned)],['TOTAL PAID',money(paid)],['OUTSTANDING DUE',money(due)],['PAYMENT TRANSACTIONS',activeTx.length+base.filter(r=>r.legacyPaid>0.005).length]
+  ].map(([label,value])=>`<div class="member-payment-stat"><small>${label}</small><strong>${value}</strong></div>`).join('');
+  const q=String($('#member-payment-search')?.value||'').trim().toLowerCase();
+  const visible=base.filter(r=>!q||`${r.project_name} ${r.project_code} ${r.member_name} ${r.member_id} ${r.payment_status} ${r.distribution_mode}`.toLowerCase().includes(q));
+  $('#member-payment-record-count').textContent=`${visible.length} records`;
+  $('#member-payment-register').innerHTML=visible.length?`<div class="table-wrap"><table class="member-payment-register-table"><thead><tr><th>Project</th><th>Member</th><th>Distribution</th><th>Object Payment Details</th><th>Assigned (BDT)</th><th>Paid (BDT)</th><th>Due (BDT)</th><th>Status</th></tr></thead><tbody>${visible.map(r=>`<tr><td><strong>${esc(r.project_name)}</strong><small class="muted" style="display:block">${esc(r.project_code)}</small></td><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td>${esc(r.distribution_mode)}</td><td class="member-payment-breakdown">${paymentBreakdown(r)}</td><td class="member-payment-amount">${money(r.assigned)}</td><td class="member-payment-amount">${money(r.paid)}</td><td class="member-payment-amount">${money(r.due)}</td><td class="member-payment-status">${status(r.payment_status)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment allocations found for this member/filter.</div>';
+  const months=[];const now=new Date();for(let n=5;n>=0;n--){const d=new Date(now.getFullYear(),now.getMonth()-n,1);months.push({key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleString('en',{month:'short'}),amount:0});}
+  activeTx.forEach(tx=>{const key=String(tx.payment_date||'').slice(0,7),month=months.find(m=>m.key===key);if(month)month.amount+=Number(tx.amount||0);});
+  const max=Math.max(1,...months.map(m=>m.amount));
+  $('#member-payment-monthly').innerHTML=`<div class="member-payment-monthly">${months.map(m=>`<div class="member-payment-month-row"><span>${m.label}</span><div class="member-payment-month-track"><div class="member-payment-month-fill" style="width:${m.amount/max*100}%"></div></div><b>${money(m.amount)}</b></div>`).join('')}</div>`;
+  const history=base.flatMap(r=>{
+   const txs=r.transactions.map(t=>({...t,project_name:r.project_name,project_code:r.project_code,member_name:r.member_name,member_id:r.member_id}));
+   if(r.legacyPaid>0.005)txs.push({payment_date:null,payment_gateway:'Legacy Balance',transaction_id:'—',amount:r.legacyPaid,notes:'Previously recorded paid amount; no individual transaction detail was stored.',is_cancelled:false,legacy:true,project_name:r.project_name,project_code:r.project_code,member_name:r.member_name,member_id:r.member_id});
+   return txs;
+  }).sort((a,b)=>String(b.payment_date||b.created_at||'').localeCompare(String(a.payment_date||a.created_at||'')));
+  $('#member-payment-history-count').textContent=`${history.length} entries`;
+  $('#member-payment-history').innerHTML=history.length?`<div class="table-wrap"><table class="member-payment-history-table"><thead><tr><th>Date</th><th>Project</th><th>Member</th><th>Amount (BDT)</th><th>Gateway</th><th>Transaction ID</th><th>Notes</th><th>Status</th></tr></thead><tbody>${history.map(t=>`<tr style="${t.is_cancelled?'opacity:.65;text-decoration:line-through':''}"><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Date unavailable'}</td><td>${esc(t.project_name)}<small class="muted" style="display:block">${esc(t.project_code)}</small></td><td>${esc(t.member_name)}<small class="muted" style="display:block">${esc(t.member_id)}</small></td><td class="member-payment-amount">${money(t.amount)}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${esc(t.notes||t.cancellation_reason||'—')}</td><td>${status(t.is_cancelled?'Cancelled':t.legacy?'Legacy':'Paid')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment transactions have been recorded for this filter.</div>';
+ };
+ const refresh=()=>{renderSummary();renderTables();renderAnalytics();renderPaymentAnalytics();};
  $('#member-project-filter').value='__owner__';
  $('#member-project-filter').onchange=e=>{selectedFilter=e.target.value;currentPage=1;refresh();};
  $('#member-project-search').oninput=e=>{searchTerm=e.target.value.trim();currentPage=1;refresh();};
+ $('#member-payment-search').oninput=()=>renderPaymentAnalytics();
+ const paymentExportRows=()=>selectedPaymentRows().map(r=>({
+  'Project Name':r.project_name,'Project Code':r.project_code,'Member Name':r.member_name,'Member ID':r.member_id,
+  'Distribution Mode':r.distribution_mode,'Assigned Amount (BDT)':r.assigned,'Paid Amount (BDT)':r.paid,'Due Amount (BDT)':r.due,'Payment Status':r.payment_status,
+  'Object Payment Details':String(r.object_payment_breakdown?JSON.stringify(r.object_payment_breakdown):'')
+ }));
+ $('#member-payment-export-excel').onclick=()=>{
+  const data=paymentExportRows();if(!data.length){alert('No payment details to export.');return;}
+  const keys=Object.keys(data[0]),csv=[keys,...data.map(row=>keys.map(k=>row[k]??''))].map(line=>line.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='member-payment-analytics.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ $('#member-payment-export-pdf').onclick=()=>{
+  const data=paymentExportRows();if(!data.length){alert('No payment details to export.');return;}
+  const keys=Object.keys(data[0]),w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
+  const head=keys.map(k=>`<th>${esc(k)}</th>`).join(''),body=data.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k])}</td>`).join('')}</tr>`).join('');
+  w.document.write(`<!doctype html><html><head><title>Member Payment Analytics</title><style>body{font:12px Arial;padding:24px;color:#172033}h2{margin:0 0 6px}p{color:#667085}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #d9dee7;padding:7px;text-align:left;vertical-align:top}th{background:#f1f4f8}@page{size:landscape;margin:12mm}</style></head><body><h2>Member Payment Analytics</h2><p>Generated ${new Date().toLocaleString()}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+ };
  $('#member-project-size').onchange=e=>{pageSize=Number(e.target.value)||10;currentPage=1;refresh();};
  $('#member-project-prev').onclick=()=>{currentPage--;renderTables();};
  $('#member-project-next').onclick=()=>{currentPage++;renderTables();};
