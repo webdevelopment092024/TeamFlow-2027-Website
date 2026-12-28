@@ -1313,7 +1313,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
  async function showForm(edit){
   const projectRefs=edit?[edit.project_id,edit.project_code,edit.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
   const key=edit?(edit.project_id||edit.project_code||edit.id):null, oldA=edit?assignments.filter(a=>projectRefs.includes(String(a.project_id))):[],oldW=edit?workerPays.filter(w=>projectRefs.includes(String(w.project_id))):[];
-  const selected=[...new Set(oldA.map(a=>a.member_id).filter(Boolean))], val=k=>edit?.[k]??'';
+  const selected=[...new Set([...oldA.map(a=>a.member_id),...oldW.map(w=>w.member_id)].filter(Boolean).map(String))], val=k=>edit?.[k]??'';
   const groups=[
    {title:'Project Information',className:'adv-section-info',fields:['project_name','project_code','g_code','project_type','source_platform','category','project_link','related_links','start_date','end_date','payment_timespan']},
    {title:'Price, Commission & Promotion',className:'adv-section-pricing',subgroups:[
@@ -1834,6 +1834,56 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     }
    const invalidPaid=alloc.find(a=>a.paid_amount>a.assigned_amount);if(invalidPaid){msg.textContent=`Assigned amount for ${memberName(invalidPaid.member_id)} is lower than the amount already paid. Increase allocation or review payment history.`;return;}
    const wr=await supabase.from('project_worker_payments').upsert(alloc,{onConflict:'project_id,member_id'});if(wr.error){msg.textContent=wr.error.message;return;}
+   // If this Project already has an Assignment group, append only newly added workers.
+   // A Project that has never been assigned still waits for Assignments -> Add New.
+   if(edit&&!isClearedProjectStatus(payload.status)){
+    const {data:currentAssignmentRows,error:currentAssignmentRowsError}=await supabase
+     .from('assignments').select('*').eq('project_id',projectId).order('created_at',{ascending:true});
+    if(currentAssignmentRowsError){msg.textContent=`Project saved, but existing Assignments could not be checked: ${currentAssignmentRowsError.message}`;return;}
+    const currentRows=currentAssignmentRows||[];
+    if(currentRows.length){
+     const currentMemberIds=new Set(currentRows.filter(row=>row.member_id).map(row=>String(row.member_id)));
+     const newlyAddedMemberIds=workerIds.filter(id=>!currentMemberIds.has(String(id)));
+     if(newlyAddedMemberIds.length){
+      const activeRevisionRows=currentRows.filter(row=>String(row.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(row.delivery_status||'')));
+      const template=activeRevisionRows[0]||currentRows.find(row=>row.is_project_assignment_owner)||currentRows[0];
+      const isRevision=activeRevisionRows.length>0;
+      const allocationByMember=new Map((alloc||[]).map(row=>[String(row.member_id),row]));
+      const projectState=String(payload.status||'').trim().toLowerCase();
+      const assignmentState=projectState==='planned'?'Assigned':projectState==='on hold'?'On Hold':'In Progress';
+      const today=new Date().toISOString().slice(0,10);
+      const newAssignmentRows=newlyAddedMemberIds.map(member_id=>{
+       const allocation=allocationByMember.get(String(member_id));
+       return {
+        project_id:projectId,
+        member_id,
+        is_project_assignment_owner:false,
+        assigned_date:today,
+        due_date:template?.due_date||null,
+        delivery_deadline_at:template?.delivery_deadline_at||null,
+        revision_deadline_at:isRevision?(template?.revision_deadline_at||null):null,
+        delivery_stage:isRevision?'revision':'delivery',
+        revision_count:isRevision?Number(template?.revision_count||0):0,
+        status:assignmentState,
+        delivery_status:'Pending',
+        delivered_at:null,
+        submission_link:null,
+        delivery_notes:null,
+        reviewed_at:null,
+        agreed_payment:Number(allocation?.assigned_amount||0),
+        approved_payment:0,
+        notes:template?.notes||null,
+        related_links:template?.related_links||payload.related_links||[]
+       };
+      });
+      const {error:syncInsertError}=await supabase.from('assignments').insert(newAssignmentRows);
+      if(syncInsertError){
+       msg.textContent=`Project and payment allocations were saved, but ${newlyAddedMemberIds.length} new member Assignment(s) could not be synced: ${syncInsertError.message}`;
+       return;
+      }
+     }
+    }
+   }
    if(edit&&removedMemberIds.length){
     // Preserve assignment/task/delivery audit links by detaching the assignment from this project.
     const removedAssignmentIds=oldA.filter(a=>a.member_id&&removedMemberIds.includes(String(a.member_id))).map(a=>a.assignment_id).filter(Boolean);
@@ -2650,7 +2700,7 @@ async function records(){
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
  const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">Projects appear here only after you create and Save an assignment using Add New. Selecting a Project loads its pre-assigned members; it does not create an assignment. Completed and Cancelled projects stay hidden from the active list; all other saved assignments remain visible.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+ $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">The first Assignment group is created using Add New and Save. When you select a Project, its members and Member IDs load from Projects and are preselected automatically. After a Project has an Assignment group, any additional members added in Projects and saved are automatically added to Assignments, Task Board and Deliveries. Existing members' delivery, revision and payment history is preserved. Completed and Cancelled projects stay hidden from active lists.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2881,8 +2931,8 @@ async function openForm(cfg,editRow=null){
          });
          updateMemberSummary();
          if(note)note.textContent=ids.length
-           ? `${ids.length} member${ids.length===1?'':'s'} loaded from Projects with their names and Member IDs. These members are preselected.`
-           : 'No members are assigned to this Project in Projects yet. Select members manually.';
+           ? `${ids.length} member${ids.length===1?'':'s'} loaded automatically from Projects with names and Member IDs. They are already selected; you do not need to select them again. New members added to an assigned Project in Projects will also sync automatically to Assignments, Task Board and Deliveries.`
+           : 'No members are assigned to this Project in Projects yet. Add members in Projects first, then select the Project here.';
        }catch(error){
          if(token===projectLoadToken&&note)note.textContent=`Could not load Project members: ${error.message||error}`;
        }finally{
@@ -2930,55 +2980,54 @@ async function openForm(cfg,editRow=null){
      }
    }else if(page==='assignments'){
      const selectedMemberIds=[...new Set(formData.getAll('member_id').filter(Boolean).map(String))];
-     if(!selectedMemberIds.length){$('#form-message').textContent='Select at least one team member.';return;}
      if(!data.project_id){$('#form-message').textContent='Select a project.';return;}
-     const {data:existingGroup,error:existingGroupError}=await supabase.from('assignments').select('assignment_id,member_id,notes').eq('project_id',data.project_id);
-     if(existingGroupError){$('#form-message').textContent=existingGroupError.message;return;}
-     if((existingGroup||[]).length){
-      const legacyOnly=existingGroup.every(row=>String(row.notes||'').trim()===LEGACY_AUTO_ASSIGNMENT_NOTE);
-      if(!legacyOnly){$('#form-message').textContent='This project has already been assigned. A project can be assigned only once; edit the existing assignment to make changes.';return;}
-      const legacyIds=existingGroup.map(row=>row.assignment_id).filter(Boolean);
-      const legacyMembers=[...new Set(existingGroup.map(row=>String(row.member_id||'')).filter(Boolean))];
-      const [subCheck,taskCheck,logCheck,paymentCheck]=await Promise.all([
-       supabase.from('delivery_submissions').select('submission_id').in('assignment_id',legacyIds).limit(1),
-       supabase.from('tasks').select('task_id').in('assignment_id',legacyIds).limit(1),
-       supabase.from('work_logs').select('work_entry_id').in('assignment_id',legacyIds).limit(1),
-       legacyMembers.length?supabase.from('payments').select('payment_id').eq('project_id',data.project_id).in('member_id',legacyMembers).limit(1):Promise.resolve({data:[],error:null})
-      ]);
-      const failed=[subCheck,taskCheck,logCheck,paymentCheck].find(result=>result.error);
-      if(failed){$('#form-message').textContent=`Could not verify existing Project records: ${failed.error.message}`;return;}
-      if([subCheck,taskCheck,logCheck,paymentCheck].some(result=>(result.data||[]).length)){
-       $('#form-message').textContent='This Project already has delivery, task, work log or payment history. Open the existing assignment instead of creating it again.';
-       return;
-      }
-     }
-     delete data.member_id;
-     if(data.delivery_status==='Delivered'&&!data.delivered_at)data.delivered_at=new Date().toISOString().slice(0,10);
-     const {data:projectAssignmentRows,error:projectAssignmentRowsError}=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',data.project_id);
+     if(!selectedMemberIds.length){$('#form-message').textContent='No Project members were selected. Choose a Project whose team members have been saved in Projects.';return;}
+     const {data:projectAssignmentRows,error:projectAssignmentRowsError}=await supabase.from('assignments').select('*').eq('project_id',data.project_id).order('created_at',{ascending:true});
      if(projectAssignmentRowsError){$('#form-message').textContent=projectAssignmentRowsError.message;return;}
-     const existingByMember=new Map((projectAssignmentRows||[]).filter(row=>row.member_id).map(row=>[String(row.member_id),row]));
-     const rowsToInsert=[];
-     for(const member_id of selectedMemberIds){
-       const existingRow=existingByMember.get(String(member_id));
-       const rowPatch={...data,member_id,delivery_stage:'delivery',is_project_assignment_owner:false};
-       if(existingRow){
-         const {error:updateError}=await supabase.from('assignments').update(rowPatch).eq('assignment_id',existingRow.assignment_id);
-         if(updateError){$('#form-message').textContent=`Could not update existing Project member assignment: ${updateError.message}`;return;}
-       }else rowsToInsert.push(rowPatch);
+     const existingRows=projectAssignmentRows||[];
+     const existingByMember=new Map(existingRows.filter(row=>row.member_id).map(row=>[String(row.member_id),row]));
+     const missingMemberIds=selectedMemberIds.filter(id=>!existingByMember.has(String(id)));
+     if(!missingMemberIds.length){
+      $('#form-message').textContent='All members currently assigned to this Project already have Assignment records. Add any new members in Projects and save; they will sync automatically.';
+      return;
      }
-     if(rowsToInsert.length){
-       const {error:insertError}=await supabase.from(cfg.table).insert(rowsToInsert);
-       if(insertError){$('#form-message').textContent=insertError.message;return;}
-     }
-     // Mark exactly one existing member row as the project-level group owner.
-     const {data:allProjectRows,error:allProjectRowsError}=await supabase.from('assignments').select('assignment_id,member_id').eq('project_id',data.project_id).order('created_at',{ascending:true});
-     if(allProjectRowsError){$('#form-message').textContent=allProjectRowsError.message;return;}
-     if(allProjectRows?.length){
-       const {error:clearOwnerError}=await supabase.from('assignments').update({is_project_assignment_owner:false}).eq('project_id',data.project_id);
-       if(clearOwnerError){$('#form-message').textContent=clearOwnerError.message;return;}
-       const ownerRow=selectedMemberIds.map(id=>allProjectRows.find(row=>String(row.member_id)===String(id))).find(Boolean)||allProjectRows[0];
-       const {error:ownerError}=await supabase.from('assignments').update({is_project_assignment_owner:true}).eq('assignment_id',ownerRow.assignment_id);
-       if(ownerError){$('#form-message').textContent=ownerError.message;return;}
+     const [allocationResult]=await Promise.all([
+      supabase.from('project_worker_payments').select('member_id,assigned_amount').eq('project_id',data.project_id)
+     ]);
+     if(allocationResult.error){$('#form-message').textContent=`Could not load Project payment allocations: ${allocationResult.error.message}`;return;}
+     const allocationByMember=new Map((allocationResult.data||[]).map(row=>[String(row.member_id),row]));
+     const revisionTemplate=existingRows.find(row=>String(row.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(row.delivery_status||'')));
+     const template=revisionTemplate||existingRows.find(row=>row.is_project_assignment_owner)||existingRows[0]||null;
+     const today=new Date().toISOString().slice(0,10);
+     const rowsToInsert=missingMemberIds.map((member_id,index)=>{
+      const allocation=allocationByMember.get(String(member_id));
+      const rowPatch={
+       ...data,
+       project_id:data.project_id,
+       member_id,
+       assigned_date:data.assigned_date||today,
+       due_date:template?.due_date||data.due_date||null,
+       delivery_deadline_at:template?.delivery_deadline_at||data.delivery_deadline_at||null,
+       revision_deadline_at:revisionTemplate?.revision_deadline_at||null,
+       delivery_stage:revisionTemplate?'revision':'delivery',
+       delivery_status:'Pending',
+       delivered_at:null,
+       status:revisionTemplate?'In Progress':(template?'In Progress':(data.status||'Assigned')),
+       agreed_payment:Number(allocation?.assigned_amount??data.agreed_payment??0),
+       approved_payment:0,
+       notes:data.notes||template?.notes||null,
+       related_links:(template?.related_links?.length?template.related_links:(data.related_links||[])),
+       is_project_assignment_owner:existingRows.length===0&&index===0
+      };
+      delete rowPatch.assignment_id;
+      delete rowPatch.created_at;
+      return rowPatch;
+     });
+     const {error:insertError}=await supabase.from(cfg.table).insert(rowsToInsert);
+     if(insertError){$('#form-message').textContent=`Could not add the new Project members to Assignments: ${insertError.message}`;return;}
+     if(!existingRows.some(row=>row.is_project_assignment_owner)&&existingRows.length){
+      const {error:ownerError}=await supabase.from('assignments').update({is_project_assignment_owner:true}).eq('assignment_id',existingRows[0].assignment_id);
+      if(ownerError){$('#form-message').textContent=`Members were added, but the Project assignment group owner could not be marked: ${ownerError.message}`;return;}
      }
    }else{
      const {error}=await supabase.from(cfg.table).insert(data);if(error){
