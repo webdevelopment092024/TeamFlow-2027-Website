@@ -3888,6 +3888,10 @@ async function memberProjects(){
  </div>
  <section id="member-project-details-panel">
   <div class="member-project-summary-grid" id="member-project-summary"></div>
+  <div class="member-details-financial-overview card">
+   <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark finance-mark"></span><div><h3>Financial Overview</h3><p>Assigned, paid and outstanding amounts</p></div></div>
+   <div class="member-payment-summary-grid" id="member-payment-summary-details"></div>
+  </div>
   <div class="card">
    <div class="member-project-toolbar">
     <input class="search" id="member-project-search" placeholder="Search member, project, code or status…">
@@ -3940,6 +3944,21 @@ async function memberProjects(){
  .member-project-bars{display:grid;gap:12px;padding:10px 0}.member-project-bar-row{display:grid;grid-template-columns:48px 1fr 32px;align-items:center;gap:9px;font-size:12px}.member-project-bar-track{height:12px;background:#edf1f5;border-radius:9px;overflow:hidden}.member-project-bar-fill{height:100%;background:#3b82f6;border-radius:9px}
  .member-project-performance{width:100%;border-collapse:collapse}.member-project-performance th,.member-project-performance td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
  .member-payment-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+ .member-details-financial-overview{margin:0 0 14px;padding:18px 18px 17px;border:1px solid #e5ebf3;border-radius:16px;background:linear-gradient(145deg,#fff 0%,#f9fbff 100%);box-shadow:0 7px 20px rgba(24,39,75,.045)}
+ .member-details-financial-overview .member-analytics-overview-heading{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+ .member-details-financial-overview .member-analytics-overview-heading h3{margin:0;color:#1d2b42;font-size:14px;font-weight:850}
+ .member-details-financial-overview .member-analytics-overview-heading p{margin:3px 0 0;color:#78869a;font-size:11px}
+ .member-details-financial-overview .member-payment-summary-grid{margin:0;gap:12px}
+ .member-details-financial-overview .member-payment-stat{position:relative;overflow:hidden;min-height:88px;padding:16px;border:1px solid #e3eaf3;border-radius:13px;background:linear-gradient(145deg,#fff,#f8faff);box-shadow:0 5px 15px rgba(24,39,75,.04)}
+ .member-details-financial-overview .member-payment-stat:nth-child(1){border-left:3px solid #3978e8}
+ .member-details-financial-overview .member-payment-stat:nth-child(2){border-left:3px solid #16a37a}
+ .member-details-financial-overview .member-payment-stat:nth-child(3){border-left:3px solid #e59a24}
+ .member-details-financial-overview .member-payment-stat:nth-child(4){border-left:3px solid #8064d8}
+ .member-details-financial-overview .member-payment-stat small{font-size:9px;font-weight:850;letter-spacing:.075em;color:#78869a}
+ .member-details-financial-overview .member-payment-stat strong{font-size:23px;line-height:1.2;letter-spacing:-.035em;color:#17243a;margin-top:9px}
+ @media(max-width:850px){.member-details-financial-overview .member-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:600px){.member-details-financial-overview{padding:14px 11px;border-radius:14px}.member-details-financial-overview .member-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.member-details-financial-overview .member-payment-stat{min-height:85px;padding:13px 9px;text-align:center}.member-details-financial-overview .member-payment-stat strong{font-size:18px}}
+
  .member-payment-stat{background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}
  .member-payment-stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
  .member-payment-stat strong{display:block;font-size:23px;margin-top:8px}
@@ -4409,9 +4428,11 @@ document.head.appendChild(premiumStyle);
   const base=selectedPaymentRows();
   const assigned=base.reduce((sum,r)=>sum+r.assigned,0),paid=base.reduce((sum,r)=>sum+r.paid,0),due=base.reduce((sum,r)=>sum+r.due,0);
   const activeTx=base.flatMap(r=>r.activeTransactions.map(t=>({...t,project_name:r.project_name,project_code:r.project_code,member_name:r.member_name,member_id:r.member_id})));
-  $('#member-payment-summary').innerHTML=[
+  const financialSummaryMarkup=[
    ['TOTAL ASSIGNED',money(assigned)],['TOTAL PAID',money(paid)],['OUTSTANDING DUE',money(due)],['PAYMENT TRANSACTIONS',activeTx.length+base.filter(r=>r.legacyPaid>0.005).length]
   ].map(([label,value])=>`<div class="member-payment-stat"><small>${label}</small><strong>${value}</strong></div>`).join('');
+  $('#member-payment-summary').innerHTML=financialSummaryMarkup;
+  $('#member-payment-summary-details').innerHTML=financialSummaryMarkup;
   const q=String($('#member-payment-search')?.value||'').trim().toLowerCase();
   const visible=base.filter(r=>!q||`${r.project_name} ${r.project_code} ${r.member_name} ${r.member_id} ${r.payment_status} ${r.distribution_mode}`.toLowerCase().includes(q));
   $('#member-payment-record-count').textContent=`${visible.length} records`;
