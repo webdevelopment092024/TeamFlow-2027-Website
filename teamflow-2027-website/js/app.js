@@ -3900,13 +3900,22 @@ async function memberProjects(){
   </div>
  </section>
  <section id="member-project-analytics-panel" hidden>
-  <div class="member-project-summary-grid" id="member-project-analytics-summary"></div>
+  <div class="member-analytics-overview card">
+   <div class="member-analytics-overview-section">
+    <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark project-mark"></span><div><h3>Project Overview</h3><p>Project status at a glance</p></div></div>
+    <div class="member-project-summary-grid" id="member-project-analytics-summary"></div>
+   </div>
+   <div class="member-analytics-overview-divider"></div>
+   <div class="member-analytics-overview-section">
+    <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark finance-mark"></span><div><h3>Financial Overview</h3><p>Assigned, paid and outstanding amounts</p></div></div>
+    <div class="member-payment-summary-grid" id="member-payment-summary"></div>
+   </div>
+  </div>
   <div class="member-project-analytics-grid">
    <div class="card"><div class="card-head"><h3>Project Status Distribution</h3></div><div id="member-project-donut"></div></div>
    <div class="card"><div class="card-head"><h3>Monthly Project Activity</h3></div><div id="member-project-monthly"></div></div>
   </div>
   <div class="card"><div class="card-head"><h3>Member Performance</h3></div><div id="member-project-performance"></div></div>
-  <div class="member-payment-summary-grid" id="member-payment-summary"></div>
   <div class="member-project-analytics-grid">
    <div class="card"><div class="card-head"><h3>Project-wise Payment Details</h3><span id="member-payment-record-count" class="muted"></span></div>
     <div class="member-payment-toolbar"><input class="search" id="member-payment-search" placeholder="Search project, member, code or payment status…"><button class="btn ghost" type="button" id="member-payment-export-excel">Export Excel</button><button class="btn ghost" type="button" id="member-payment-export-pdf">Export PDF</button></div>
@@ -4031,6 +4040,59 @@ async function memberProjects(){
  @media(max-width:700px){.member-project-detail-backdrop{padding:8px}.member-project-detail-dialog{padding:14px;width:100%;max-height:94vh}.member-project-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
  `;
  document.head.appendChild(styles);
+
+ const analyticsOverviewStyle=document.createElement('style');
+ analyticsOverviewStyle.id='member-analytics-overview-premium-style';
+ analyticsOverviewStyle.textContent=`
+  .member-analytics-overview{padding:18px 20px 20px;margin:0 0 16px;border:1px solid #e3eaf3;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#fbfdff 100%);box-shadow:0 10px 28px rgba(25,45,80,.055)}
+  .member-analytics-overview-section{min-width:0}
+  .member-analytics-overview-heading{display:flex;align-items:center;gap:11px;margin:0 0 13px}
+  .member-analytics-overview-heading h3{margin:0;font-size:14px;font-weight:750;letter-spacing:-.01em;color:var(--text,#17243a)}
+  .member-analytics-overview-heading p{margin:3px 0 0;font-size:11px;color:var(--muted,#748197)}
+  .member-analytics-heading-mark{width:4px;height:30px;border-radius:8px;display:block;flex:none}
+  .member-analytics-heading-mark.project-mark{background:linear-gradient(180deg,#3978f6,#7358df)}
+  .member-analytics-heading-mark.finance-mark{background:linear-gradient(180deg,#0d9b78,#32b78b)}
+  .member-analytics-overview-divider{height:1px;background:linear-gradient(90deg,transparent,#e3eaf3 8%,#e3eaf3 92%,transparent);margin:15px 0}
+  /* Premium financial treatment */
+  .member-analytics-overview-section:nth-of-type(2){position:relative;padding:15px 15px 14px;border:1px solid #dceee9;border-radius:15px;background:linear-gradient(125deg,#f2fbf8 0%,#f5f8ff 52%,#fbf7ff 100%)}
+  .member-analytics-overview-section:nth-of-type(2) .member-analytics-overview-heading{margin-bottom:12px}
+  .member-analytics-overview-section:nth-of-type(2) .member-analytics-overview-heading h3{background:linear-gradient(90deg,#087e68 0%,#2869b8 55%,#7252b9 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .member-analytics-overview-section:nth-of-type(2) .member-analytics-overview-heading p{color:#718496}
+  .member-analytics-overview-section:nth-of-type(2) .finance-mark{height:34px;width:5px;background:linear-gradient(180deg,#08a783 0%,#2685d8 55%,#8760d5 100%);box-shadow:0 2px 9px rgba(24,143,150,.22)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat{border-color:#e1eaf0;background:linear-gradient(145deg,#fff 0%,#f8fcff 100%);box-shadow:0 4px 13px rgba(30,75,105,.055)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat:nth-child(1){background:linear-gradient(145deg,#fff 0%,#eff6ff 100%)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat:nth-child(2){background:linear-gradient(145deg,#fff 0%,#effaf5 100%)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat:nth-child(3){background:linear-gradient(145deg,#fff 0%,#fff8ed 100%)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat:nth-child(4){background:linear-gradient(145deg,#fff 0%,#f6f2ff 100%)}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat strong{color:#172c43}
+  .member-analytics-overview-section:nth-of-type(2) .member-payment-stat small{color:#6c8093}
+  @media(max-width:600px){.member-analytics-overview-section:nth-of-type(2){padding:13px 9px;border-radius:13px}}
+  .member-analytics-overview .member-project-summary-grid,.member-analytics-overview .member-payment-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+  .member-analytics-overview .member-project-stat,.member-analytics-overview .member-payment-stat{position:relative;overflow:hidden;min-height:91px;padding:15px 16px 14px;border:1px solid #e7edf5;border-radius:13px;background:linear-gradient(150deg,#fff,#f8faff);box-shadow:0 3px 10px rgba(25,45,80,.035);transition:transform .18s ease,box-shadow .18s ease}
+  .member-analytics-overview .member-project-stat:before,.member-analytics-overview .member-payment-stat:before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:#7b8ba5}
+  .member-analytics-overview .member-project-stat:nth-child(1):before{background:#3978f6}
+  .member-analytics-overview .member-project-stat:nth-child(2):before{background:#139b70}
+  .member-analytics-overview .member-project-stat:nth-child(3):before{background:#e58a18}
+  .member-analytics-overview .member-project-stat:nth-child(4):before{background:#d64555}
+  .member-analytics-overview .member-payment-stat:nth-child(1):before{background:#3978f6}
+  .member-analytics-overview .member-payment-stat:nth-child(2):before{background:#139b70}
+  .member-analytics-overview .member-payment-stat:nth-child(3):before{background:#e58a18}
+  .member-analytics-overview .member-payment-stat:nth-child(4):before{background:#7358df}
+  .member-analytics-overview .member-project-stat:hover,.member-analytics-overview .member-payment-stat:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(25,45,80,.075)}
+  .member-analytics-overview .member-project-stat small,.member-analytics-overview .member-payment-stat small{font-size:10px;font-weight:700;letter-spacing:.065em;color:#78869a}
+  .member-analytics-overview .member-project-stat strong,.member-analytics-overview .member-payment-stat strong{font-size:23px;line-height:1.2;letter-spacing:-.035em;color:#17243a;margin-top:9px}
+  @media(max-width:900px){.member-analytics-overview .member-project-summary-grid,.member-analytics-overview .member-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:600px){
+   .member-analytics-overview{padding:15px 12px;border-radius:15px}
+   .member-analytics-overview-heading{margin-bottom:11px}
+   .member-analytics-overview .member-project-summary-grid,.member-analytics-overview .member-payment-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+   .member-analytics-overview .member-project-stat,.member-analytics-overview .member-payment-stat{min-height:88px;padding:13px 10px;text-align:center}
+   .member-analytics-overview .member-project-stat small,.member-analytics-overview .member-payment-stat small{font-size:9px;line-height:1.35}
+   .member-analytics-overview .member-project-stat strong,.member-analytics-overview .member-payment-stat strong{font-size:19px;overflow-wrap:anywhere}
+  }
+ `;
+ document.head.appendChild(analyticsOverviewStyle);
+
  const premiumStyle=document.createElement('style');premiumStyle.id='member-projects-premium-style';premiumStyle.textContent=`
 /* TeamFlow Member Projects & Analytics — premium visual system */
 #page-content:has(#member-project-details-panel) .member-project-controls{
