@@ -3635,6 +3635,7 @@ async function openDeliveryProjectGroup(projectId,projectCode,projectTitle,proje
 }
 
 async function deliveries(){
+  document.body.classList.add('teamflow-deliveries-premium');
   const isAdmin=profile.role==='admin';
   const {data:assignmentData,error:ae}=await supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(5000);
   if(ae)throw ae;
@@ -4363,5 +4364,126 @@ ensureTeamFlowTableLayoutFixes();
  #page-content:has(#adv-project-toolbar) > .grid.kpis{grid-template-columns:1fr}
  #page-content:has(#adv-project-toolbar) > .grid.kpis > .card{min-height:82px}
  #adv-project-toolbar{gap:8px!important}
+}
+`;document.head.appendChild(s)})();
+;(()=>{if(document.getElementById('teamflow-deliveries-premium-style'))return;const s=document.createElement('style');s.id='teamflow-deliveries-premium-style';s.textContent=`
+/* TeamFlow Deliveries — premium page refresh */
+body.teamflow-deliveries-premium #page-content{
+ --delivery-ink:#17243b;--delivery-muted:#718096;--delivery-line:#e5ebf3;
+}
+body.teamflow-deliveries-premium #page-content>.notice{
+ position:relative;padding:15px 18px 15px 48px;margin:0 0 18px;border:1px solid #f0dfad;
+ border-radius:13px;background:linear-gradient(110deg,#fffaf0 0%,#fffdf7 55%,#fff 100%);
+ color:#80652b;font-size:11px;line-height:1.65;box-shadow:0 5px 16px rgba(146,112,35,.045)
+}
+body.teamflow-deliveries-premium #page-content>.notice:before{
+ content:"i";position:absolute;left:17px;top:50%;transform:translateY(-50%);
+ width:21px;height:21px;display:grid;place-items:center;border-radius:50%;
+ background:#fff0c9;color:#9a741e;font-weight:800;font-size:12px
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis{
+ gap:15px;margin:0 0 19px
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card{
+ position:relative;isolation:isolate;overflow:hidden;min-height:106px;padding:20px 22px;
+ border:1px solid #e4eaf3;border-radius:16px;
+ background:linear-gradient(145deg,#fff 0%,#f9fbff 100%);
+ box-shadow:0 8px 24px rgba(25,42,70,.055),0 1px 2px rgba(25,42,70,.025);
+ transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:before{
+ content:"";position:absolute;z-index:-1;right:-26px;top:-42px;width:118px;height:118px;
+ border-radius:50%;background:radial-gradient(circle,rgba(59,130,246,.11),rgba(59,130,246,0) 70%)
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:after{
+ content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#64748b
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:nth-child(1):after{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:nth-child(2):after{background:linear-gradient(180deg,#8b5cf6,#6d28d9)}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:nth-child(3):after{background:linear-gradient(180deg,#10b981,#047857)}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:nth-child(4):after{background:linear-gradient(180deg,#f59e0b,#ea580c)}
+body.teamflow-deliveries-premium #page-content>.grid.kpis>.card:hover{
+ transform:translateY(-2px);border-color:#cbd8ea;box-shadow:0 14px 30px rgba(25,42,70,.09)
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis .kpi-label{
+ color:#778499;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:11px
+}
+body.teamflow-deliveries-premium #page-content>.grid.kpis .kpi-value{
+ color:#17243b;font-size:27px;font-weight:850;letter-spacing:-.045em;line-height:1.15
+}
+body.teamflow-deliveries-premium #page-content>.card:has(.delivery-project-summary-table),
+body.teamflow-deliveries-premium #page-content>.card:has(.empty){
+ overflow:hidden;border:1px solid #e3eaf3;border-radius:17px;
+ background:linear-gradient(180deg,#fff 0%,#fcfdff 100%);
+ box-shadow:0 10px 30px rgba(24,39,75,.06)
+}
+body.teamflow-deliveries-premium #page-content>.card:has(.delivery-project-summary-table)>.card-head{
+ padding:3px 3px 15px;margin-bottom:14px;border-bottom:1px solid #edf1f6
+}
+body.teamflow-deliveries-premium #page-content>.card .card-head h3{
+ color:#1b2a41;font-size:14px;font-weight:800;letter-spacing:-.02em
+}
+body.teamflow-deliveries-premium #page-content>.card .card-head>span{
+ padding:5px 9px;border:1px solid #e5ebf3;border-radius:999px;background:#f7f9fc;
+ color:#718096;font-size:10px;font-weight:750
+}
+body.teamflow-deliveries-premium #page-content .toolbar:has(#delivery-list-search){
+ padding:10px 11px;margin:0 0 12px;border:1px solid #e8edf5;border-radius:12px;background:#f8faff
+}
+body.teamflow-deliveries-premium #page-content #delivery-list-search,
+body.teamflow-deliveries-premium #page-content #delivery-list-size{
+ border:1px solid #dce4ef!important;border-radius:9px!important;background:#fff!important;
+ box-shadow:0 1px 2px rgba(15,23,42,.025);font-size:12px
+}
+body.teamflow-deliveries-premium #page-content #delivery-list-search:focus,
+body.teamflow-deliveries-premium #page-content #delivery-list-size:focus{
+ outline:none;border-color:#7da5f8!important;box-shadow:0 0 0 3px rgba(59,130,246,.12)!important
+}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table{
+ width:100%;border-collapse:separate;border-spacing:0;min-width:1050px
+}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table thead th{
+ position:sticky;top:0;z-index:1;padding:13px 12px;background:#f7f9fc;color:#7b8798;
+ border-bottom:1px solid #e7edf5;font-size:9px;font-weight:800;letter-spacing:.075em;text-transform:uppercase;white-space:nowrap
+}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table tbody td{
+ padding:16px 12px;border-bottom:1px solid #edf1f6;background:#fff;color:#465368;font-size:11px;vertical-align:middle
+}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table tbody tr:last-child td{border-bottom:0}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table tbody tr:hover td{background:#f8fbff}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table .delivery-project-name{
+ color:#26364d;font-weight:750
+}
+body.teamflow-deliveries-premium #page-content .delivery-project-summary-table .delivery-submission-count{
+ display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 6px;border-radius:8px;
+ background:#eef4ff;color:#3267c8;font-weight:800
+}
+body.teamflow-deliveries-premium #page-content [data-manage-delivery-project]{
+ min-height:38px;padding:0 15px;border-radius:9px;font-size:11px;font-weight:750;
+ box-shadow:0 4px 10px rgba(37,99,235,.12)
+}
+body.teamflow-deliveries-premium #page-content .toolbar:has(#delivery-list-info){
+ padding-top:13px;border-top:1px solid #edf1f6
+}
+body.teamflow-deliveries-premium #page-content #delivery-list-info{color:#7b8798;font-size:11px}
+body.teamflow-deliveries-premium #page-content #delivery-list-prev,
+body.teamflow-deliveries-premium #page-content #delivery-list-next{
+ min-width:74px;min-height:36px;border-radius:9px
+}
+body.teamflow-deliveries-premium #page-content>.card:has(>.empty){
+ min-height:165px;display:flex;flex-direction:column;justify-content:flex-start
+}
+body.teamflow-deliveries-premium #page-content>.card>.empty{
+ min-height:105px;display:flex;align-items:center;justify-content:center;text-align:center;
+ padding:24px;color:#778499;font-size:12px;line-height:1.7;
+ background:radial-gradient(ellipse at center,rgba(59,130,246,.045),transparent 68%)
+}
+@media(max-width:900px){
+ body.teamflow-deliveries-premium #page-content>.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.teamflow-deliveries-premium #page-content>.grid.kpis>.card{min-height:94px;padding:16px}
+}
+@media(max-width:520px){
+ body.teamflow-deliveries-premium #page-content>.grid.kpis{grid-template-columns:1fr}
+ body.teamflow-deliveries-premium #page-content>.grid.kpis>.card{min-height:82px}
 }
 `;document.head.appendChild(s)})();
