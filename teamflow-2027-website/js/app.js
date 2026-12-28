@@ -4271,3 +4271,97 @@ async function memberProjects(){
 async function receipts(){const rows=await query('payments');$('#page-content').innerHTML=`<div class="card"><div class="card-head"><h3>Payment receipts</h3><span>${rows.length} payment records</span></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Receipt no.</th><th>Date</th><th>Member</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.receipt_no||'Not issued')}</td><td>${esc(formatDateDisplay(r.payment_date))}</td><td>${esc(r.member_id)}</td><td>${esc(r.payment_type)}</td><td>${money(r.amount)} ${esc(r.currency)}</td><td>${esc(r.method)}</td><td>${status(r.status)}</td><td><button class="btn ghost" data-receipt-view="${esc(r.payment_id)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment receipts yet. Record a payment to create its receipt reference.</div>'}</div>`;document.querySelectorAll('[data-receipt-view]').forEach(b=>{b.onclick=()=>{const row=rows.find(r=>String(r.payment_id)===String(b.dataset.receiptView));if(row)openRecordView('Payment Receipt Details',row);};});}
 ensureTeamFlowTableLayoutFixes();
 (async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='member_projects')await memberProjects();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
+
+;(()=>{if(document.getElementById('teamflow-projects-premium-style'))return;const s=document.createElement('style');s.id='teamflow-projects-premium-style';s.textContent=`
+/* TeamFlow Projects page — premium visual refresh */
+#page-content:has(#adv-project-toolbar) > .grid.kpis{gap:14px;margin-bottom:18px}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card{
+ position:relative;isolation:isolate;overflow:hidden;min-height:112px;padding:20px 21px 18px;
+ border:1px solid #e4eaf3;border-radius:16px;
+ background:linear-gradient(145deg,#fff 0%,#f8faff 100%);
+ box-shadow:0 8px 22px rgba(24,39,75,.055),0 1px 2px rgba(24,39,75,.035);
+ transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease
+}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:before{
+ content:"";position:absolute;z-index:-1;right:-25px;top:-35px;width:112px;height:112px;
+ border-radius:50%;background:radial-gradient(circle,rgba(59,130,246,.10),rgba(59,130,246,0) 70%)
+}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:after{
+ content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#64748b
+}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:nth-child(1):after{background:linear-gradient(180deg,#3b82f6,#1d4ed8)}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:nth-child(2):after{background:linear-gradient(180deg,#8b5cf6,#6d28d9)}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:nth-child(3):after{background:linear-gradient(180deg,#10b981,#047857)}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:nth-child(4):after{background:linear-gradient(180deg,#f59e0b,#ea580c)}
+#page-content:has(#adv-project-toolbar) > .grid.kpis > .card:hover{
+ transform:translateY(-2px);border-color:#cbd8ea;box-shadow:0 13px 28px rgba(24,39,75,.09)
+}
+#page-content:has(#adv-project-toolbar) > .grid.kpis .kpi-label{
+ color:#718096;font-size:10px;font-weight:800;letter-spacing:.075em;text-transform:uppercase;margin-bottom:10px
+}
+#page-content:has(#adv-project-toolbar) > .grid.kpis .kpi-value{
+ color:#17243b;font-size:24px;font-weight:800;letter-spacing:-.045em;line-height:1.2
+}
+#page-content:has(#adv-project-toolbar) > .card:has(#adv-project-toolbar){
+ overflow:hidden;border:1px solid #e3eaf3;border-radius:17px;
+ background:linear-gradient(180deg,#fff 0%,#fcfdff 100%);
+ box-shadow:0 10px 28px rgba(24,39,75,.055)
+}
+#page-content:has(#adv-project-toolbar) > .card:has(#adv-project-toolbar) > .card-head{
+ padding:2px 2px 14px;border-bottom:1px solid #edf1f6;margin-bottom:14px
+}
+#page-content:has(#adv-project-toolbar) > .card:has(#adv-project-toolbar) > .card-head h3{
+ color:#18253b;font-size:15px;font-weight:800;letter-spacing:-.02em
+}
+#adv-project-toolbar{padding:10px 11px;margin:0 0 12px;border:1px solid #e8edf5;border-radius:12px;background:#f8faff}
+#adv-project-toolbar .search,#adv-project-toolbar .input{
+ border:1px solid #dce4ef!important;border-radius:9px!important;background:#fff!important;
+ box-shadow:0 1px 2px rgba(15,23,42,.025);font-size:12px
+}
+#adv-project-toolbar .search:focus,#adv-project-toolbar .input:focus{
+ outline:none;border-color:#7da5f8!important;box-shadow:0 0 0 3px rgba(59,130,246,.12)!important
+}
+#adv-project-toolbar .btn{
+ min-height:38px;padding:0 14px;border-radius:9px;font-size:11px;font-weight:750;
+ transition:transform .15s ease,box-shadow .15s ease
+}
+#adv-project-toolbar .btn:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(37,99,235,.10)}
+#page-content:has(#adv-project-toolbar) .adv-project-table-wrap{
+ overflow-x:auto;border:1px solid #e9eef5;border-radius:12px;background:#fff
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table{
+ width:100%;border-collapse:separate;border-spacing:0;min-width:1180px
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table thead th{
+ position:sticky;top:0;z-index:1;padding:13px 12px;background:#f7f9fc;color:#7b8798;
+ border-bottom:1px solid #e7edf5;font-size:9px;font-weight:800;letter-spacing:.075em;text-transform:uppercase;white-space:nowrap
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td{
+ padding:16px 12px;border-bottom:1px solid #edf1f6;background:#fff;color:#465368;font-size:11px;vertical-align:middle
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody tr:last-child td{border-bottom:0}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody tr:hover td{background:#f8fbff}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:nth-child(2) .adv-cell-scroll{
+ color:#26364d;font-weight:700
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-cell-scroll{
+ max-width:100%;scrollbar-color:#aab8ca #edf1f6;scrollbar-width:thin
+}
+#page-content:has(#adv-project-toolbar) #adv-project-count{
+ padding:5px 9px;border:1px solid #e4eaf3;border-radius:999px;background:#f7f9fc;color:#64748b;font-size:10px;font-weight:700
+}
+#page-content:has(#adv-project-toolbar) #adv-project-page-info{color:#7b8798;font-size:11px}
+#page-content:has(#adv-project-toolbar) #adv-project-prev,
+#page-content:has(#adv-project-toolbar) #adv-project-next{
+ min-width:70px;min-height:36px;border-radius:9px
+}
+@media(max-width:900px){
+ #page-content:has(#adv-project-toolbar) > .grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #page-content:has(#adv-project-toolbar) > .grid.kpis > .card{min-height:96px;padding:16px}
+}
+@media(max-width:520px){
+ #page-content:has(#adv-project-toolbar) > .grid.kpis{grid-template-columns:1fr}
+ #page-content:has(#adv-project-toolbar) > .grid.kpis > .card{min-height:82px}
+ #adv-project-toolbar{gap:8px!important}
+}
+`;document.head.appendChild(s)})();
