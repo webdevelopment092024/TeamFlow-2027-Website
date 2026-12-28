@@ -736,7 +736,19 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
+ let projectPageSize=10;let projectSearchQuery='';let projectCurrentPage=1;
+ const renderProjectPage=()=>{
+  const filtered=projects.filter(p=>!projectSearchQuery||Object.values(p).some(v=>String(v??'').toLowerCase().includes(projectSearchQuery)));
+  const pages=Math.max(1,Math.ceil(filtered.length/projectPageSize));
+  projectCurrentPage=Math.min(projectCurrentPage,pages);
+  $('#adv-project-table').innerHTML=renderRows(filtered.slice((projectCurrentPage-1)*projectPageSize,projectCurrentPage*projectPageSize));
+  $('#adv-project-count').textContent=`${filtered.length} projects`;
+  $('#adv-project-page-info').textContent=`Showing ${filtered.length?((projectCurrentPage-1)*projectPageSize+1):0}–${Math.min(projectCurrentPage*projectPageSize,filtered.length)} of ${filtered.length} projects · Page ${projectCurrentPage} of ${pages}`;
+  $('#adv-project-prev').disabled=projectCurrentPage<=1;
+  $('#adv-project-next').disabled=projectCurrentPage>=pages;
+  bindProjectActions();
+ };
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span id="adv-project-count">${projects.length} projects</span></div><div class="toolbar" id="adv-project-toolbar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><input id="adv-search" class="search" placeholder="Search project, code, category…" style="min-width:220px;flex:1 1 240px"><label class="muted" style="display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px">Rows <select id="adv-project-rows" class="input" style="width:76px;height:38px"><option>10</option><option>50</option><option>100</option></select></label><select id="adv-export-scope" class="input" aria-label="Export scope" style="width:210px;min-width:190px;height:38px"><option value="projects">Projects Only</option><option value="complete">Complete Project Details</option></select><button class="btn ghost" id="adv-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="adv-export-excel" type="button">Export Excel</button></div><div id="adv-project-table">${renderRows(projects.slice(0,10))}</div><div class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px"><span class="muted" id="adv-project-page-info">Showing ${Math.min(projects.length,10)?1:0}–${Math.min(projects.length,10)} of ${projects.length} projects · Page 1 of ${Math.max(1,Math.ceil(projects.length/10))}</span><div style="display:flex;gap:8px"><button class="btn ghost" id="adv-project-prev" type="button" disabled>Previous</button><button class="btn ghost" id="adv-project-next" type="button" ${projects.length<=10?'disabled':''}>Next</button></div></div></div><div id="adv-form-host"></div>`;
 
  const showProjectDetails=p=>{
   const key=projectKey(p);
@@ -1363,7 +1375,110 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    document.querySelectorAll('[data-adv-cancel]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancel));if(p)openProjectCancellation(p);});
    document.querySelectorAll('[data-adv-cancellation-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancellationView));if(p)openProjectCancellationRecord(p);});
   };bindProjectActions();
- $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
+ renderProjectPage();
+ $('#adv-search').oninput=e=>{projectSearchQuery=e.target.value.toLowerCase();projectCurrentPage=1;renderProjectPage();};
+ $('#adv-project-rows').onchange=e=>{projectPageSize=Number(e.target.value)||10;projectCurrentPage=1;renderProjectPage();};
+ $('#adv-project-prev').onclick=()=>{projectCurrentPage=Math.max(1,projectCurrentPage-1);renderProjectPage();};
+ $('#adv-project-next').onclick=()=>{projectCurrentPage++;renderProjectPage();};
+
+ const projectExportColumns=[
+  ['S/N',p=>serialLabels.get(String(p.id))||`${projectYear(p)}-01`],
+  ['Project',p=>p.project_name],['Project Code',p=>p.project_code],['Project ID',p=>p.project_id],['Assigned Workers',p=>[...new Set([...projectAssignments(p).map(a=>a.member_id),...projectAllocations(p).map(w=>w.member_id)].filter(Boolean))].map(memberName).join(', ')],['Worker IDs',p=>[...new Set([...projectAssignments(p).map(a=>a.member_id),...projectAllocations(p).map(w=>w.member_id)].filter(Boolean))].join(', ')],
+  ['G Code',p=>p.g_code],['Status',p=>p.status],['Payment Status',p=>projectPaymentWeather(p)],
+  ['Project Type',p=>p.project_type],['Project From',p=>p.source_platform],['Category',p=>p.category],
+  ['Client',p=>p.client_name],['Platform Link',p=>p.platform_link],['Related Links',p=>p.related_links],
+  ['USD Price',p=>p.price_usd],['Net Get (BDT)',p=>p.status==='Cancelled'?0:p.total_get_project_bdt],
+  ['Worker Cost (BDT)',p=>p.status==='Cancelled'?0:p.total_payment_bdt],
+  ['My Income (BDT)',p=>p.status==='Cancelled'?0:p.my_income_bdt],
+  ['Start Date',p=>p.start_date],['End Date',p=>p.end_date],['Created At',p=>p.created_at],['Updated At',p=>p.updated_at]
+ ];
+ const rowsForObjects=(rows,columns)=>[columns.map(c=>c[0]),...rows.map(row=>columns.map(c=>c[1](row)??''))];
+ const xmlEscape=value=>String(value&&typeof value==='object'?JSON.stringify(value):value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+ const buildExcelWorkbook=sheets=>{
+  const sheetXml=sheets.map((sheet,index)=>`<Worksheet ss:Name="${xmlEscape(String(sheet.name).slice(0,31))}"><Table>${sheet.rows.map((row,r)=>`<Row>${row.map(value=>`<Cell><Data ss:Type="${typeof value==='number'&&Number.isFinite(value)?'Number':'String'}">${xmlEscape(value)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`).join('');
+  return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheetXml}</Workbook>`;
+ };
+ const loadCompleteProjectExport=async()=>{
+  const refs=[...new Set(projects.flatMap(p=>[p.project_id,p.project_code,p.id]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='').map(String))];
+  const projectIds=[...new Set(projects.map(p=>String(p.project_id||p.project_code||p.id)).filter(Boolean))];
+  const assignmentIds=[...new Set(assignments.map(a=>a.assignment_id).filter(Boolean).map(String))];
+  const allocationIds=[...new Set(workerPays.map(w=>w.id).filter(Boolean).map(String))];
+  const queryIn=(table,column,values)=>values.length?supabase.from(table).select('*').in(column,values).limit(10000):Promise.resolve({data:[],error:null});
+  const requests=await Promise.all([
+   queryIn('delivery_submissions','assignment_id',assignmentIds),
+   queryIn('tasks','project_id',refs),
+   queryIn('work_logs','project_id',refs),
+   queryIn('payments','project_id',refs),
+   queryIn('project_member_payment_details','project_id',refs),
+   queryIn('project_worker_payment_transactions','worker_payment_id',allocationIds),
+   queryIn('project_cancellation_cases','project_id',refs)
+  ]);
+  const failed=requests.find(r=>r.error);if(failed)throw failed.error;
+  const [submissions,tasksByProject,workLogsByProject,payments,memberPaymentDetails,workerPaymentTransactions,cancellationCases]=requests.map(r=>r.data||[]);
+  const [tasksByAssignment,workLogsByAssignment]=await Promise.all([
+   queryIn('tasks','assignment_id',assignmentIds),
+   queryIn('work_logs','assignment_id',assignmentIds)
+  ]);
+  const uniqueRows=rows=>[...new Map(rows.map(row=>[String(row.id||row.task_id||row.work_log_id||row.assignment_id||JSON.stringify(row)),row])).values()];
+  const tasks=uniqueRows([...tasksByProject,...(tasksByAssignment.data||[])]);
+  const workLogs=uniqueRows([...workLogsByProject,...(workLogsByAssignment.data||[])]);
+  if(tasksByAssignment.error)throw tasksByAssignment.error;
+  if(workLogsByAssignment.error)throw workLogsByAssignment.error;
+  const cancellationIds=cancellationCases.map(x=>x.cancellation_id).filter(Boolean).map(String);
+  const cancellationMembersResult=await queryIn('project_cancellation_members','cancellation_id',cancellationIds);
+  if(cancellationMembersResult.error)throw cancellationMembersResult.error;
+  const cancellationMembers=cancellationMembersResult.data||[];
+  const cancellationMemberIds=cancellationMembers.map(x=>x.cancellation_member_id).filter(Boolean).map(String);
+  const cancellationTransactionsResult=await queryIn('project_cancellation_transactions','cancellation_member_id',cancellationMemberIds);
+  if(cancellationTransactionsResult.error)throw cancellationTransactionsResult.error;
+  const cancellationTransactions=cancellationTransactionsResult.data||[];
+  const memberIds=[...new Set([...assignments.map(x=>x.member_id),...workerPays.map(x=>x.member_id),...payments.map(x=>x.member_id),...memberPaymentDetails.map(x=>x.member_id)].filter(Boolean).map(String))];
+  const relatedMembers=members.filter(m=>memberIds.includes(String(m.member_id)));
+  const projectSheets=[
+   {name:'Projects',rows:rowsForObjects(projects,projectExportColumns)},
+   {name:'Members',rows:rowsForObjects(relatedMembers,Object.keys(relatedMembers[0]||{}).map(k=>[k,m=>m[k]]))},
+   {name:'Assignments',rows:rowsForObjects(assignments,Object.keys(assignments[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Worker Payments',rows:rowsForObjects(workerPays,Object.keys(workerPays[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Payment Transactions',rows:rowsForObjects(workerPaymentTransactions,Object.keys(workerPaymentTransactions[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Member Payment Details',rows:rowsForObjects(memberPaymentDetails,Object.keys(memberPaymentDetails[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Payments',rows:rowsForObjects(payments,Object.keys(payments[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Deliveries',rows:rowsForObjects(submissions,Object.keys(submissions[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Tasks',rows:rowsForObjects(tasks,Object.keys(tasks[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Work Logs',rows:rowsForObjects(workLogs,Object.keys(workLogs[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Cancellation Cases',rows:rowsForObjects(cancellationCases,Object.keys(cancellationCases[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Cancellation Members',rows:rowsForObjects(cancellationMembers,Object.keys(cancellationMembers[0]||{}).map(k=>[k,r=>r[k]]))},
+   {name:'Cancellation Transactions',rows:rowsForObjects(cancellationTransactions,Object.keys(cancellationTransactions[0]||{}).map(k=>[k,r=>r[k]]))}
+  ].filter(s=>s.rows.length>1);
+  return projectSheets;
+ };
+ const makeProjectPdf=async()=>{
+  const scope=$('#adv-export-scope').value;
+  const sheets=scope==='projects'?[{name:'Projects',rows:rowsForObjects(projects,projectExportColumns)}]:await loadCompleteProjectExport();
+  if(!sheets.some(s=>s.rows.length>1)){alert('There are no project records to export.');return;}
+  const win=window.open('','_blank');if(!win){alert('Please allow pop-ups to export PDF.');return;}
+  const html=sheets.map(sheet=>`<section><h2>${xmlEscape(sheet.name)}</h2><table><thead><tr>${sheet.rows[0].map(x=>`<th>${xmlEscape(x)}</th>`).join('')}</tr></thead><tbody>${sheet.rows.slice(1).map(row=>`<tr>${row.map(v=>`<td>${xmlEscape(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`).join('');
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Project Export</title><style>body{font:10px Arial,sans-serif;color:#182235;padding:20px}h1{font-size:20px}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;table-layout:auto;margin-bottom:20px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f7}section{page-break-inside:auto}tr{page-break-inside:avoid}@media print{section{page-break-before:always}section:first-of-type{page-break-before:auto}}</style></head><body><h1>${scope==='projects'?'Projects Only':'Complete Project Details'}</h1><p>Exported: ${new Date().toLocaleString()}</p>${html}<script>window.onload=()=>window.print();<\/script></body></html>`);
+  win.document.close();
+ };
+ const makeProjectExcel=async()=>{
+  const scope=$('#adv-export-scope').value;
+  const sheets=scope==='projects'?[{name:'Projects',rows:rowsForObjects(projects,projectExportColumns)}]:await loadCompleteProjectExport();
+  if(!sheets.some(s=>s.rows.length>1)){alert('There are no project records to export.');return;}
+  const blob=new Blob([buildExcelWorkbook(sheets)],{type:'application/vnd.ms-excel;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+  a.download=scope==='projects'?'projects-only.xls':'complete-project-details.xls';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ };
+ const runProjectExport=async kind=>{
+  const button=$(`#adv-export-${kind}`);if(button.disabled)return;
+  const original=button.textContent;button.disabled=true;button.textContent='Preparing…';
+  try{if(kind==='pdf')await makeProjectPdf();else await makeProjectExcel();}
+  catch(error){console.error('Project export failed:',error);alert(`Export failed: ${error.message||error}`);}
+  finally{button.disabled=false;button.textContent=original;}
+ };
+ $('#adv-export-pdf').onclick=()=>runProjectExport('pdf');
+ $('#adv-export-excel').onclick=()=>runProjectExport('excel');
+
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
  async function showForm(edit){
   const projectRefs=edit?[edit.project_id,edit.project_code,edit.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
