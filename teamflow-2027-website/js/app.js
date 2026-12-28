@@ -10,6 +10,16 @@ function ensureTeamFlowTableLayoutFixes(){
  .assignment-countdown-cell{display:block;width:100%;max-width:100%;min-width:0;overflow:visible!important;white-space:nowrap!important;padding:0!important;scrollbar-width:none!important}
  .assignment-countdown-cell::-webkit-scrollbar{display:none!important}
  .assignment-countdown-cell .assignment-countdown{display:inline-flex;width:auto;min-width:0;max-width:100%;white-space:nowrap;overflow-wrap:normal;flex-wrap:nowrap}
+ /* Assignments: independent horizontal scrollbars for long project/member text. */
+ .assignment-project-table th:nth-child(1),.assignment-project-table td:nth-child(1){width:220px;min-width:220px}
+ .assignment-project-table th:nth-child(2),.assignment-project-table td:nth-child(2){width:130px;min-width:130px}
+ .assignment-project-table th:nth-child(3),.assignment-project-table td:nth-child(3){width:230px;min-width:230px}
+ .assignment-project-table th:nth-child(4),.assignment-project-table td:nth-child(4){width:220px;min-width:220px}
+ .assignment-cell-scroll{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;white-space:nowrap;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#9aa8b8 #edf1f5;padding-bottom:4px}
+ .assignment-cell-scroll::-webkit-scrollbar{height:7px}
+ .assignment-cell-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:8px}
+ .assignment-cell-scroll::-webkit-scrollbar-thumb{background:#9aa8b8;border-radius:8px}
+ .assignment-cell-scroll strong{display:inline-block;white-space:nowrap;max-width:none}
  /* Deliveries: keep Project and Members in separate, constrained columns. */
  .delivery-project-summary-table{width:100%;min-width:1100px;table-layout:fixed;border-collapse:collapse}
  .delivery-project-summary-table th:nth-child(1),.delivery-project-summary-table td:nth-child(1){width:32%;max-width:32%;overflow:hidden}
@@ -2797,10 +2807,10 @@ async function records(){
      })():profile?.role==='admin'?'<span class="muted">Project not linked</span>':'—';
      const actionCell=profile?.role!=='admin'?'—':first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-unlinked-assignment="${esc(first.assignment_id)}">View</button><button class="btn ghost" data-edit-unlinked-assignment="${esc(first.assignment_id)}">Edit</button><button class="btn danger" data-delete-unlinked-assignment="${esc(first.assignment_id)}">Delete</button></div>`;
      return `<tr>
-      <td class="assignment-project-name"><strong title="${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}">${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}</strong></td>
-      <td>${esc(projectCode)}</td>
-      <td class="assignment-member-list" title="${esc(memberNames.join(', '))}">${esc(memberNames.join(', ')||'—')}</td>
-      <td class="assignment-member-ids" title="${esc(memberIds.join(', '))}">${esc(memberIds.join(', ')||'—')}</td>
+      <td class="assignment-project-name"><div class="assignment-cell-scroll" title="${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}"><strong>${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}</strong></div></td>
+      <td><div class="assignment-cell-scroll" title="${esc(projectCode)}">${esc(projectCode)}</div></td>
+      <td class="assignment-member-list"><div class="assignment-cell-scroll" title="${esc(memberNames.join(', ')||'—')}">${esc(memberNames.join(', ')||'—')}</div></td>
+      <td class="assignment-member-ids"><div class="assignment-cell-scroll" title="${esc(memberIds.join(', ')||'—')}">${esc(memberIds.join(', ')||'—')}</div></td>
       <td class="assignment-member-delivery-cell">${memberDeliveryCell}</td>
       <td>${esc(displayDate(assignedDate))}</td>
       <td>${esc(commonDeadline?formatDateTimeDisplay(commonDeadline.toISOString()):'—')}</td>
