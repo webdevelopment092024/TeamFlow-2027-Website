@@ -4217,7 +4217,52 @@ async function memberProjects(){
  #page-content:has(#member-project-details-panel) .member-project-stat strong{font-size:23px}
  #page-content:has(#member-project-details-panel) .member-project-category{padding:9px}
 }
-`;document.head.appendChild(premiumStyle);
+
+/* Mobile: center dashboard summary-card content consistently across the workspace */
+@media (max-width:700px){
+  .content .grid.kpis > .card,
+  .content .card:has(> .kpi-label),
+  .content .member-project-stat,
+  .content .member-payment-stat,
+  .content .member-project-analytics-grid > .card,
+  .content .member-project-summary-grid > .member-project-stat{
+    text-align:center!important;
+  }
+  .content .grid.kpis > .card .kpi-label,
+  .content .grid.kpis > .card .kpi-value,
+  .content .grid.kpis > .card .kpi-foot,
+  .content .card:has(> .kpi-label) .kpi-label,
+  .content .card:has(> .kpi-label) .kpi-value,
+  .content .card:has(> .kpi-label) .kpi-foot,
+  .content .member-project-stat small,
+  .content .member-project-stat strong,
+  .content .member-payment-stat small,
+  .content .member-payment-stat strong{
+    display:block;
+    width:100%;
+    text-align:center!important;
+  }
+  .content .member-project-stat,
+  .content .member-payment-stat,
+  .content .grid.kpis > .card{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .content .member-project-analytics-grid > .card > .card-head,
+  .content .member-project-analytics-grid > .card .card-head{
+    justify-content:center;
+    text-align:center;
+  }
+  .content .member-project-analytics-grid > .card .card-head h3{
+    width:100%;
+    text-align:center;
+  }
+}
+
+`;
+document.head.appendChild(premiumStyle);
  let selectedFilter='__all__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
  const categories=[['ongoing','Ongoing Projects','blue'],['completed','Completed Projects','green'],['delivery','Delivery Projects','amber'],['cancelled','Cancelled Projects','red']];
  const currentRows=()=>{
