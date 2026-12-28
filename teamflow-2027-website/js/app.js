@@ -2704,8 +2704,54 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar"><input class="search" id="search" placeholder="Search records…"><span class="muted" style="font-size:11px">${page==='assignments'?new Set(rows.map(r=>String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`)).size+' projects':rows.length+' records'}</span></div><div id="table-area">${render(rows)}</div></div>`;
+ const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="search" id="search" placeholder="Search ${esc(cfg.title||page)}…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">Rows <select id="page-size" class="input" style="width:auto;min-width:76px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" type="button" id="export-pdf">Export PDF</button><button class="btn ghost" type="button" id="export-excel">Export Excel</button><span class="muted" id="records-count" style="font-size:11px"></span></div><div id="table-area"></div><div id="pagination-controls" class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px"><span id="page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`;
  $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">The first Assignment group is created using Add New and Save. When you select a Project, its members and Member IDs load from Projects and are preselected automatically. After a Project has an Assignment group, any additional members added in Projects and saved are automatically added to Assignments, Task Board and Deliveries. Existing members' delivery, revision and payment history is preserved. Completed and Cancelled projects stay hidden from active lists.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+
+ if(page==='tasks'){
+  const taskTable=document.querySelector('.task-project-register');
+  if(taskTable){
+   const card=taskTable.closest('.card');
+   const bar=document.createElement('div');
+   bar.className='toolbar';
+   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
+   bar.innerHTML='<input class="search" id="task-list-search" placeholder="Search projects…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="task-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="task-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="task-export-excel" type="button">Export Excel</button>';
+   taskTable.parentElement.parentElement.insertBefore(bar,taskTable.parentElement);
+   const allRows=[...taskTable.querySelectorAll('tbody tr')];
+   let filteredRows=allRows.slice(),size=10,pageNo=1;
+   const footer=document.createElement('div');
+   footer.className='toolbar';
+   footer.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px';
+   footer.innerHTML='<span id="task-list-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="task-list-prev" type="button">Previous</button><button class="btn ghost" id="task-list-next" type="button">Next</button></div>';
+   taskTable.parentElement.parentElement.appendChild(footer);
+   const draw=()=>{
+    const pages=Math.max(1,Math.ceil(filteredRows.length/size));pageNo=Math.min(Math.max(1,pageNo),pages);
+    const from=(pageNo-1)*size,to=from+size;
+    allRows.forEach(r=>r.style.display='none');
+    filteredRows.slice(from,to).forEach(r=>r.style.display='');
+    footer.querySelector('#task-list-info').textContent=`Showing ${filteredRows.length?from+1:0}–${Math.min(to,filteredRows.length)} of ${filteredRows.length} projects · Page ${pageNo} of ${pages}`;
+    footer.querySelector('#task-list-prev').disabled=pageNo===1;
+    footer.querySelector('#task-list-next').disabled=pageNo===pages;
+   };
+   bar.querySelector('#task-list-search').oninput=e=>{const q=e.target.value.toLowerCase().trim();filteredRows=allRows.filter(r=>r.innerText.toLowerCase().includes(q));pageNo=1;draw();};
+   bar.querySelector('#task-list-size').onchange=e=>{size=Number(e.target.value)||10;pageNo=1;draw();};
+   footer.querySelector('#task-list-prev').onclick=()=>{pageNo--;draw();};
+   footer.querySelector('#task-list-next').onclick=()=>{pageNo++;draw();};
+   const tableData=()=>filteredRows.map(r=>[...r.querySelectorAll('th,td')].map(c=>c.innerText.trim()));
+   bar.querySelector('#task-export-excel').onclick=()=>{
+    const data=tableData();if(!data.length){alert('There are no projects to export.');return;}
+    const csv=data.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='task-board-export.csv';a.click();URL.revokeObjectURL(url);
+   };
+   bar.querySelector('#task-export-pdf').onclick=()=>{
+    const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
+    const data=tableData(),head=data[0]||[],body=data.slice(1);
+    w.document.write(`<!doctype html><html><head><title>Task Board Export</title><style>body{font:12px Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd;padding:7px;text-align:left}th{background:#eef2f7}</style></head><body><h2>Task Board</h2><table><thead><tr>${head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${body.map(row=>`<tr>${row.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>`);
+    w.document.close();
+   };
+   draw();
+  }
+ }
  const bindProjectDeliveryButtons=()=>document.querySelectorAll('[data-manage-delivery]').forEach(b=>b.onclick=()=>{location.href=`deliveries.html?project=${encodeURIComponent(b.dataset.manageDelivery)}`;});
  const bindDeleteButtons=()=>document.querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=()=>deleteRecord(b.dataset.deleteRecord,b.dataset.deleteKey,b.dataset.deleteId));
   const bindAssignmentDeadlineButtons=()=>document.querySelectorAll('[data-project-deadline]').forEach(b=>b.onclick=()=>{
@@ -2770,7 +2816,63 @@ async function records(){
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
  const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
  if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
- const pageSearch=$('#search');if(pageSearch)pageSearch.oninput=e=>{const s=e.target.value.toLowerCase();const filtered=rows.filter(r=>Object.values(r).some(v=>String(v??'').toLowerCase().includes(s)));$('#table-area').innerHTML=render(filtered);if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}};
+ if(page!=='tasks'){
+ const pageSearch=$('#search'),pageSizeSelect=$('#page-size'),tableArea=$('#table-area');
+ let currentPage=1,currentPageSize=10,currentFilteredRows=rows.slice();
+ const assignmentGroupsFor=list=>{const map=new Map();list.forEach(r=>{const k=String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`;if(!map.has(k))map.set(k,[]);map.get(k).push(r);});return [...map.entries()];};
+ const refreshListing=()=>{
+  const totalUnits=page==='assignments'?assignmentGroupsFor(currentFilteredRows).length:currentFilteredRows.length;
+  const totalPages=Math.max(1,Math.ceil(totalUnits/currentPageSize));
+  currentPage=Math.min(Math.max(1,currentPage),totalPages);
+  let visibleRows;
+  if(page==='assignments'){
+   const groups=assignmentGroupsFor(currentFilteredRows);
+   visibleRows=groups.slice((currentPage-1)*currentPageSize,currentPage*currentPageSize).flatMap(x=>x[1]);
+  }else visibleRows=currentFilteredRows.slice((currentPage-1)*currentPageSize,currentPage*currentPageSize);
+  tableArea.innerHTML=render(visibleRows);
+  const start=totalUnits?((currentPage-1)*currentPageSize+1):0,end=Math.min(currentPage*currentPageSize,totalUnits);
+  const countLabel=page==='assignments'?`${totalUnits} projects`:`${totalUnits} records`;
+  $('#records-count').textContent=countLabel;
+  $('#page-info').textContent=`Showing ${start}–${end} of ${totalUnits} · Page ${currentPage} of ${totalPages}`;
+  $('#page-prev').disabled=currentPage<=1;$('#page-next').disabled=currentPage>=totalPages;
+  if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();
+  if(page==='members')bindMemberOverview();
+  if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
+ };
+ const searchableValue=r=>Object.entries(r).filter(([k])=>!k.startsWith('_')).map(([,v])=>String(v??'')).join(' ').toLowerCase();
+ const exportRows=()=>{
+  if(page==='assignments'){
+   return assignmentGroupsFor(currentFilteredRows).map(([projectId,items])=>{
+    const p=projects.find(x=>String(x.project_id)===String(projectId));
+    return {'Project':p?.project_name||projectName(projectId),'Project Code':p?.project_code||'', 'Member Names':items.map(a=>memberName(a.member_id)).join(', '),'Member IDs':items.map(a=>a.member_id).join(', '),'Delivery Status':items.map(a=>`${memberName(a.member_id)}: ${a.delivery_status||'Pending'}`).join('; '),'Assigned Date':items.map(a=>a.assigned_date||'').filter(Boolean).join(', '),'Delivery Date':items.map(a=>a.delivered_at||'').filter(Boolean).join(', ')};
+   });
+  }
+  const keys=page==='projects'?['project_name','project_code','source_platform','status','price_usd','owner_member_id']:page==='members'?['member_id','full_name','role','phone','email','status']:columns[page]||Object.keys(currentFilteredRows[0]||{});
+  return currentFilteredRows.map(r=>Object.fromEntries(keys.filter(k=>k in r).map(k=>[labels[k]||k,r[k]??''])));
+ };
+ const downloadBlob=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ const exportExcel=()=>{
+  const data=exportRows();if(!data.length){alert('There are no records to export.');return;}
+  const keys=[...new Set(data.flatMap(x=>Object.keys(x)))];
+  const csv=[keys,...data.map(row=>keys.map(k=>row[k]??''))].map(line=>line.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\\r\\n');
+  downloadBlob(new Blob(['\\ufeff',csv],{type:'text/csv;charset=utf-8;'}),`${page}-export.csv`);
+ };
+ const exportPdf=()=>{
+  const data=exportRows();if(!data.length){alert('There are no records to export.');return;}
+  const keys=[...new Set(data.flatMap(x=>Object.keys(x)))];
+  const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
+  const title=esc(cfg.title||page);
+  w.document.write(`<!doctype html><html><head><title>${title} Export</title><style>body{font:12px Arial,sans-serif;padding:24px;color:#172033}h2{margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{break-inside:avoid}@media print{body{padding:0}button{display:none}}</style></head><body><h2>${title}</h2><p>Exported: ${new Date().toLocaleString()} · ${data.length} records</p><table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${data.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>`);
+  w.document.close();
+ };
+ if(pageSearch)pageSearch.oninput=e=>{const s=e.target.value.trim().toLowerCase();currentFilteredRows=rows.filter(r=>!s||searchableValue(r).includes(s));currentPage=1;refreshListing();};
+ if(pageSizeSelect)pageSizeSelect.onchange=e=>{currentPageSize=Number(e.target.value)||10;currentPage=1;refreshListing();};
+ $('#page-prev').onclick=()=>{currentPage--;refreshListing();};
+ $('#page-next').onclick=()=>{currentPage++;refreshListing();};
+ $('#export-pdf').onclick=exportPdf;$('#export-excel').onclick=exportExcel;
+ refreshListing();
+ }
+
  if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
@@ -3271,6 +3373,27 @@ async function deliveries(){
   const visibleSubs=(subs||[]).filter(x=>visibleAssignmentIds.has(x.assignment_id)&&['Pending Review','Delivered'].includes(String(x.status||'')));
   const counts={total:visibleAssignments.length,submitted:visibleAssignments.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length,approved:visibleAssignments.filter(a=>a.delivery_status==='Approved').length};
   $('#page-content').innerHTML=`<div class="notice">Deliveries shows only active Ongoing projects (including projects currently In Revision) and submissions awaiting review. After Approve, Revision or Reject, that submission leaves the active Deliveries list; its history remains saved. A new member submission appears here again for review. Planned, On Hold, Completed and Cancelled projects are hidden.</div>${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap"><table class="delivery-project-summary-table"><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><strong>${esc(title)}</strong></td><td class="delivery-project-members" title="${esc(names.join(', '))}">${esc(names.join(', '))}</td><td><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td>${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No submissions for active Ongoing projects. Non-active Project statuses are hidden from Deliveries; saved submission history remains in the database.</div>'}</div>`;
+
+  const deliveryTable=document.querySelector('.delivery-project-summary-table');
+  if(deliveryTable){
+   const host=deliveryTable.closest('.card');
+   const bar=document.createElement('div');bar.className='toolbar';
+   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
+   bar.innerHTML='<input class="search" id="delivery-list-search" placeholder="Search deliveries…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="delivery-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="delivery-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="delivery-export-excel" type="button">Export Excel</button>';
+   deliveryTable.parentElement.parentElement.insertBefore(bar,deliveryTable.parentElement);
+   const rows=[...deliveryTable.querySelectorAll('tbody tr')];let filtered=rows.slice(),size=10,pageNo=1;
+   const footer=document.createElement('div');footer.className='toolbar';footer.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px';
+   footer.innerHTML='<span id="delivery-list-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="delivery-list-prev" type="button">Previous</button><button class="btn ghost" id="delivery-list-next" type="button">Next</button></div>';
+   host.appendChild(footer);
+   const draw=()=>{const pages=Math.max(1,Math.ceil(filtered.length/size));pageNo=Math.min(Math.max(1,pageNo),pages);rows.forEach(r=>r.style.display='none');const from=(pageNo-1)*size,to=from+size;filtered.slice(from,to).forEach(r=>r.style.display='');footer.querySelector('#delivery-list-info').textContent=`Showing ${filtered.length?from+1:0}–${Math.min(to,filtered.length)} of ${filtered.length} projects · Page ${pageNo} of ${pages}`;footer.querySelector('#delivery-list-prev').disabled=pageNo===1;footer.querySelector('#delivery-list-next').disabled=pageNo===pages;};
+   bar.querySelector('#delivery-list-search').oninput=e=>{const q=e.target.value.toLowerCase().trim();filtered=rows.filter(r=>r.innerText.toLowerCase().includes(q));pageNo=1;draw();};
+   bar.querySelector('#delivery-list-size').onchange=e=>{size=Number(e.target.value)||10;pageNo=1;draw();};
+   footer.querySelector('#delivery-list-prev').onclick=()=>{pageNo--;draw();};footer.querySelector('#delivery-list-next').onclick=()=>{pageNo++;draw();};
+   const values=()=>filtered.map(r=>[...r.querySelectorAll('td')].map(c=>c.innerText.trim()));
+   bar.querySelector('#delivery-export-excel').onclick=()=>{const data=[['Project','Members','Submissions','Latest Submission','Delivery Summary','Action'],...values()];const csv=data.map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='deliveries-export.csv';a.click();URL.revokeObjectURL(url);};
+   bar.querySelector('#delivery-export-pdf').onclick=()=>{const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}const data=[['Project','Members','Submissions','Latest Submission','Delivery Summary'],...values().map(r=>r.slice(0,5))];w.document.write(`<!doctype html><html><head><title>Deliveries Export</title><style>body{font:12px Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd;padding:7px;text-align:left}th{background:#eef2f7}</style></head><body><h2>Deliveries</h2><table><thead><tr>${data[0].map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${data.slice(1).map(r=>`<tr>${r.slice(0,5).map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();};
+   draw();
+  }
    startAssignmentCountdowns();
   document.querySelectorAll('[data-assignment-view]').forEach(b=>{b.onclick=()=>{const row=mine.find(a=>String(a.assignment_id)===String(b.dataset.assignmentView));if(row)openRecordView('My Project Assignment',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-admin-assignment-view]').forEach(b=>{b.onclick=()=>{const row=ownAssignments.find(a=>String(a.assignment_id)===String(b.dataset.adminAssignmentView));if(row)openRecordView('Assignment Details',row,{project_name:projectName(row.project_id)});};});document.querySelectorAll('[data-manage-delivery-project]').forEach(b=>b.onclick=()=>{const pid=String(b.dataset.manageDeliveryProject);const groupSubs=visibleSubs.filter(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));return String(a?.project_id||`unlinked-${sub.assignment_id}`)===pid;});const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===pid)?.project_id)||'Unlinked project';const projectCode=projects.find(p=>String(p.project_id)===pid)?.project_code||'—';openDeliveryProjectGroup(pid.startsWith('unlinked-')?'—':pid,projectCode,title,groupSubs,visibleAssignments,members);});
 }
