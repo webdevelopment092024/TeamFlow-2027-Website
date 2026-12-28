@@ -686,7 +686,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar" style="display:flex;flex-flow:row nowrap;gap:8px;align-items:center;overflow:visible;padding:8px 0;min-width:0"><input id="adv-search" class="search" placeholder="Search project, code, category…" style="min-width:160px;max-width:360px;flex:1 1 260px"><label style="display:flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:#64748b">Rows <select id="adv-page-size" style="width:68px;min-width:68px;padding:8px;border:1px solid #d7dee8;border-radius:8px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><select id="adv-export-scope" title="Export scope" style="width:190px;min-width:190px;max-width:190px;padding:9px 10px;border:1px solid #d7dee8;border-radius:8px;white-space:nowrap;flex:0 0 190px"><option value="projects">Projects Only</option><option value="complete">Complete Project Details</option></select><button class="btn ghost" id="adv-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="adv-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button></div><div id="adv-project-table">${renderRows(projects)}</div><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px"><span id="adv-page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="adv-prev" type="button">Previous</button><button class="btn ghost" id="adv-next" type="button">Next</button></div></div></div><div id="adv-form-host"></div>`;
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
 
  const showProjectDetails=p=>{
   const key=projectKey(p);
@@ -877,7 +877,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
      </div>
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
-      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${Number(w.assigned_amount||0)<=0?status('Unassigned'):(Number(w.paid_amount||0)+0.005>=Number(w.assigned_amount||0)?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>')}</td></tr>`}).join('')}
+      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${workerDue<=0?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
@@ -1313,368 +1313,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    document.querySelectorAll('[data-adv-cancel]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancel));if(p)openProjectCancellation(p);});
    document.querySelectorAll('[data-adv-cancellation-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancellationView));if(p)openProjectCancellationRecord(p);});
   };bindProjectActions();
-
- let advPage=1,advPageSize=10,advFiltered=projects.slice();
- const drawAdvancedProjects=()=>{
-  const total=advFiltered.length,pages=Math.max(1,Math.ceil(total/advPageSize));
-  advPage=Math.min(Math.max(1,advPage),pages);
-  const from=(advPage-1)*advPageSize,to=from+advPageSize;
-  $('#adv-project-table').innerHTML=renderRows(advFiltered.slice(from,to));
-  $('#adv-page-info').textContent=`Showing ${total?from+1:0}–${Math.min(to,total)} of ${total} projects · Page ${advPage} of ${pages}`;
-  $('#adv-prev').disabled=advPage<=1;$('#adv-next').disabled=advPage>=pages;
-  bindProjectActions();
- };
- $('#adv-search').oninput=e=>{
-  const q=e.target.value.trim().toLowerCase();
-  advFiltered=projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q)));
-  advPage=1;drawAdvancedProjects();
- };
- $('#adv-page-size').onchange=e=>{advPageSize=Number(e.target.value)||10;advPage=1;drawAdvancedProjects();};
- $('#adv-prev').onclick=()=>{advPage--;drawAdvancedProjects();};
- $('#adv-next').onclick=()=>{advPage++;drawAdvancedProjects();};
- const advancedExportTable=()=>{
-  const holder=document.createElement('div');holder.innerHTML=renderRows(advFiltered);
-  const table=holder.querySelector('table');if(!table)return '';
-  table.querySelectorAll('tr').forEach(tr=>{if(tr.lastElementChild)tr.removeChild(tr.lastElementChild);});
-  return table.outerHTML;
- };
- const exportScope=()=>$('#adv-export-scope')?.value||'projects';
- const downloadExportBlob=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);};
- const escapeXml=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
- const cleanSheetName=name=>String(name).replace(/[\\/?*\[\]:]/g,' ').slice(0,31)||'Data';
- const getCompleteProjectData=async()=>{
-  const selected=advFiltered.slice();
-  const refs=[...new Set(selected.flatMap(projectRefs))];
-  const projectIds=selected.map(p=>p.project_id).filter(Boolean).map(String);
-  const assignmentRows=assignments.filter(a=>refs.includes(String(a.project_id)));
-  const assignmentIds=[...new Set(assignmentRows.map(a=>a.assignment_id).filter(Boolean).map(String))];
-  const workerRows=workerPays.filter(w=>refs.includes(String(w.project_id)));
-  const workerIds=[...new Set(workerRows.map(w=>w.id).filter(Boolean).map(String))];
-  const safeIn=async(table,column,values)=>{
-   if(!values.length)return [];
-   const {data,error}=await supabase.from(table).select('*').in(column,values).limit(10000);
-   if(error)throw new Error(`${table}: ${error.message}`);
-   return data||[];
-  };
-  const [deliveryRows,taskByProject,taskByAssignment,logsByProject,logsByAssignment,paymentRows,paymentDetailRows,workerTxRows,cancellationCases]=await Promise.all([
-   safeIn('delivery_submissions','assignment_id',assignmentIds),
-   safeIn('tasks','project_id',refs),safeIn('tasks','assignment_id',assignmentIds),
-   safeIn('work_logs','project_id',refs),safeIn('work_logs','assignment_id',assignmentIds),
-   safeIn('payments','project_id',refs),safeIn('project_member_payment_details','project_id',refs),
-   safeIn('project_worker_payment_transactions','worker_payment_id',workerIds),
-   safeIn('project_cancellation_cases','project_id',refs)
-  ]);
-  const uniqueRows=(...groups)=>{const map=new Map();groups.flat().forEach(r=>map.set(String(r.id||r.task_id||r.work_entry_id||r.submission_id||JSON.stringify(r)),r));return [...map.values()];};
-  const taskRows=uniqueRows(taskByProject,taskByAssignment),workLogRows=uniqueRows(logsByProject,logsByAssignment);
-  const cancellationIds=cancellationCases.map(c=>c.cancellation_id).filter(Boolean).map(String);
-  const cancellationMembers=await safeIn('project_cancellation_members','cancellation_id',cancellationIds);
-  const cancellationMemberIds=cancellationMembers.map(m=>m.cancellation_member_id).filter(Boolean).map(String);
-  const cancellationTransactions=await safeIn('project_cancellation_transactions','cancellation_member_id',cancellationMemberIds);
-  const memberIds=[...new Set([...assignmentRows,...workerRows,...paymentRows,...paymentDetailRows].map(r=>r.member_id).filter(Boolean).map(String))];
-  const relatedMembers=await safeIn('members','member_id',memberIds);
-  return {selected,assignments:assignmentRows,deliveries:deliveryRows,tasks:taskRows,work_logs:workLogRows,payments:paymentRows,project_member_payment_details:paymentDetailRows,project_worker_payments:workerRows,project_worker_payment_transactions:workerTxRows,project_cancellation_cases:cancellationCases,project_cancellation_members:cancellationMembers,project_cancellation_transactions:cancellationTransactions,members:relatedMembers};
- };
- const projectOnlyRows=()=>{
-  const holder=document.createElement('div');holder.innerHTML=renderRows(advFiltered);
-  const table=holder.querySelector('table');if(!table)return [];
-  table.querySelectorAll('tr').forEach(tr=>{if(tr.lastElementChild)tr.removeChild(tr.lastElementChild);});
-  return [...table.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(c=>c.innerText.trim()));
- };
-
-
- const humanFieldName=key=>{
-  const known=labels?.[key];
-  if(known)return String(known);
-  return String(key||'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b(id|url|usd|bdt|fb|nid)\b/gi,m=>m.toUpperCase()).replace(/\b\w/g,c=>c.toUpperCase());
- };
- const exportValue=value=>{
-  if(value===null||value===undefined)return '';
-  if(value instanceof Date)return value.toLocaleString();
-  if(Array.isArray(value))return value.map(exportValue).join(', ');
-  if(typeof value==='object')return '';
-  return String(value);
- };
- const parseObjectBreakdown=row=>{
-  let raw=row?.object_payment_breakdown||{};
-  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch(_){raw={};}}
-  return raw&&typeof raw==='object'?raw:{};
- };
- const exportSchemas={
-  'Assignments':[
-   ['Member ID',['member_id']],['Assigned Date',['assigned_date']],['Shared Deadline',['shared_deadline','deadline']],
-   ['Delivery Status',['delivery_status','status']],['Delivery Date',['delivery_date','delivered_at','completed_at']],['Notes',['notes','remarks']]
-  ],
-  'Delivery Submissions':[
-   ['Member ID',['member_id']],['Submission Link',['submission_url','delivery_url','file_url','link','url']],
-   ['Submitted Date',['submitted_at','submission_date']],['Review Status',['status','delivery_status']],
-   ['Review Notes',['review_notes','feedback','notes']],['Accepted Date',['accepted_at','reviewed_at']]
-  ],
-  'Tasks':[
-   ['Task',['title','task_name','name']],['Assigned To',['assigned_to','member_id']],['Description',['description']],
-   ['Priority',['priority']],['Status',['status']],['Due Date',['due_date','deadline']],['Completed Date',['completed_at']]
-  ],
-  'Work Logs':[
-   ['Member ID',['member_id']],['Work Date',['work_date','date','logged_at']],['Task',['task_title','task_name','title']],
-   ['Work Details',['description','notes','details']],['Hours',['hours','duration_hours']],['Status',['status']]
-  ],
-  'Worker Payments':[
-   ['Member ID',['member_id']],['Distribution Method',['distribution_mode']],
-   ['Type I Objects',['type_i_count']],['Type I Rate (BDT)',['type_i_rate_bdt']],['Type I Total (BDT)',['type_i_total_bdt']],
-   ['Type II Objects',['type_ii_count']],['Type II Rate (BDT)',['type_ii_rate_bdt']],['Type II Total (BDT)',['type_ii_total_bdt']],
-   ['Type III Objects',['type_iii_count']],['Type III Rate (BDT)',['type_iii_rate_bdt']],['Type III Total (BDT)',['type_iii_total_bdt']],
-   ['Type IV Objects',['type_iv_count']],['Type IV Rate (BDT)',['type_iv_rate_bdt']],['Type IV Total (BDT)',['type_iv_total_bdt']],
-   ['Type V Objects',['type_v_count']],['Type V Rate (BDT)',['type_v_rate_bdt']],['Type V Total (BDT)',['type_v_total_bdt']],
-   ['Total Objects',['total_objects']],['Fixed Payment (BDT)',['fixed_payment_bdt']],
-   ['Bonus Payment (BDT)',['bonus_payment_bdt']],['Assigned Amount (BDT)',['assigned_amount']],
-   ['Paid Amount (BDT)',['paid_amount']],['Due Amount (BDT)',['due_amount']],['Notes',['notes']]
-  ],
-  'Worker Payment Transactions':[
-   ['Amount (BDT)',['amount','paid_amount','payment_amount']],['Payment Method',['payment_method','method','gateway']],
-   ['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Notes',['notes','remarks']]
-  ],
-  'Payments':[
-   ['Member ID',['member_id']],['Amount (BDT)',['amount','paid_amount','total_amount']],
-   ['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],
-   ['Payment Date',['payment_date','paid_at']],['Status',['status']],['Notes',['notes','remarks']]
-  ],
-  'Payment Details':[
-   ['Member ID',['member_id']],['Payment Type',['payment_type','type','object_type']],
-   ['Number of Objects',['object_count','number_of_objects','quantity']],['Rate (BDT)',['rate_bdt','payment_per_object','rate']],
-   ['Total (BDT)',['total_bdt','total_amount','amount']],['Paid (BDT)',['paid_amount','amount_paid']],
-   ['Due (BDT)',['due_amount','remaining_amount']]
-  ],
-  'Cancellation Cases':[
-   ['Cancellation Date',['cancelled_at','cancellation_date']],['Reason',['reason','cancellation_reason','notes']],
-   ['Status',['status']],['Total Adjustment (BDT)',['total_adjustment_bdt','adjustment_amount','total_refund_bdt']]
-  ],
-  'Cancellation Members':[
-   ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','payment_should_bdt','amount']],
-   ['Already Paid (BDT)',['paid_amount','amount_paid']],['Adjustment (BDT)',['adjustment_amount','refund_amount']],['Status',['status']]
-  ],
-  'Cancellation Transactions':[
-   ['Amount (BDT)',['amount','adjustment_amount','refund_amount']],['Payment Method',['payment_method','method']],
-   ['Transaction ID',['transaction_id','trx_id']],['Date',['transaction_date','paid_at']],['Notes',['notes','remarks']]
-  ],
-  'Related Members':[
-   ['Member Name',['name','member_name','full_name','display_name']],['Member ID',['member_id']],
-   ['Member Status',['status']]
-  ]
- };
- const workerPaymentExportRow=r=>{
-  const b=parseObjectBreakdown(r);
-  const out={};
-  ['i','ii','iii','iv','v'].forEach((t,index)=>{
-   const key=`type_${t}`,obj=b[key]||{};
-   const count=Number(obj.count??b[`${key}_count`]??0);
-   const rate=Number(obj.rate_bdt??b[`${key}_rate_bdt`]??0);
-   const total=Number(obj.total_bdt??b[`${key}_total_bdt`]??(count*rate));
-   const prefix=['Type I','Type II','Type III','Type IV','Type V'][index];
-   out[`${prefix} Objects`]=count;
-   out[`${prefix} Rate (BDT)`]=rate;
-   out[`${prefix} Total (BDT)`]=total;
-  });
-  out['Total Objects']=Number(b.total_objects??['i','ii','iii','iv','v'].reduce((sum,t)=>sum+Number((b[`type_${t}`]||{}).count??b[`type_${t}_count`]??0),0));
-  out['Fixed Payment (BDT)']=Number(b.fixed_payment_bdt||0);
-  out['Bonus Payment (BDT)']=Number(b.bonus_payment_bdt||0);
-  out['Member ID']=r.member_id||'';
-  out['Distribution Method']=r.distribution_mode||'';
-  out['Assigned Amount (BDT)']=Number(r.assigned_amount||0);
-  out['Paid Amount (BDT)']=Number(r.paid_amount||0);
-  out['Due Amount (BDT)']=Math.max(0,Number(r.assigned_amount||0)-Number(r.paid_amount||0));
-  out['Notes']=r.notes||'';
-  return out;
- };
-
- const recordsToRows=(records,sectionName='')=>{
-  if(!records?.length)return [['No records']];
-  // Some database exports reach this formatter with an unexpected section label.
-  // Detect the worker-allocation JSON by its actual field, not only by section name.
-  const hasObjectBreakdown=records.some(r=>r&&Object.prototype.hasOwnProperty.call(r,'object_payment_breakdown'));
-  const isWorkerPayments=sectionName==='Worker Payments'||hasObjectBreakdown;
-  const normalized=isWorkerPayments?records.map(workerPaymentExportRow):records;
-  const schema=isWorkerPayments?exportSchemas['Worker Payments']:exportSchemas[sectionName];
-  const context=records.some(r=>r.__project_name||r.__project_code);
-  const forbidden=new Set([
-   '__project_name','__project_code','object_payment_breakdown',
-   'created_at','updated_at','createdAt','updatedAt',
-   'id','project_id','assignment_id','worker_payment_id',
-   'cancellation_id','cancellation_member_id'
-  ]);
-  const allowed=schema
-   ?schema.map(([label,candidates])=>({label,key:candidates.find(k=>normalized.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(x=>x.key)
-   :Object.keys(normalized[0]).filter(k=>!forbidden.has(k)&&!k.startsWith('__')).map(k=>({label:humanFieldName(k),key:k}));
-  // For rows carrying object-payment JSON, use only the curated worker-payment columns.
-  // This prevents raw JSON, internal database metadata and duplicate project identifiers
-  // from leaking into Excel even if the caller supplied an unexpected section name.
-  const columns=[
-   ...(context?[{label:'Project Name',key:'__project_name'},{label:'Project Code',key:'__project_code'}]:[]),
-   ...allowed.filter(c=>!['Project Name','Project Code'].includes(c.label))
-  ];
-  const uniqueColumns=columns.filter((c,i)=>columns.findIndex(x=>x.label===c.label)===i);
-  return [uniqueColumns.map(c=>c.label),...normalized.map((r,i)=>uniqueColumns.map(c=>{
-   if(c.key==='__project_name')return records[i].__project_name||'';
-   if(c.key==='__project_code')return records[i].__project_code||'';
-   return exportValue(r[c.key]);
-  }))];
- };
- const getProjectRelatedSections=(data,p)=>{
-  const refs=projectRefs(p).map(String);
-  const inProject=row=>refs.includes(String(row.project_id||''));
-  const aRows=data.assignments.filter(inProject);
-  const aIds=new Set(aRows.map(x=>String(x.assignment_id||'')).filter(Boolean));
-  const wRows=data.project_worker_payments.filter(inProject);
-  const wIds=new Set(wRows.map(x=>String(x.id||'')).filter(Boolean));
-  const cRows=data.project_cancellation_cases.filter(inProject);
-  const cIds=new Set(cRows.map(x=>String(x.cancellation_id||'')).filter(Boolean));
-  const cmRows=data.project_cancellation_members.filter(x=>cIds.has(String(x.cancellation_id||'')));
-  const cmIds=new Set(cmRows.map(x=>String(x.cancellation_member_id||'')).filter(Boolean));
-  const memberIds=new Set([...aRows,...wRows,...data.payments.filter(inProject),...data.project_member_payment_details.filter(inProject)].map(x=>String(x.member_id||'')).filter(Boolean));
-  const byAssignment=row=>aIds.has(String(row.assignment_id||''));
-  const clone=rows=>rows.map(r=>({...r,__project_name:p.project_name||'',__project_code:p.project_code||p.project_id||''}));
-  return [
-   ['Assignments',clone(aRows)],
-   ['Delivery Submissions',clone(data.deliveries.filter(byAssignment))],
-   ['Tasks',clone(data.tasks.filter(r=>inProject(r)||byAssignment(r)))],
-   ['Work Logs',clone(data.work_logs.filter(r=>inProject(r)||byAssignment(r)))],
-   ['Worker Payments',clone(wRows)],
-   ['Worker Payment Transactions',clone(data.project_worker_payment_transactions.filter(x=>wIds.has(String(x.worker_payment_id||''))))],
-   ['Payments',clone(data.payments.filter(inProject))],
-   ['Payment Details',clone(data.project_member_payment_details.filter(inProject))],
-   ['Cancellation Cases',clone(cRows)],
-   ['Cancellation Members',clone(cmRows)],
-   ['Cancellation Transactions',clone(data.project_cancellation_transactions.filter(x=>cmIds.has(String(x.cancellation_member_id||''))))],
-   ['Related Members',clone(data.members.filter(x=>memberIds.has(String(x.member_id||''))))]
-  ];
- };
- const projectOverviewRows=selected=>selected.map(p=>({
-  'Project Name':p.project_name||'',
-  'Project Code':p.project_code||p.project_id||'',
-  'Project Type':p.project_type||'',
-  'Status':p.status||'',
-  'Start Date':p.start_date||'',
-  'Deadline':p.end_date||'',
-  'Project Price (USD)':p.price_usd??'',
-  'Net Project Amount (BDT)':p.total_get_project_bdt??'',
-  'Worker Payment (BDT)':p.total_payment_bdt??'',
-  'My Income (BDT)':p.my_income_bdt??''
- }));
- const buildExportSheets=async()=>{
-  if(exportScope()==='projects')return [{name:'Projects Register',rows:projectOnlyRows()}];
-  const data=await getCompleteProjectData();
-  const overview=projectOverviewRows(data.selected);
-  const sheets=[{name:'Project Overview',rows:recordsToRows(overview)}];
-  const sectionNames=['Assignments','Delivery Submissions','Tasks','Work Logs','Worker Payments','Worker Payment Transactions','Payments','Payment Details','Cancellation Cases','Cancellation Members','Cancellation Transactions','Related Members'];
-  const allSections=new Map(sectionNames.map(n=>[n,[]]));
-  data.selected.forEach(p=>{
-   getProjectRelatedSections(data,p).forEach(([name,rows])=>allSections.get(name).push(...rows));
-  });
-  allSections.forEach((rows,name)=>{if(rows.length)sheets.push({name,rows:recordsToRows(rows,name)});});
-  return sheets;
- };
- const advancedExportExcel=async()=>{
-  if(!advFiltered.length){alert('There are no projects to export.');return;}
-  const btn=$('#adv-export-excel');btn.disabled=true;const old=btn.textContent;btn.textContent='Preparing…';
-  try{
-   const sheets=await buildExportSheets();
-   // Excel 2003 SpreadsheetML supports multiple worksheets without external libraries.
-   const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#EAF0F8" ss:Pattern="Solid"/></Style></Styles>${sheets.map(sh=>`<Worksheet ss:Name="${escapeXml(cleanSheetName(sh.name))}"><Table>${sh.rows.map((row,i)=>`<Row>${row.map(v=>`<Cell${i===0?' ss:StyleID="Header"':''}><Data ss:Type="String">${escapeXml(v)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet>`).join('')}</Workbook>`;
-   downloadExportBlob(new Blob([xml],{type:'application/vnd.ms-excel;charset=utf-8;'}),exportScope()==='projects'?'projects-only-export.xls':'complete-project-details-export.xls');
-  }catch(err){alert(`Export failed: ${err.message||err}`);}finally{btn.disabled=false;btn.textContent=old;}
- };
- const advancedExportPdf=async()=>{
-  if(!advFiltered.length){alert('There are no projects to export.');return;}
-  const btn=$('#adv-export-pdf');btn.disabled=true;const old=btn.textContent;btn.textContent='Preparing…';
-  try{
-   const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
-   let body='';
-   if(exportScope()==='projects'){
-    const table=advancedExportTable();body=`<h2>Projects Register</h2>${table}`;
-   }else{
-    const data=await getCompleteProjectData();
-    const pdfFieldSets={
-     'Assignments':[
-      ['Member ID',['member_id']],['Assigned Date',['assigned_date']],['Shared Deadline',['shared_deadline','deadline']],['Delivery Status',['delivery_status','status']],['Delivery Date',['delivery_date','completed_at']],['Notes',['notes','remarks']]
-     ],
-     'Delivery Submissions':[
-      ['Member ID',['member_id']],['Submission Link',['submission_url','delivery_url','file_url','link','url']],['Submitted Date',['submitted_at','submission_date']],['Status',['status','delivery_status']],['Review Notes',['review_notes','feedback','notes']],['Accepted Date',['accepted_at','reviewed_at']]
-     ],
-     'Tasks':[
-      ['Task',['title','task_name','name']],['Assigned To',['assigned_to','member_id']],['Description',['description']],['Priority',['priority']],['Status',['status']],['Due Date',['due_date','deadline']],['Completed Date',['completed_at']]
-     ],
-     'Work Logs':[
-      ['Member ID',['member_id']],['Work Date',['work_date','date','logged_at']],['Task',['task_title','task_name','title']],['Work Details',['description','notes','details']],['Hours',['hours','duration_hours']],['Status',['status']]
-     ],
-     'Worker Payments':[
-      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','amount','payment_should_bdt','total_amount']],['Paid Amount (BDT)',['paid_amount','total_paid','amount_paid']],['Due Amount (BDT)',['due_amount','remaining_amount','balance']],['Payment Status',['payment_status','status']],
-      ['Type I Objects',['type_i_count']],['Type I Rate (BDT)',['type_i_rate_bdt']],['Type I Total (BDT)',['type_i_total_bdt']],
-      ['Type II Objects',['type_ii_count']],['Type II Rate (BDT)',['type_ii_rate_bdt']],['Type II Total (BDT)',['type_ii_total_bdt']],
-      ['Type III Objects',['type_iii_count']],['Type III Rate (BDT)',['type_iii_rate_bdt']],['Type III Total (BDT)',['type_iii_total_bdt']],
-      ['Type IV Objects',['type_iv_count']],['Type IV Rate (BDT)',['type_iv_rate_bdt']],['Type IV Total (BDT)',['type_iv_total_bdt']],
-      ['Type V Objects',['type_v_count']],['Type V Rate (BDT)',['type_v_rate_bdt']],['Type V Total (BDT)',['type_v_total_bdt']],
-      ['Total Objects',['total_objects']],['Fixed Payment (BDT)',['fixed_payment_bdt']],['Bonus Payment (BDT)',['bonus_payment_bdt']]
-     ],
-     'Worker Payment Transactions':[
-      ['Amount (BDT)',['amount','paid_amount','payment_amount']],['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Notes',['notes','remarks']]
-     ],
-     'Payments':[
-      ['Member ID',['member_id']],['Amount (BDT)',['amount','paid_amount','total_amount']],['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Status',['status']],['Notes',['notes','remarks']]
-     ],
-     'Payment Details':[
-      ['Member ID',['member_id']],['Payment Type',['payment_type','type','object_type']],['Number of Objects',['object_count','number_of_objects','quantity']],['Rate (BDT)',['rate_bdt','payment_per_object','rate']],['Total (BDT)',['total_bdt','total_amount','amount']],['Paid (BDT)',['paid_amount','amount_paid']],['Due (BDT)',['due_amount','remaining_amount']]
-     ],
-     'Cancellation Cases':[
-      ['Cancellation Date',['cancelled_at','cancellation_date','created_at']],['Reason',['reason','cancellation_reason','notes']],['Status',['status']],['Total Adjustment (BDT)',['total_adjustment_bdt','adjustment_amount','total_refund_bdt']]
-     ],
-     'Cancellation Members':[
-      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','payment_should_bdt','amount']],['Already Paid (BDT)',['paid_amount','amount_paid']],['Adjustment (BDT)',['adjustment_amount','refund_amount']],['Status',['status']]
-     ],
-     'Cancellation Transactions':[
-      ['Amount (BDT)',['amount','adjustment_amount','refund_amount']],['Payment Method',['payment_method','method']],['Transaction ID',['transaction_id','trx_id']],['Date',['transaction_date','paid_at']],['Notes',['notes','remarks']]
-     ],
-     'Related Members':[
-      ['Member Name',['name','member_name','full_name','display_name']],['Member ID',['member_id']],['Member Status',['status']]
-     ]
-    };
-    const makePdfTable=(sectionName,rows)=>{
-     if(!rows.length)return '';
-     const displayRows=sectionName==='Worker Payments'?rows.map(workerPaymentExportRow):rows;
-     const schema=pdfFieldSets[sectionName]||[];
-     const columns=schema.map(([label,candidates])=>({label,key:candidates.find(k=>displayRows.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(c=>c.key);
-     if(!columns.length)return '';
-     return `<div class="report-table-wrap"><table><thead><tr>${columns.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${displayRows.map(row=>`<tr>${columns.map(c=>`<td>${esc(exportValue(row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-    };
-    body=data.selected.map((p,index)=>{
-     const summary=projectOverviewRows([p]);
-     const summaryRows=summary.map(row=>Object.entries(row).map(([k,v])=>`<div class="summary-item"><span>${esc(k)}</span><strong>${esc(exportValue(v)||'—')}</strong></div>`).join('')).join('');
-     const sections=getProjectRelatedSections(data,p).filter(([name,rows])=>rows.length);
-     const sectionHtml=sections.map(([name,rows])=>`<h3>${esc(name)} <small>(${rows.length})</small></h3>${makePdfTable(name,rows)}`).join('');
-     return `<section class="project-report ${index?'project-break':''}"><div class="project-heading"><div><div class="eyebrow">PROJECT ${index+1}</div><h2>${esc(p.project_name||'Untitled Project')}</h2><p>Code: ${esc(p.project_code||p.project_id||'—')} · Status: ${esc(p.status||'—')}</p></div></div><div class="summary-grid">${summaryRows}</div>${sectionHtml||'<p class="empty">No related records found for this project.</p>'}</section>`;
-    }).join('');
-   }
-   w.document.write(`<!doctype html><html><head><title>Project Export</title><style>
-    *{box-sizing:border-box}body{font:10px/1.45 Arial,sans-serif;padding:22px;color:#243247;background:#fff}
-    h1{font-size:22px;margin:0 0 5px;color:#14243a}h2{font-size:17px;margin:0 0 5px;color:#183153}
-    h3{font-size:12px;margin:18px 0 7px;padding-bottom:5px;border-bottom:1px solid #dbe3ed;color:#25466b}
-    p{margin:3px 0 12px;color:#64748b}.eyebrow{font-size:9px;font-weight:700;letter-spacing:1.2px;color:#64748b;margin-bottom:5px}
-    .project-heading{padding:0 0 10px;border-bottom:2px solid #dbe5f0;margin-bottom:12px}
-    .summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 16px}
-    .summary-item{padding:7px 9px;border:1px solid #e1e8f0;border-radius:5px;min-width:0}
-    .summary-item span{display:block;font-size:8px;color:#718096;margin-bottom:3px}
-    .summary-item strong{font-size:10px;font-weight:700;overflow-wrap:anywhere}
-    .report-table-wrap{width:100%;overflow:visible;margin-bottom:12px}
-    table{border-collapse:collapse;width:100%;margin:0 0 14px;table-layout:fixed}
-    th,td{border:1px solid #d9e1ea;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
-    th{background:#edf2f7;color:#334155;font-size:8px}td{font-size:8px}
-    tr{break-inside:avoid}.project-report{margin-bottom:22px}.project-break{page-break-before:always;break-before:page}
-    .empty{padding:12px;color:#64748b;font-style:italic}
-    @page{size:landscape;margin:12mm}@media print{body{padding:0}.project-break{page-break-before:always}}
-   </style></head><body><h1>${exportScope()==='projects'?'Projects Register':'Complete Project Details'}</h1><p>Exported: ${new Date().toLocaleString()} · ${advFiltered.length} project(s)</p>${body}</body></html>`);
-   w.document.close();w.focus();w.print();
-  }catch(err){alert(`Export failed: ${err.message||err}`);}finally{btn.disabled=false;btn.textContent=old;}
- };
- $('#adv-export-excel').onclick=advancedExportExcel;
- $('#adv-export-pdf').onclick=advancedExportPdf;
- drawAdvancedProjects();
+ $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
  async function showForm(edit){
   const projectRefs=edit?[edit.project_id,edit.project_code,edit.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
@@ -2908,6 +2547,69 @@ async function records(){
    );
  }
  let projects=[],members=[],assignments=[],assignmentLatestSubmissions=new Map();
+ let workLogProjectBoard={members:[],projects:[]};
+ if(page==='work_logs'){
+   const [projectResult,memberResult,assignmentResult,submissionResult]=await Promise.all([
+    supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(10000),
+    supabase.from('members').select('*').order('full_name').limit(10000),
+    supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(20000),
+    supabase.from('delivery_submissions').select('*').order('submitted_at',{ascending:false}).limit(20000)
+   ]);
+   const workLogLoadError=projectResult.error||memberResult.error||assignmentResult.error||submissionResult.error;
+   if(workLogLoadError)throw workLogLoadError;
+   projects=projectResult.data||[];
+   members=memberResult.data||[];
+   assignments=await hideUnconfirmedLegacyAutoAssignments(assignmentResult.data||[]);
+   const projectByRef=new Map();
+   projects.forEach(p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v).trim()).forEach(v=>projectByRef.set(String(v),p)));
+   const latestSubmission=new Map();
+   (submissionResult.data||[]).forEach(sub=>{
+    const aid=String(sub.assignment_id||'');
+    if(aid&&!latestSubmission.has(aid))latestSubmission.set(aid,sub);
+   });
+   const memberById=new Map(members.map(m=>[String(m.member_id),m]));
+   const grouped=new Map();
+   assignments.forEach(a=>{
+    const memberId=String(a.member_id||'');
+    const project=projectByRef.get(String(a.project_id||''));
+    const member=memberById.get(memberId);
+    if(!member||!project||!memberId)return;
+    const sub=latestSubmission.get(String(a.assignment_id||''))||null;
+    const projectStatus=String(project.status||'').trim().toLowerCase();
+    const submissionStatus=String(sub?.status||'').trim().toLowerCase();
+    const deliveryStatus=String(a.delivery_status||'').trim().toLowerCase();
+    const isCancelled=['cancelled','canceled'].includes(projectStatus);
+    const hasDelivery=!!sub||['delivered','submitted','approved','accepted','pending review','revision requested','rejected'].includes(deliveryStatus);
+    let bucket='';
+    if(isCancelled)bucket='cancelled';
+    else if(hasDelivery)bucket='delivery';
+    else if(['ongoing','in progress','active','in revision'].includes(projectStatus)||String(a.delivery_stage||'').toLowerCase()==='revision')bucket='ongoing';
+    if(!bucket)return;
+    const statusLabel=sub?.status||(
+      ['approved','accepted'].includes(deliveryStatus)?'Accepted':
+      ['delivered','submitted'].includes(deliveryStatus)?'Submitted':
+      deliveryStatus==='rejected'?'Rejected':
+      deliveryStatus==='revision requested'?'Revision Requested':
+      'Not Submitted'
+    );
+    const row={
+      member_id:memberId,member_name:member.full_name||memberId,
+      project_id:project.project_id||a.project_id,project_name:project.project_name||'Untitled Project',
+      project_code:project.project_code||project.project_id||'—',project_status:project.status||'—',
+      delivery_status:statusLabel,assigned_date:a.assigned_date||'',
+      deadline:a.delivery_deadline_at||a.revision_deadline_at||a.due_date||'',
+      submitted_at:sub?.submitted_at||a.delivered_at||'',
+      assignment_id:a.assignment_id||''
+    };
+    if(!grouped.has(memberId))grouped.set(memberId,{member,delivery:[],ongoing:[],cancelled:[]});
+    grouped.get(memberId)[bucket].push(row);
+   });
+   const dateSort=(a,b)=>(Date.parse(b.submitted_at||b.deadline||b.assigned_date||'')||0)-(Date.parse(a.submitted_at||a.deadline||a.assigned_date||'')||0);
+   workLogProjectBoard.members=[...grouped.values()].map(g=>{
+    ['delivery','ongoing','cancelled'].forEach(k=>g[k].sort(dateSort));
+    return g;
+   }).sort((a,b)=>String(a.member.full_name||'').localeCompare(String(b.member.full_name||'')));
+ }
  if(page==='projects'||page==='assignments'){
    [projects,members,assignments]=await Promise.all([query('projects'),query('members'),query('assignments')]);
    if(page==='assignments'){
@@ -2951,6 +2653,20 @@ async function records(){
  }
  const projectName=id=>projects.find(p=>String(p.project_id)===String(id))?.project_name||id||'—';
  const memberName=id=>members.find(m=>String(m.member_id)===String(id))?.full_name||id||'—';
+ const workLogProjectBoardHtml=page==='work_logs'?`<div class="card worklog-project-board" style="margin-bottom:14px">
+  <div class="card-head"><h3>Member-wise Project Activity</h3><span>${workLogProjectBoard.members.length} members</span></div>
+  <div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0">
+   <input class="search" id="worklog-project-search" placeholder="Search member, project, code or status…" style="min-width:220px;flex:1">
+   <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">Rows <select id="worklog-project-size" style="width:76px;padding:8px;border:1px solid #d7dee8;border-radius:8px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label>
+   <button class="btn ghost" id="worklog-project-pdf" type="button">Export PDF</button>
+   <button class="btn ghost" id="worklog-project-excel" type="button">Export Excel</button>
+  </div>
+  <div id="worklog-member-project-list"></div>
+  <div class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px">
+   <span id="worklog-project-page-info" class="muted" style="font-size:12px"></span>
+   <div style="display:flex;gap:8px"><button class="btn ghost" id="worklog-project-prev" type="button">Previous</button><button class="btn ghost" id="worklog-project-next" type="button">Next</button></div>
+  </div>
+ </div>`:'';
  if(page==='assignments')rows.forEach(a=>{const p=projects.find(x=>String(x.project_id)===String(a.project_id));a._project_name=p?.project_name||'';a._project_code=p?.project_code||'';a._member_name=memberName(a.member_id);});
  const pct=p=>{const a=assignments.filter(x=>String(x.project_id)===String(p.project_id));const delivered=a.filter(x=>['Delivered','Approved'].includes(x.delivery_status)).length;return {total:a.length,delivered,pct:a.length?Math.round(delivered/a.length*100):0};};
  if(page==='members'){
@@ -3065,8 +2781,82 @@ async function records(){
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
  const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar" style="display:flex;flex-flow:row nowrap;gap:10px;align-items:center;overflow-x:auto"><input class="search" id="search" placeholder="Search ${esc(cfg.title||page)}…" style="min-width:220px;flex:1 1 auto"><label class="muted" style="font-size:12px;display:flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap">Rows <select id="page-size" class="input" style="width:auto;min-width:76px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" type="button" id="export-pdf" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" type="button" id="export-excel" style="white-space:nowrap;flex:0 0 auto">Export Excel</button><span class="muted" id="records-count" style="font-size:11px"></span></div><div id="table-area"></div><div id="pagination-controls" class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px"><span id="page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`;
- $('#page-content').innerHTML=`${page==='assignments'?`<div class="notice">The first Assignment group is created using Add New and Save. When you select a Project, its members and Member IDs load from Projects and are preselected automatically. After a Project has an Assignment group, any additional members added in Projects and saved are automatically added to Assignments, Task Board and Deliveries. Existing members' delivery, revision and payment history is preserved. Completed and Cancelled projects stay hidden from active lists.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+ const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="search" id="search" placeholder="Search ${esc(cfg.title||page)}…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">Rows <select id="page-size" class="input" style="width:auto;min-width:76px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" type="button" id="export-pdf">Export PDF</button><button class="btn ghost" type="button" id="export-excel">Export Excel</button><span class="muted" id="records-count" style="font-size:11px"></span></div><div id="table-area"></div><div id="pagination-controls" class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px"><span id="page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`;
+ $('#page-content').innerHTML=`${page==='work_logs'?workLogProjectBoardHtml:''}${page==='assignments'?`<div class="notice">The first Assignment group is created using Add New and Save. When you select a Project, its members and Member IDs load from Projects and are preselected automatically. After a Project has an Assignment group, any additional members added in Projects and saved are automatically added to Assignments, Task Board and Deliveries. Existing members' delivery, revision and payment history is preserved. Completed and Cancelled projects stay hidden from active lists.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+
+
+ if(page==='work_logs'){
+  const search=$('#worklog-project-search'),sizeSelect=$('#worklog-project-size'),list=$('#worklog-member-project-list');
+  let pageNo=1,pageSize=10,filtered=workLogProjectBoard.members.slice();
+  const sectionMarkup=(title,key,badgeColor,rows)=>{
+   if(!rows.length)return '';
+   const rowsHtml=rows.map(r=>`<tr>
+    <td><strong>${esc(r.project_name)}</strong></td><td>${esc(r.project_code)}</td>
+    <td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td>
+    <td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td>
+    <td>${esc(r.deadline?formatDateTimeDisplay(r.deadline):'—')}</td>
+    <td>${esc(r.submitted_at?formatDateTimeDisplay(r.submitted_at):'—')}</td>
+    <td><a class="btn ghost" href="deliveries.html?project=${encodeURIComponent(r.project_id)}">View Delivery</a></td>
+   </tr>`).join('');
+   return `<div class="worklog-project-section"><div class="worklog-project-section-head"><strong>${title}</strong><span class="pill ${badgeColor}">${rows.length}</span></div><div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
+  };
+  const drawWorkLogMembers=()=>{
+   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));pageNo=Math.min(Math.max(1,pageNo),pages);
+   const from=(pageNo-1)*pageSize,to=from+pageSize;
+   const visible=filtered.slice(from,to);
+   list.innerHTML=visible.length?visible.map(g=>{
+    const total=g.delivery.length+g.ongoing.length+g.cancelled.length;
+    return `<section class="worklog-member-card">
+     <div class="worklog-member-head"><div><strong>${esc(g.member.full_name||g.member.member_id)}</strong><small>${esc(g.member.member_id)}${g.member.role?' · '+esc(g.member.role):''}</small></div><span class="pill blue">${total} projects</span></div>
+     ${sectionMarkup('1. Delivery','delivery','green',g.delivery)}
+     ${sectionMarkup('2. Ongoing','ongoing','blue',g.ongoing)}
+     ${sectionMarkup('3. Cancelled','cancelled','red',g.cancelled)}
+    </section>`;
+   }).join(''):'<div class="empty">No assigned, delivered or cancelled project records found.</div>';
+   $('#worklog-project-page-info').textContent=`Showing ${filtered.length?from+1:0}–${Math.min(to,filtered.length)} of ${filtered.length} members · Page ${pageNo} of ${pages}`;
+   $('#worklog-project-prev').disabled=pageNo<=1;$('#worklog-project-next').disabled=pageNo>=pages;
+  };
+  const searchMembers=()=>{
+   const q=search.value.trim().toLowerCase();
+   filtered=workLogProjectBoard.members.filter(g=>{
+    const memberText=`${g.member.full_name||''} ${g.member.member_id||''} ${g.member.role||''}`.toLowerCase();
+    const projectsText=[...g.delivery,...g.ongoing,...g.cancelled].map(r=>`${r.project_name} ${r.project_code} ${r.project_status} ${r.delivery_status}`).join(' ').toLowerCase();
+    return !q||memberText.includes(q)||projectsText.includes(q);
+   });
+   pageNo=1;drawWorkLogMembers();
+  };
+  search.oninput=searchMembers;
+  sizeSelect.onchange=()=>{pageSize=Number(sizeSelect.value)||10;pageNo=1;drawWorkLogMembers();};
+  $('#worklog-project-prev').onclick=()=>{pageNo--;drawWorkLogMembers();};
+  $('#worklog-project-next').onclick=()=>{pageNo++;drawWorkLogMembers();};
+  const exportWorkLogRows=()=>filtered.flatMap(g=>[
+   ...g.delivery.map(r=>({...r,category:'Delivery'})),
+   ...g.ongoing.map(r=>({...r,category:'Ongoing'})),
+   ...g.cancelled.map(r=>({...r,category:'Cancelled'}))
+  ]);
+  $('#worklog-project-excel').onclick=()=>{
+   const data=exportWorkLogRows();if(!data.length){alert('There are no project records to export.');return;}
+   const headers=['Member Name','Member ID','Category','Project Name','Project Code','Project Status','Delivery Status','Assigned Date','Deadline','Latest Submission'];
+   const values=data.map(r=>[r.member_name,r.member_id,r.category,r.project_name,r.project_code,r.project_status,r.delivery_status,r.assigned_date,r.deadline,r.submitted_at]);
+   const csv=[headers,...values].map(row=>row.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+   const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='work-log-member-projects.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  $('#worklog-project-pdf').onclick=()=>{
+   const data=exportWorkLogRows();if(!data.length){alert('There are no project records to export.');return;}
+   const groups=[...new Set(data.map(r=>r.member_id))].map(id=>({member:data.find(r=>r.member_id===id)?.member_name,rows:data.filter(r=>r.member_id===id)}));
+   const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
+   const body=groups.map(g=>`<section><h2>${esc(g.member)}</h2><table><thead><tr><th>Category</th><th>Project</th><th>Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned</th><th>Deadline</th><th>Latest Submission</th></tr></thead><tbody>${g.rows.map(r=>`<tr><td>${esc(r.category)}</td><td>${esc(r.project_name)}</td><td>${esc(r.project_code)}</td><td>${esc(r.project_status)}</td><td>${esc(r.delivery_status)}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateTimeDisplay(r.deadline):'—')}</td><td>${esc(r.submitted_at?formatDateTimeDisplay(r.submitted_at):'—')}</td></tr>`).join('')}</tbody></table></section>`).join('');
+   w.document.write(`<!doctype html><html><head><title>Work Log — Member Projects</title><style>body{font:11px Arial,sans-serif;padding:22px;color:#243247}h1{font-size:20px}h2{font-size:15px;margin:18px 0 8px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #d8e0e8;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f7}section{margin-bottom:20px;break-inside:avoid}@page{size:landscape;margin:12mm}@media print{body{padding:0}}</style></head><body><h1>Work Log — Member-wise Project Activity</h1><p>Exported ${new Date().toLocaleString()} · ${data.length} project records</p>${body}</body></html>`);
+   w.document.close();w.focus();w.print();
+  };
+  if(!document.getElementById('worklog-member-project-style')){
+   const style=document.createElement('style');style.id='worklog-member-project-style';
+   style.textContent='.worklog-member-card{border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:12px 0;background:#fff}.worklog-member-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid #edf1f5}.worklog-member-head strong{display:block;font-size:14px}.worklog-member-head small{display:block;color:#64748b;margin-top:4px}.worklog-project-section{margin-top:12px}.worklog-project-section-head{display:flex;align-items:center;gap:8px;margin:8px 0}.worklog-project-section-head strong{font-size:13px}.worklog-project-section .table-wrap{overflow-x:auto}.worklog-project-section table{min-width:1050px}.worklog-project-section td,.worklog-project-section th{white-space:nowrap}';
+   document.head.appendChild(style);
+  }
+  drawWorkLogMembers();
+ }
 
  if(page==='tasks'){
   const taskTable=document.querySelector('.task-project-register');
@@ -3074,8 +2864,8 @@ async function records(){
    const card=taskTable.closest('.card');
    const bar=document.createElement('div');
    bar.className='toolbar';
-   bar.style.cssText='display:flex;flex-flow:row nowrap;gap:10px;align-items:center;overflow-x:auto;margin:12px 0;padding:2px 0';
-   bar.innerHTML='<input class="search" id="task-list-search" placeholder="Search projects…" style="min-width:220px;flex:1 1 auto"><label class="muted" style="font-size:12px;display:flex;flex:0 0 auto;align-items:center;gap:8px;white-space:nowrap">Rows <select id="task-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="task-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="task-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button>';
+   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
+   bar.innerHTML='<input class="search" id="task-list-search" placeholder="Search projects…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="task-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="task-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="task-export-excel" type="button">Export Excel</button>';
    taskTable.parentElement.parentElement.insertBefore(bar,taskTable.parentElement);
    const allRows=[...taskTable.querySelectorAll('tbody tr')];
    let filteredRows=allRows.slice(),size=10,pageNo=1;
@@ -3733,19 +3523,14 @@ async function deliveries(){
   // Deliveries is a live review queue: reviewed submissions remain in the database/history but leave this active list.
   const visibleSubs=(subs||[]).filter(x=>visibleAssignmentIds.has(x.assignment_id)&&['Pending Review','Delivered'].includes(String(x.status||'')));
   const counts={total:visibleAssignments.length,submitted:visibleAssignments.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length,approved:visibleAssignments.filter(a=>a.delivery_status==='Approved').length};
-  $('#page-content').innerHTML=`<div class="notice">Deliveries shows only active Ongoing projects (including projects currently In Revision) and submissions awaiting review. After Approve, Revision or Reject, that submission leaves the active Deliveries list; its history remains saved. A new member submission appears here again for review. Planned, On Hold, Completed and Cancelled projects are hidden.</div>${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap delivery-summary-scroll" style="width:100%;max-width:100%;overflow-x:hidden;overflow-y:hidden"><table class="delivery-project-summary-table" style="width:100%;min-width:100%;table-layout:fixed"><colgroup><col style="width:29%"><col style="width:22%"><col style="width:10%"><col style="width:15%"><col style="width:13%"><col style="width:11%"></colgroup><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><div class="delivery-cell-scroll" title="${esc(title)}"><strong>${esc(title)}</strong></div></td><td class="delivery-project-members" title="${esc(names.join(', '))}"><div class="delivery-cell-scroll">${esc(names.join(', '))}</div></td><td style="white-space:nowrap"><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td style="white-space:nowrap">${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td style="white-space:nowrap"><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No submissions for active Ongoing projects. Non-active Project statuses are hidden from Deliveries; saved submission history remains in the database.</div>'}</div>`;
+  $('#page-content').innerHTML=`<div class="notice">Deliveries shows only active Ongoing projects (including projects currently In Revision) and submissions awaiting review. After Approve, Revision or Reject, that submission leaves the active Deliveries list; its history remains saved. A new member submission appears here again for review. Planned, On Hold, Completed and Cancelled projects are hidden.</div>${selectedProject?`<div class="toolbar" style="margin-bottom:14px"><div><h2 style="margin:0">${esc(selectedProjectInfo?.project_name||selectedProject)}</h2><small class="muted">Project-specific delivery management</small></div><a class="btn ghost" href="deliveries.html">← All project deliveries</a></div>`:''}<div class="grid kpis"><div class="card"><div class="kpi-label">ASSIGNMENTS</div><div class="kpi-value">${counts.total}</div></div><div class="card"><div class="kpi-label">SUBMITTED</div><div class="kpi-value">${counts.submitted}</div></div><div class="card"><div class="kpi-label">APPROVED</div><div class="kpi-value">${counts.approved}</div></div><div class="card"><div class="kpi-label">AWAITING REVIEW</div><div class="kpi-value">${visibleSubs.filter(x=>x.status==='Pending Review').length}</div></div></div><div class="card"><div class="card-head"><h3>${selectedProject?'This project — member delivery submissions':'Member delivery submissions'}</h3><span>${visibleSubs.length} submissions</span></div>${visibleSubs.length?(()=>{const grouped=new Map();visibleSubs.forEach(sub=>{const a=visibleAssignments.find(row=>String(row.assignment_id)===String(sub.assignment_id));const pid=String(a?.project_id||`unlinked-${sub.assignment_id}`);if(!grouped.has(pid))grouped.set(pid,[]);grouped.get(pid).push(sub);});const groups=[...grouped.entries()].map(([pid,items])=>({pid,items:items.sort((a,b)=>new Date(b.submitted_at||0)-new Date(a.submitted_at||0))}));return `<div class="table-wrap"><table class="delivery-project-summary-table"><thead><tr><th>Project</th><th>Members</th><th>Submissions</th><th>Latest Submission</th><th>Delivery Summary</th><th>Action</th></tr></thead><tbody>${groups.map(g=>{const names=[...new Set(g.items.map(x=>memberName(x.member_id)))];const latest=g.items[0]?.submitted_at;const approved=g.items.filter(x=>x.status==='Approved').length;const pending=g.items.filter(x=>['Pending Review','Delivered'].includes(x.status)).length;const revision=g.items.filter(x=>x.status==='Revision Requested').length;const rejected=g.items.filter(x=>x.status==='Rejected').length;const title=projectName(visibleAssignments.find(a=>String(a.project_id||`unlinked-${a.assignment_id}`)===g.pid)?.project_id);return `<tr><td><strong>${esc(title)}</strong></td><td class="delivery-project-members" title="${esc(names.join(', '))}">${esc(names.join(', '))}</td><td><span class="delivery-submission-count">${g.items.length}</span> ${g.items.length===1?'submission':'submissions'}</td><td>${esc(latest?formatDateTimeDisplay(latest):'—')}</td><td><div class="delivery-summary-chips">${approved?`<span class="pill green">${approved} Approved</span>`:''}${pending?`<span class="pill amber">${pending} Pending</span>`:''}${revision?`<span class="pill amber">${revision} Revision</span>`:''}${rejected?`<span class="pill red">${rejected} Rejected</span>`:''}</div></td><td><button class="btn primary" data-manage-delivery-project="${esc(g.pid)}">Manage Deliveries</button></td></tr>`;}).join('')}</tbody></table></div>`;})():'<div class="empty">No submissions for active Ongoing projects. Non-active Project statuses are hidden from Deliveries; saved submission history remains in the database.</div>'}</div>`;
 
-  if(!document.getElementById('delivery-summary-scroll-style')){
-   const style=document.createElement('style');style.id='delivery-summary-scroll-style';
-   style.textContent='.delivery-summary-scroll{display:block!important;width:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:hidden!important}.delivery-summary-scroll table{width:100%!important;min-width:100%!important;table-layout:fixed}.delivery-summary-scroll td,.delivery-summary-scroll th{box-sizing:border-box}.delivery-cell-scroll{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:2px 0 5px;scrollbar-width:thin;scrollbar-color:#9ca3af #edf1f5}.delivery-cell-scroll::-webkit-scrollbar{height:7px}.delivery-cell-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:7px}.delivery-cell-scroll::-webkit-scrollbar-thumb{background:#9ca3af;border-radius:7px}.delivery-cell-scroll::-webkit-scrollbar-thumb:hover{background:#788596}';
-   document.head.appendChild(style);
-  }
   const deliveryTable=document.querySelector('.delivery-project-summary-table');
   if(deliveryTable){
    const host=deliveryTable.closest('.card');
    const bar=document.createElement('div');bar.className='toolbar';
-   bar.style.cssText='display:flex;flex-flow:row nowrap;gap:10px;align-items:center;overflow-x:auto;margin:12px 0;padding:2px 0';
-   bar.innerHTML='<input class="search" id="delivery-list-search" placeholder="Search deliveries…" style="min-width:220px;flex:1 1 auto"><label class="muted" style="font-size:12px;display:flex;flex:0 0 auto;align-items:center;gap:8px;white-space:nowrap">Rows <select id="delivery-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="delivery-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="delivery-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button>';
+   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
+   bar.innerHTML='<input class="search" id="delivery-list-search" placeholder="Search deliveries…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="delivery-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="delivery-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="delivery-export-excel" type="button">Export Excel</button>';
    deliveryTable.parentElement.parentElement.insertBefore(bar,deliveryTable.parentElement);
    const rows=[...deliveryTable.querySelectorAll('tbody tr')];let filtered=rows.slice(),size=10,pageNo=1;
    const footer=document.createElement('div');footer.className='toolbar';footer.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px';
