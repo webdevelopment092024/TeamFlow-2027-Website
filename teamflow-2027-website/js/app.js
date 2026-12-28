@@ -3768,8 +3768,7 @@ async function memberProjects(){
   <div class="member-project-filter">
    <label for="member-project-filter">Member Filter</label>
    <select id="member-project-filter" class="input">
-    <option value="__owner__" selected>Owner (Default)</option>
-    <option value="__all__">All Members</option>
+    <option value="__all__" selected>All Members</option>
     ${memberOptions.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} — ${esc(m.id)}</option>`).join('')}
    </select>
   </div>
@@ -3843,7 +3842,7 @@ async function memberProjects(){
  @media(max-width:520px){.member-project-summary-grid{grid-template-columns:1fr 1fr}.member-project-stat strong{font-size:21px}.member-project-toolbar .search{min-width:100%}}
  `;
  document.head.appendChild(styles);
- let selectedFilter='__owner__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
+ let selectedFilter='__all__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
  const categories=[['ongoing','Ongoing Projects','blue'],['completed','Completed Projects','green'],['delivery','Delivery Projects','amber'],['cancelled','Cancelled Projects','red']];
  const currentRows=()=>{
   let base=selectedFilter==='__all__'?rows.slice():selectedFilter==='__owner__'?ownerRows.slice():rows.filter(r=>r.member_id===selectedFilter);
