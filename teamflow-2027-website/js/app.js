@@ -4635,7 +4635,7 @@ async function personalNotes(){
     <div class="pn-note-footer">
      <time>${updated}</time>
      <div>
-      <button class="btn ${done?'ghost':'success'} pn-toggle-status" data-id="${id}" data-next="${done?'false':'true'}" type="button">${done?'Pending':'Done'}</button>
+      ${done?'':`<button class="btn success pn-toggle-status" data-id="${id}" data-next="true" type="button">Done</button>`}
       <button class="btn primary pn-view" data-id="${id}" type="button">View</button>
       <button class="btn ghost pn-edit" data-id="${id}" type="button">Edit</button>
       <button class="btn danger pn-delete" data-id="${id}" type="button">Delete</button>
