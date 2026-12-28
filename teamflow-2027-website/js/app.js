@@ -686,7 +686,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar" style="display:flex;flex-flow:row nowrap;gap:10px;align-items:center;overflow-x:auto;padding:8px 0"><input id="adv-search" class="search" placeholder="Search project, code, category…" style="min-width:220px;flex:1 1 auto"><label style="display:flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:#64748b">Rows <select id="adv-page-size" style="width:76px;padding:8px;border:1px solid #d7dee8;border-radius:8px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><select id="adv-export-scope" title="Export scope" style="padding:9px 10px;border:1px solid #d7dee8;border-radius:8px;white-space:nowrap;flex:0 0 auto"><option value="projects">Projects Only</option><option value="complete">Complete Project Details</option></select><button class="btn ghost" id="adv-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="adv-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button></div><div id="adv-project-table">${renderRows(projects)}</div><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px"><span id="adv-page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="adv-prev" type="button">Previous</button><button class="btn ghost" id="adv-next" type="button">Next</button></div></div></div><div id="adv-form-host"></div>`;
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar" style="display:flex;flex-flow:row nowrap;gap:8px;align-items:center;overflow:visible;padding:8px 0;min-width:0"><input id="adv-search" class="search" placeholder="Search project, code, category…" style="min-width:160px;max-width:360px;flex:1 1 260px"><label style="display:flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:#64748b">Rows <select id="adv-page-size" style="width:68px;min-width:68px;padding:8px;border:1px solid #d7dee8;border-radius:8px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><select id="adv-export-scope" title="Export scope" style="width:190px;min-width:190px;max-width:190px;padding:9px 10px;border:1px solid #d7dee8;border-radius:8px;white-space:nowrap;flex:0 0 190px"><option value="projects">Projects Only</option><option value="complete">Complete Project Details</option></select><button class="btn ghost" id="adv-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="adv-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button></div><div id="adv-project-table">${renderRows(projects)}</div><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px"><span id="adv-page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="adv-prev" type="button">Previous</button><button class="btn ghost" id="adv-next" type="button">Next</button></div></div></div><div id="adv-form-host"></div>`;
 
  const showProjectDetails=p=>{
   const key=projectKey(p);
@@ -1380,17 +1380,83 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   table.querySelectorAll('tr').forEach(tr=>{if(tr.lastElementChild)tr.removeChild(tr.lastElementChild);});
   return [...table.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(c=>c.innerText.trim()));
  };
- const recordsToRows=records=>{
+
+ const humanFieldName=key=>{
+  const known=labels?.[key];
+  if(known)return String(known);
+  return String(key||'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b(id|url|usd|bdt|fb|nid)\b/gi,m=>m.toUpperCase()).replace(/\b\w/g,c=>c.toUpperCase());
+ };
+ const exportValue=value=>{
+  if(value===null||value===undefined)return '';
+  if(value instanceof Date)return value.toLocaleString();
+  if(Array.isArray(value))return value.map(exportValue).join(', ');
+  if(typeof value==='object')return JSON.stringify(value,null,2);
+  return String(value);
+ };
+ const recordsToRows=(records,projectContext=false)=>{
   if(!records?.length)return [['No records']];
   const keys=[...new Set(records.flatMap(r=>Object.keys(r)))];
-  return [keys,...records.map(r=>keys.map(k=>{const v=r[k];return v&&typeof v==='object'?JSON.stringify(v):v??'';}))];
+  const headers=keys.map(humanFieldName);
+  return [projectContext?['Project Name','Project Code',...headers]:headers,...records.map(r=>[
+   ...(projectContext?[r.__project_name||'',r.__project_code||'']:[]),
+   ...keys.map(k=>exportValue(r[k]))
+  ])];
  };
+ const getProjectRelatedSections=(data,p)=>{
+  const refs=projectRefs(p).map(String);
+  const inProject=row=>refs.includes(String(row.project_id||''));
+  const aRows=data.assignments.filter(inProject);
+  const aIds=new Set(aRows.map(x=>String(x.assignment_id||'')).filter(Boolean));
+  const wRows=data.project_worker_payments.filter(inProject);
+  const wIds=new Set(wRows.map(x=>String(x.id||'')).filter(Boolean));
+  const cRows=data.project_cancellation_cases.filter(inProject);
+  const cIds=new Set(cRows.map(x=>String(x.cancellation_id||'')).filter(Boolean));
+  const cmRows=data.project_cancellation_members.filter(x=>cIds.has(String(x.cancellation_id||'')));
+  const cmIds=new Set(cmRows.map(x=>String(x.cancellation_member_id||'')).filter(Boolean));
+  const memberIds=new Set([...aRows,...wRows,...data.payments.filter(inProject),...data.project_member_payment_details.filter(inProject)].map(x=>String(x.member_id||'')).filter(Boolean));
+  const byAssignment=row=>aIds.has(String(row.assignment_id||''));
+  const clone=rows=>rows.map(r=>({...r,__project_name:p.project_name||'',__project_code:p.project_code||p.project_id||''}));
+  return [
+   ['Assignments',clone(aRows)],
+   ['Delivery Submissions',clone(data.deliveries.filter(byAssignment))],
+   ['Tasks',clone(data.tasks.filter(r=>inProject(r)||byAssignment(r)))],
+   ['Work Logs',clone(data.work_logs.filter(r=>inProject(r)||byAssignment(r)))],
+   ['Worker Payments',clone(wRows)],
+   ['Worker Payment Transactions',clone(data.project_worker_payment_transactions.filter(x=>wIds.has(String(x.worker_payment_id||''))))],
+   ['Payments',clone(data.payments.filter(inProject))],
+   ['Payment Details',clone(data.project_member_payment_details.filter(inProject))],
+   ['Cancellation Cases',clone(cRows)],
+   ['Cancellation Members',clone(cmRows)],
+   ['Cancellation Transactions',clone(data.project_cancellation_transactions.filter(x=>cmIds.has(String(x.cancellation_member_id||''))))],
+   ['Related Members',clone(data.members.filter(x=>memberIds.has(String(x.member_id||''))))]
+  ];
+ };
+ const projectOverviewRows=selected=>selected.map(p=>({
+  'Project Name':p.project_name||'',
+  'Project Code':p.project_code||p.project_id||'',
+  'G Code':p.g_code||'',
+  'Project Type':p.project_type||'',
+  'Platform':p.source_platform||'',
+  'Category':p.category||'',
+  'Status':p.status||'',
+  'Start Date':p.start_date||'',
+  'End Date':p.end_date||'',
+  'Price (USD)':p.price_usd??'',
+  'Net Get (BDT)':p.total_get_project_bdt??'',
+  'Worker Cost (BDT)':p.total_payment_bdt??'',
+  'My Income (BDT)':p.my_income_bdt??''
+ }));
  const buildExportSheets=async()=>{
-  if(exportScope()==='projects')return [{name:'Projects',rows:projectOnlyRows()}];
+  if(exportScope()==='projects')return [{name:'Projects Register',rows:projectOnlyRows()}];
   const data=await getCompleteProjectData();
-  const sheets=[{name:'Projects',rows:recordsToRows(data.selected)}];
-  const sections=[['Assignments',data.assignments],['Deliveries',data.deliveries],['Tasks',data.tasks],['Work Logs',data.work_logs],['Worker Payments',data.project_worker_payments],['Worker Payment Transactions',data.project_worker_payment_transactions],['Payments',data.payments],['Payment Details',data.project_member_payment_details],['Cancellation Cases',data.project_cancellation_cases],['Cancellation Members',data.project_cancellation_members],['Cancellation Transactions',data.project_cancellation_transactions],['Related Members',data.members]];
-  sections.forEach(([name,rows])=>{if(rows.length)sheets.push({name,rows:recordsToRows(rows)});});
+  const overview=projectOverviewRows(data.selected);
+  const sheets=[{name:'Project Overview',rows:recordsToRows(overview)}];
+  const sectionNames=['Assignments','Delivery Submissions','Tasks','Work Logs','Worker Payments','Worker Payment Transactions','Payments','Payment Details','Cancellation Cases','Cancellation Members','Cancellation Transactions','Related Members'];
+  const allSections=new Map(sectionNames.map(n=>[n,[]]));
+  data.selected.forEach(p=>{
+   getProjectRelatedSections(data,p).forEach(([name,rows])=>allSections.get(name).push(...rows));
+  });
+  allSections.forEach((rows,name)=>{if(rows.length)sheets.push({name,rows:recordsToRows(rows,true)});});
   return sheets;
  };
  const advancedExportExcel=async()=>{
@@ -1413,10 +1479,37 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     const table=advancedExportTable();body=`<h2>Projects Register</h2>${table}`;
    }else{
     const data=await getCompleteProjectData();
-    const sections=[['Project Information',data.selected],['Assignments',data.assignments],['Delivery Submissions',data.deliveries],['Tasks',data.tasks],['Work Logs',data.work_logs],['Worker Payments',data.project_worker_payments],['Worker Payment Transactions',data.project_worker_payment_transactions],['Payments',data.payments],['Payment Details',data.project_member_payment_details],['Cancellation Cases',data.project_cancellation_cases],['Cancellation Members',data.project_cancellation_members],['Cancellation Transactions',data.project_cancellation_transactions],['Related Members',data.members]];
-    body=sections.filter(([n,rows])=>rows.length).map(([name,rows])=>`<h2>${esc(name)}</h2><table><thead><tr>${Object.keys(rows[0]).map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${Object.keys(rows[0]).map(k=>{const v=row[k];return `<td>${esc(v&&typeof v==='object'?JSON.stringify(v):v??'')}</td>`;}).join('')}</tr>`).join('')}</tbody></table>`).join('');
+    const makePdfTable=rows=>{
+     if(!rows.length)return '';
+     const keys=[...new Set(rows.flatMap(r=>Object.keys(r).filter(k=>!k.startsWith('__'))))];
+     return `<div class="report-table-wrap"><table><thead><tr>${keys.map(k=>`<th>${esc(humanFieldName(k))}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${keys.map(k=>`<td>${esc(exportValue(row[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    };
+    body=data.selected.map((p,index)=>{
+     const summary=projectOverviewRows([p]);
+     const summaryRows=summary.map(row=>Object.entries(row).map(([k,v])=>`<div class="summary-item"><span>${esc(k)}</span><strong>${esc(exportValue(v)||'—')}</strong></div>`).join('')).join('');
+     const sections=getProjectRelatedSections(data,p).filter(([name,rows])=>rows.length);
+     const sectionHtml=sections.map(([name,rows])=>`<h3>${esc(name)} <small>(${rows.length})</small></h3>${makePdfTable(rows)}`).join('');
+     return `<section class="project-report ${index?'project-break':''}"><div class="project-heading"><div><div class="eyebrow">PROJECT ${index+1}</div><h2>${esc(p.project_name||'Untitled Project')}</h2><p>Code: ${esc(p.project_code||p.project_id||'—')} · Status: ${esc(p.status||'—')}</p></div></div><div class="summary-grid">${summaryRows}</div>${sectionHtml||'<p class="empty">No related records found for this project.</p>'}</section>`;
+    }).join('');
    }
-   w.document.write(`<!doctype html><html><head><title>Project Export</title><style>body{font:10px Arial,sans-serif;padding:20px;color:#172033}h1{font-size:20px}h2{font-size:15px;margin:22px 0 8px;page-break-after:avoid}table{border-collapse:collapse;width:100%;margin-bottom:18px;table-layout:auto}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2f7}tr{break-inside:avoid} @page{size:landscape;margin:12mm}@media print{body{padding:0}}</style></head><body><h1>${exportScope()==='projects'?'Projects Register':'Complete Project Details'}</h1><p>Exported: ${new Date().toLocaleString()} · ${advFiltered.length} project(s)</p>${body}</body></html>`);
+   w.document.write(`<!doctype html><html><head><title>Project Export</title><style>
+    *{box-sizing:border-box}body{font:10px/1.45 Arial,sans-serif;padding:22px;color:#243247;background:#fff}
+    h1{font-size:22px;margin:0 0 5px;color:#14243a}h2{font-size:17px;margin:0 0 5px;color:#183153}
+    h3{font-size:12px;margin:18px 0 7px;padding-bottom:5px;border-bottom:1px solid #dbe3ed;color:#25466b}
+    p{margin:3px 0 12px;color:#64748b}.eyebrow{font-size:9px;font-weight:700;letter-spacing:1.2px;color:#64748b;margin-bottom:5px}
+    .project-heading{padding:0 0 10px;border-bottom:2px solid #dbe5f0;margin-bottom:12px}
+    .summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 16px}
+    .summary-item{padding:7px 9px;border:1px solid #e1e8f0;border-radius:5px;min-width:0}
+    .summary-item span{display:block;font-size:8px;color:#718096;margin-bottom:3px}
+    .summary-item strong{font-size:10px;font-weight:700;overflow-wrap:anywhere}
+    .report-table-wrap{width:100%;overflow:visible;margin-bottom:12px}
+    table{border-collapse:collapse;width:100%;margin:0 0 14px;table-layout:fixed}
+    th,td{border:1px solid #d9e1ea;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
+    th{background:#edf2f7;color:#334155;font-size:8px}td{font-size:8px}
+    tr{break-inside:avoid}.project-report{margin-bottom:22px}.project-break{page-break-before:always;break-before:page}
+    .empty{padding:12px;color:#64748b;font-style:italic}
+    @page{size:landscape;margin:12mm}@media print{body{padding:0}.project-break{page-break-before:always}}
+   </style></head><body><h1>${exportScope()==='projects'?'Projects Register':'Complete Project Details'}</h1><p>Exported: ${new Date().toLocaleString()} · ${advFiltered.length} project(s)</p>${body}</body></html>`);
    w.document.close();w.focus();w.print();
   }catch(err){alert(`Export failed: ${err.message||err}`);}finally{btn.disabled=false;btn.textContent=old;}
  };
