@@ -4575,56 +4575,221 @@ async function receipts(){const rows=await query('payments');$('#page-content').
 async function personalNotes(){
  const root=$('#page-content');
  let notes=[],editing=null,queryText='';
- const fmtDate=v=>v?new Date(v).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
- const load=async()=>{
-  const {data,error}=await supabase.from('personal_notes').select('*').eq('user_id',session.user.id).order('is_pinned',{ascending:false}).order('updated_at',{ascending:false});
-  if(error)throw error;notes=data||[];render();
+
+ const fmtDate=value=>{
+  if(!value)return '';
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?'':date.toLocaleString('en-GB',{
+   day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'
+  });
  };
+
+ const load=async()=>{
+  const {data,error}=await supabase
+   .from('personal_notes')
+   .select('*')
+   .eq('user_id',session.user.id)
+   .order('is_pinned',{ascending:false})
+   .order('updated_at',{ascending:false});
+  if(error)throw error;
+  notes=data||[];
+  render();
+ };
+
+ // Keep each note's markup in its own template. This avoids deeply nested
+ // template literals, which caused the browser's "Missing }" parse error.
+ const renderNote=note=>{
+  const pinned=Boolean(note.is_pinned);
+  const title=esc(note.title||'Untitled note');
+  const category=esc(note.category||'General');
+  const content=esc(note.content||'No details added yet.').replace(/\r?\n/g,'<br>');
+  const updated=esc(fmtDate(note.updated_at||note.created_at));
+  const id=esc(note.id);
+
+  return `
+   <article class="pn-note ${pinned?'is-pinned':''}" data-note-id="${id}">
+    <div class="pn-note-top">
+     <span class="pn-category">${category}</span>
+     ${pinned?'<span class="pn-pin-label">★ Pinned</span>':''}
+    </div>
+    <h4>${title}</h4>
+    <p class="pn-note-content">${content}</p>
+    <div class="pn-note-footer">
+     <time>${updated}</time>
+     <div>
+      <button class="btn ghost pn-edit" data-id="${id}" type="button">Edit</button>
+      <button class="btn danger pn-delete" data-id="${id}" type="button">Delete</button>
+     </div>
+    </div>
+   </article>`;
+ };
+
  const render=()=>{
-  const filtered=notes.filter(n=>`${n.title||''} ${n.content||''} ${n.category||''}`.toLowerCase().includes(queryText.toLowerCase()));
+  const term=queryText.toLowerCase();
+  const filtered=notes.filter(note=>
+   `${note.title||''} ${note.content||''} ${note.category||''}`.toLowerCase().includes(term)
+  );
+  const noteMarkup=filtered.map(renderNote).join('');
+  const emptyMarkup=`
+   <div class="pn-empty">
+    <span>✎</span>
+    <strong>${queryText?'No matching notes':'No notes yet'}</strong>
+    <p>${queryText?'Try a different search term.':'Create your first personal note using the form above.'}</p>
+   </div>`;
+
   root.innerHTML=`
    <section class="pn-hero">
-    <div><span class="pn-eyebrow">PRIVATE WORKSPACE</span><h2>Your Personal Notes</h2><p>Capture ideas, keep reminders and organize important information.</p></div>
-    <div class="pn-count"><strong>${notes.length}</strong><span>${notes.length===1?'Note':'Notes'} saved</span></div>
+    <div>
+     <span class="pn-eyebrow">PRIVATE WORKSPACE</span>
+     <h2>Your Personal Notes</h2>
+     <p>Capture ideas, keep reminders and organize important information.</p>
+    </div>
+    <div class="pn-count">
+     <strong>${notes.length}</strong>
+     <span>${notes.length===1?'Note':'Notes'} saved</span>
+    </div>
    </section>
+
    <section class="pn-editor card" id="pn-editor">
-    <div class="pn-editor-head"><div><h3>${editing?'Edit note':'Create a note'}</h3><p>Your notes are private to your login.</p></div><span class="pn-editor-icon">✎</span></div>
+    <div class="pn-editor-head">
+     <div>
+      <h3>${editing?'Edit note':'Create a note'}</h3>
+      <p>Your notes are private to your login.</p>
+     </div>
+     <span class="pn-editor-icon">✎</span>
+    </div>
     <form id="pn-form">
-     <div class="pn-form-grid"><label>Note title<input id="pn-title" maxlength="120" required placeholder="e.g. Project ideas and reminders" value="${esc(editing?.title||'')}"></label><label>Category<input id="pn-category" maxlength="40" placeholder="e.g. Personal, Work, Ideas" value="${esc(editing?.category||'')}"></label></div>
-     <label>Note details<textarea id="pn-content" rows="5" placeholder="Write your note here...">${esc(editing?.content||'')}</textarea></label>
-     <label class="pn-pin"><input id="pn-pinned" type="checkbox" ${editing?.is_pinned?'checked':''}> Pin this note to the top</label>
-     <div class="pn-form-actions"><button class="btn primary" type="submit">${editing?'Save changes':'Save note'}</button>${editing?'<button class="btn ghost" type="button" id="pn-cancel">Cancel</button>':''}</div>
+     <div class="pn-form-grid">
+      <label>Note title
+       <input id="pn-title" maxlength="120" required
+        placeholder="e.g. Project ideas and reminders"
+        value="${esc(editing?.title||'')}">
+      </label>
+      <label>Category
+       <input id="pn-category" maxlength="40"
+        placeholder="e.g. Personal, Work, Ideas"
+        value="${esc(editing?.category||'')}">
+      </label>
+     </div>
+     <label>Note details
+      <textarea id="pn-content" rows="5" placeholder="Write your note here...">${esc(editing?.content||'')}</textarea>
+     </label>
+     <label class="pn-pin">
+      <input id="pn-pinned" type="checkbox" ${editing?.is_pinned?'checked':''}>
+      Pin this note to the top
+     </label>
+     <div class="pn-form-actions">
+      <button class="btn primary" type="submit">${editing?'Save changes':'Save note'}</button>
+      ${editing?'<button class="btn ghost" type="button" id="pn-cancel">Cancel</button>':''}
+     </div>
     </form>
    </section>
+
    <section class="pn-list card">
-    <div class="pn-list-head"><div><h3>All Notes</h3><p>Search and manage your saved notes.</p></div><span class="pn-total">${filtered.length} shown</span></div>
-    <div class="pn-toolbar"><input id="pn-search" type="search" placeholder="Search notes, category or details..." value="${esc(queryText)}"><span class="pn-secure">🔒 Private to your account</span></div>
-    ${filtered.length?`<div class="pn-grid">${filtered.map(n=>`<article class="pn-note ${n.is_pinned?'is-pinned':''}" data-note-id="${esc(n.id)}"><div class="pn-note-top"><span class="pn-category">${esc(n.category||'General')}</span>${n.is_pinned?'<span class="pn-pin-label">★ Pinned</span>':''}</div><h4>${esc(n.title||'Untitled note')}</h4><p class="pn-note-content">${esc(n.content||'No details added yet.').replace(/\n/g,'<br>')}</p><div class="pn-note-footer"><time>${esc(fmtDate(n.updated_at||n.created_at))}</time><div><button class="btn ghost pn-edit" data-id="${esc(n.id)}" type="button">Edit</button><button class="btn danger pn-delete" data-id="${esc(n.id)}" type="button">Delete</button></div></div></article>`).join('')}</div>`:'<div class="pn-empty"><span>✎</span><strong>${queryText?'No matching notes':'No notes yet'}</strong><p>${queryText?'Try a different search term.':'Create your first personal note using the form above.'}</p></div>'}
+    <div class="pn-list-head">
+     <div><h3>All Notes</h3><p>Search and manage your saved notes.</p></div>
+     <span class="pn-total">${filtered.length} shown</span>
+    </div>
+    <div class="pn-toolbar">
+     <input id="pn-search" type="search"
+      placeholder="Search notes, category or details..."
+      value="${esc(queryText)}">
+     <span class="pn-secure">🔒 Private to your account</span>
+    </div>
+    ${filtered.length?`<div class="pn-grid">${noteMarkup}</div>`:emptyMarkup}
    </section>`;
+
   $('#pn-form').onsubmit=save;
-  $('#pn-search').oninput=e=>{queryText=e.target.value;const pos=e.target.selectionStart;render();const el=$('#pn-search');el.focus();el.setSelectionRange(pos,pos);};
-  $('#pn-cancel')?.addEventListener('click',()=>{editing=null;render();});
-  root.querySelectorAll('.pn-edit').forEach(b=>b.onclick=()=>{editing=notes.find(n=>String(n.id)===b.dataset.id)||null;render();$('#pn-editor').scrollIntoView({behavior:'smooth',block:'start'});});
-  root.querySelectorAll('.pn-delete').forEach(b=>b.onclick=()=>removeNote(b.dataset.id));
+
+  $('#pn-search').oninput=event=>{
+   queryText=event.target.value;
+   const cursor=event.target.selectionStart;
+   render();
+   const searchInput=$('#pn-search');
+   searchInput.focus();
+   searchInput.setSelectionRange(cursor,cursor);
+  };
+
+  $('#pn-cancel')?.addEventListener('click',()=>{
+   editing=null;
+   render();
+  });
+
+  root.querySelectorAll('.pn-edit').forEach(button=>{
+   button.onclick=()=>{
+    editing=notes.find(note=>String(note.id)===button.dataset.id)||null;
+    render();
+    $('#pn-editor').scrollIntoView({behavior:'smooth',block:'start'});
+   };
+  });
+
+  root.querySelectorAll('.pn-delete').forEach(button=>{
+   button.onclick=()=>removeNote(button.dataset.id);
+  });
  };
- const save=async e=>{
-  e.preventDefault();
-  const payload={user_id:session.user.id,title:$('#pn-title').value.trim(),category:$('#pn-category').value.trim()||'General',content:$('#pn-content').value.trim(),is_pinned:$('#pn-pinned').checked,updated_at:new Date().toISOString()};
-  if(!payload.title){$('#pn-title').focus();return;}
-  let req;
-  if(editing)req=supabase.from('personal_notes').update(payload).eq('id',editing.id).eq('user_id',session.user.id);
-  else req=supabase.from('personal_notes').insert(payload);
-  const {error}=await req;if(error){alert(`Could not save note: ${error.message}`);return;}
-  editing=null;await load();
+
+ const save=async event=>{
+  event.preventDefault();
+
+  const payload={
+   user_id:session.user.id,
+   title:$('#pn-title').value.trim(),
+   category:$('#pn-category').value.trim()||'General',
+   content:$('#pn-content').value.trim(),
+   is_pinned:$('#pn-pinned').checked,
+   updated_at:new Date().toISOString()
+  };
+
+  if(!payload.title){
+   $('#pn-title').focus();
+   return;
+  }
+
+  const request=editing
+   ?supabase.from('personal_notes').update(payload).eq('id',editing.id).eq('user_id',session.user.id)
+   :supabase.from('personal_notes').insert(payload);
+
+  const {error}=await request;
+  if(error){
+   alert(`Could not save note: ${error.message}`);
+   return;
+  }
+
+  editing=null;
+  await load();
  };
+
  const removeNote=async id=>{
-  const n=notes.find(x=>String(x.id)===String(id));if(!n)return;
-  if(!confirm(`Delete "${n.title||'this note'}"? This action cannot be undone.`))return;
-  const {error}=await supabase.from('personal_notes').delete().eq('id',id).eq('user_id',session.user.id);
-  if(error){alert(`Could not delete note: ${error.message}`);return;}await load();
+  const note=notes.find(item=>String(item.id)===String(id));
+  if(!note)return;
+
+  if(!confirm(`Delete "${note.title||'this note'}"? This action cannot be undone.`))return;
+
+  const {error}=await supabase
+   .from('personal_notes')
+   .delete()
+   .eq('id',id)
+   .eq('user_id',session.user.id);
+
+  if(error){
+   alert(`Could not delete note: ${error.message}`);
+   return;
+  }
+
+  await load();
  };
+
  render();
- try{await load();}catch(e){root.innerHTML=`<div class="notice">Could not load Personal Notes: ${esc(e.message)}. Run the personal_notes SQL setup and check the table permissions.</div>`;}
+
+ try{
+  await load();
+ }catch(error){
+  root.innerHTML=`
+   <div class="notice">
+    Could not load Personal Notes: ${esc(error.message)}.
+    Run the personal_notes SQL setup and check the table permissions.
+   </div>`;
+ }
 }
 
 ensureTeamFlowTableLayoutFixes();
