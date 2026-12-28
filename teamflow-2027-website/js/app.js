@@ -686,7 +686,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar"><input id="adv-search" class="search" placeholder="Search project, code, category…"></div><div id="adv-project-table">${renderRows(projects)}</div></div><div id="adv-form-host"></div>`;
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${activeFinancialProjects.length}</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECT VALUE</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_get_project_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE WORKER PAYMENT POOL</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.total_payment_bdt||0),0))}</div></div><div class="card"><div class="kpi-label">ACTIVE MY INCOME</div><div class="kpi-value">${advMoney(activeFinancialProjects.reduce((s,p)=>s+Number(p.my_income_bdt||0),0))}</div></div></div><div class="card"><div class="card-head"><h3>Advanced Project & Financial Register</h3><span>${projects.length} projects</span></div><div class="toolbar" style="display:flex;flex-flow:row nowrap;gap:10px;align-items:center;overflow-x:auto;padding:8px 0"><input id="adv-search" class="search" placeholder="Search project, code, category…" style="min-width:220px;flex:1 1 auto"><label style="display:flex;flex:0 0 auto;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:#64748b">Rows <select id="adv-page-size" style="width:76px;padding:8px;border:1px solid #d7dee8;border-radius:8px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" id="adv-export-pdf" type="button" style="white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="adv-export-excel" type="button" style="white-space:nowrap;flex:0 0 auto">Export Excel</button></div><div id="adv-project-table">${renderRows(projects)}</div><div class="toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px"><span id="adv-page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" id="adv-prev" type="button">Previous</button><button class="btn ghost" id="adv-next" type="button">Next</button></div></div></div><div id="adv-form-host"></div>`;
 
  const showProjectDetails=p=>{
   const key=projectKey(p);
@@ -877,7 +877,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
      </div>
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
-      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${workerDue<=0?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
+      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${Number(w.assigned_amount||0)<=0?status('Unassigned'):(Number(w.paid_amount||0)+0.005>=Number(w.assigned_amount||0)?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>')}</td></tr>`}).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
@@ -1313,7 +1313,50 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    document.querySelectorAll('[data-adv-cancel]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancel));if(p)openProjectCancellation(p);});
    document.querySelectorAll('[data-adv-cancellation-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancellationView));if(p)openProjectCancellationRecord(p);});
   };bindProjectActions();
- $('#adv-search').oninput=e=>{const q=e.target.value.toLowerCase();$('#adv-project-table').innerHTML=renderRows(projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q))));bindProjectActions();};
+
+ let advPage=1,advPageSize=10,advFiltered=projects.slice();
+ const drawAdvancedProjects=()=>{
+  const total=advFiltered.length,pages=Math.max(1,Math.ceil(total/advPageSize));
+  advPage=Math.min(Math.max(1,advPage),pages);
+  const from=(advPage-1)*advPageSize,to=from+advPageSize;
+  $('#adv-project-table').innerHTML=renderRows(advFiltered.slice(from,to));
+  $('#adv-page-info').textContent=`Showing ${total?from+1:0}–${Math.min(to,total)} of ${total} projects · Page ${advPage} of ${pages}`;
+  $('#adv-prev').disabled=advPage<=1;$('#adv-next').disabled=advPage>=pages;
+  bindProjectActions();
+ };
+ $('#adv-search').oninput=e=>{
+  const q=e.target.value.trim().toLowerCase();
+  advFiltered=projects.filter(p=>Object.values(p).some(v=>String(v??'').toLowerCase().includes(q)));
+  advPage=1;drawAdvancedProjects();
+ };
+ $('#adv-page-size').onchange=e=>{advPageSize=Number(e.target.value)||10;advPage=1;drawAdvancedProjects();};
+ $('#adv-prev').onclick=()=>{advPage--;drawAdvancedProjects();};
+ $('#adv-next').onclick=()=>{advPage++;drawAdvancedProjects();};
+ const advancedExportTable=()=>{
+  const holder=document.createElement('div');holder.innerHTML=renderRows(advFiltered);
+  const table=holder.querySelector('table');if(!table)return '';
+  table.querySelectorAll('tr').forEach(tr=>{if(tr.lastElementChild)tr.removeChild(tr.lastElementChild);});
+  return table.outerHTML;
+ };
+ const advancedExportExcel=()=>{
+  if(!advFiltered.length){alert('There are no projects to export.');return;}
+  const table=advancedExportTable();
+  const doc=new DOMParser().parseFromString(table,'text/html');
+  const rows=[...doc.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(c=>c.innerText.trim()));
+  const csv=rows.map(row=>row.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='projects-export.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ };
+ const advancedExportPdf=()=>{
+  if(!advFiltered.length){alert('There are no projects to export.');return;}
+  const table=advancedExportTable(),w=window.open('','_blank');
+  if(!w){alert('Please allow pop-ups to export PDF.');return;}
+  w.document.write(`<!doctype html><html><head><title>Projects Export</title><style>body{font:11px Arial,sans-serif;padding:20px;color:#172033}h2{margin:0 0 14px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{break-inside:avoid}@media print{body{padding:0}}</style></head><body><h2>Advanced Project & Financial Register</h2><p>Exported: ${new Date().toLocaleString()} · ${advFiltered.length} projects</p>${table}</body></html>`);
+  w.document.close();w.focus();w.print();
+ };
+ $('#adv-export-excel').onclick=advancedExportExcel;
+ $('#adv-export-pdf').onclick=advancedExportPdf;
+ drawAdvancedProjects();
  if($('#add-record'))$('#add-record').onclick=()=>showForm(null);
  async function showForm(edit){
   const projectRefs=edit?[edit.project_id,edit.project_code,edit.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String):[];
