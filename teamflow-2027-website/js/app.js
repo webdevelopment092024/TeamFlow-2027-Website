@@ -1434,16 +1434,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
  const projectOverviewRows=selected=>selected.map(p=>({
   'Project Name':p.project_name||'',
   'Project Code':p.project_code||p.project_id||'',
-  'G Code':p.g_code||'',
   'Project Type':p.project_type||'',
-  'Platform':p.source_platform||'',
-  'Category':p.category||'',
   'Status':p.status||'',
   'Start Date':p.start_date||'',
-  'End Date':p.end_date||'',
-  'Price (USD)':p.price_usd??'',
-  'Net Get (BDT)':p.total_get_project_bdt??'',
-  'Worker Cost (BDT)':p.total_payment_bdt??'',
+  'Deadline':p.end_date||'',
+  'Project Price (USD)':p.price_usd??'',
+  'Net Project Amount (BDT)':p.total_get_project_bdt??'',
+  'Worker Payment (BDT)':p.total_payment_bdt??'',
   'My Income (BDT)':p.my_income_bdt??''
  }));
  const buildExportSheets=async()=>{
@@ -1479,16 +1476,56 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     const table=advancedExportTable();body=`<h2>Projects Register</h2>${table}`;
    }else{
     const data=await getCompleteProjectData();
-    const makePdfTable=rows=>{
+    const pdfFieldSets={
+     'Assignments':[
+      ['Member ID',['member_id']],['Assigned Date',['assigned_date']],['Shared Deadline',['shared_deadline','deadline']],['Delivery Status',['delivery_status','status']],['Delivery Date',['delivery_date','completed_at']],['Notes',['notes','remarks']]
+     ],
+     'Delivery Submissions':[
+      ['Member ID',['member_id']],['Submission Link',['submission_url','delivery_url','file_url','link','url']],['Submitted Date',['submitted_at','submission_date']],['Status',['status','delivery_status']],['Review Notes',['review_notes','feedback','notes']],['Accepted Date',['accepted_at','reviewed_at']]
+     ],
+     'Tasks':[
+      ['Task',['title','task_name','name']],['Assigned To',['assigned_to','member_id']],['Description',['description']],['Priority',['priority']],['Status',['status']],['Due Date',['due_date','deadline']],['Completed Date',['completed_at']]
+     ],
+     'Work Logs':[
+      ['Member ID',['member_id']],['Work Date',['work_date','date','logged_at']],['Task',['task_title','task_name','title']],['Work Details',['description','notes','details']],['Hours',['hours','duration_hours']],['Status',['status']]
+     ],
+     'Worker Payments':[
+      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','amount','payment_should_bdt','total_amount']],['Paid Amount (BDT)',['paid_amount','total_paid','amount_paid']],['Due Amount (BDT)',['due_amount','remaining_amount','balance']],['Payment Status',['payment_status','status']]
+     ],
+     'Worker Payment Transactions':[
+      ['Amount (BDT)',['amount','paid_amount','payment_amount']],['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Notes',['notes','remarks']]
+     ],
+     'Payments':[
+      ['Member ID',['member_id']],['Amount (BDT)',['amount','paid_amount','total_amount']],['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Status',['status']],['Notes',['notes','remarks']]
+     ],
+     'Payment Details':[
+      ['Member ID',['member_id']],['Payment Type',['payment_type','type','object_type']],['Number of Objects',['object_count','number_of_objects','quantity']],['Rate (BDT)',['rate_bdt','payment_per_object','rate']],['Total (BDT)',['total_bdt','total_amount','amount']],['Paid (BDT)',['paid_amount','amount_paid']],['Due (BDT)',['due_amount','remaining_amount']]
+     ],
+     'Cancellation Cases':[
+      ['Cancellation Date',['cancelled_at','cancellation_date','created_at']],['Reason',['reason','cancellation_reason','notes']],['Status',['status']],['Total Adjustment (BDT)',['total_adjustment_bdt','adjustment_amount','total_refund_bdt']]
+     ],
+     'Cancellation Members':[
+      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','payment_should_bdt','amount']],['Already Paid (BDT)',['paid_amount','amount_paid']],['Adjustment (BDT)',['adjustment_amount','refund_amount']],['Status',['status']]
+     ],
+     'Cancellation Transactions':[
+      ['Amount (BDT)',['amount','adjustment_amount','refund_amount']],['Payment Method',['payment_method','method']],['Transaction ID',['transaction_id','trx_id']],['Date',['transaction_date','paid_at']],['Notes',['notes','remarks']]
+     ],
+     'Related Members':[
+      ['Member Name',['name','member_name','full_name','display_name']],['Member ID',['member_id']],['Member Status',['status']]
+     ]
+    };
+    const makePdfTable=(sectionName,rows)=>{
      if(!rows.length)return '';
-     const keys=[...new Set(rows.flatMap(r=>Object.keys(r).filter(k=>!k.startsWith('__'))))];
-     return `<div class="report-table-wrap"><table><thead><tr>${keys.map(k=>`<th>${esc(humanFieldName(k))}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${keys.map(k=>`<td>${esc(exportValue(row[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+     const schema=pdfFieldSets[sectionName]||[];
+     const columns=schema.map(([label,candidates])=>({label,key:candidates.find(k=>rows.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(c=>c.key);
+     if(!columns.length)return '';
+     return `<div class="report-table-wrap"><table><thead><tr>${columns.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${columns.map(c=>`<td>${esc(exportValue(row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     };
     body=data.selected.map((p,index)=>{
      const summary=projectOverviewRows([p]);
      const summaryRows=summary.map(row=>Object.entries(row).map(([k,v])=>`<div class="summary-item"><span>${esc(k)}</span><strong>${esc(exportValue(v)||'—')}</strong></div>`).join('')).join('');
      const sections=getProjectRelatedSections(data,p).filter(([name,rows])=>rows.length);
-     const sectionHtml=sections.map(([name,rows])=>`<h3>${esc(name)} <small>(${rows.length})</small></h3>${makePdfTable(rows)}`).join('');
+     const sectionHtml=sections.map(([name,rows])=>`<h3>${esc(name)} <small>(${rows.length})</small></h3>${makePdfTable(name,rows)}`).join('');
      return `<section class="project-report ${index?'project-break':''}"><div class="project-heading"><div><div class="eyebrow">PROJECT ${index+1}</div><h2>${esc(p.project_name||'Untitled Project')}</h2><p>Code: ${esc(p.project_code||p.project_id||'—')} · Status: ${esc(p.status||'—')}</p></div></div><div class="summary-grid">${summaryRows}</div>${sectionHtml||'<p class="empty">No related records found for this project.</p>'}</section>`;
     }).join('');
    }
@@ -1504,7 +1541,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     .summary-item strong{font-size:10px;font-weight:700;overflow-wrap:anywhere}
     .report-table-wrap{width:100%;overflow:visible;margin-bottom:12px}
     table{border-collapse:collapse;width:100%;margin:0 0 14px;table-layout:fixed}
-    th,td{border:1px solid #d9e1ea;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
+    th,td{border:1px solid #d9e1ea;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
     th{background:#edf2f7;color:#334155;font-size:8px}td{font-size:8px}
     tr{break-inside:avoid}.project-report{margin-bottom:22px}.project-break{page-break-before:always;break-before:page}
     .empty{padding:12px;color:#64748b;font-style:italic}
