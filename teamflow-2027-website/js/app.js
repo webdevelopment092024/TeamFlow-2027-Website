@@ -3887,10 +3887,16 @@ async function memberProjects(){
   </div>
  </div>
  <section id="member-project-details-panel">
-  <div class="member-project-summary-grid" id="member-project-summary"></div>
-  <div class="member-details-financial-overview card">
-   <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark finance-mark"></span><div><h3>Financial Overview</h3><p>Assigned, paid and outstanding amounts</p></div></div>
-   <div class="member-payment-summary-grid" id="member-payment-summary-details"></div>
+  <div class="member-analytics-overview card member-details-combined-overview">
+   <div class="member-analytics-overview-section">
+    <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark project-mark"></span><div><h3>Project Overview</h3><p>Project status at a glance</p></div></div>
+    <div class="member-project-summary-grid" id="member-project-summary"></div>
+   </div>
+   <div class="member-analytics-overview-divider"></div>
+   <div class="member-analytics-overview-section">
+    <div class="member-analytics-overview-heading"><span class="member-analytics-heading-mark finance-mark"></span><div><h3>Financial Overview</h3><p>Assigned, paid and outstanding amounts</p></div></div>
+    <div class="member-payment-summary-grid" id="member-payment-summary-details"></div>
+   </div>
   </div>
   <div class="card">
    <div class="member-project-toolbar">
@@ -4064,6 +4070,7 @@ async function memberProjects(){
  analyticsOverviewStyle.id='member-analytics-overview-premium-style';
  analyticsOverviewStyle.textContent=`
   .member-analytics-overview{padding:18px 20px 20px;margin:0 0 16px;border:1px solid #e3eaf3;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#fbfdff 100%);box-shadow:0 10px 28px rgba(25,45,80,.055)}
+  #member-project-details-panel .member-details-combined-overview{margin-bottom:16px}
   .member-analytics-overview-section{min-width:0}
   .member-analytics-overview-heading{display:flex;align-items:center;gap:11px;margin:0 0 13px}
   .member-analytics-overview-heading h3{margin:0;font-size:14px;font-weight:750;letter-spacing:-.01em;color:var(--text,#17243a)}
