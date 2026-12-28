@@ -1,3 +1,36 @@
+
+function ensureTeamFlowTableLayoutFixes(){
+ if(document.getElementById('teamflow-table-layout-fixes'))return;
+ const style=document.createElement('style');
+ style.id='teamflow-table-layout-fixes';
+ style.textContent=`
+ /* Assignments: give the countdown more room; never make the countdown itself scroll. */
+ .assignment-project-table{min-width:1280px}
+ .assignment-project-table th:nth-child(8),.assignment-project-table td:nth-child(8){width:190px;min-width:190px}
+ .assignment-countdown-cell{display:block;width:100%;max-width:100%;min-width:0;overflow:visible!important;white-space:nowrap!important;padding:0!important;scrollbar-width:none!important}
+ .assignment-countdown-cell::-webkit-scrollbar{display:none!important}
+ .assignment-countdown-cell .assignment-countdown{display:inline-flex;width:auto;min-width:0;max-width:100%;white-space:nowrap;overflow-wrap:normal;flex-wrap:nowrap}
+ /* Deliveries: keep Project and Members in separate, constrained columns. */
+ .delivery-project-summary-table{width:100%;min-width:1100px;table-layout:fixed;border-collapse:collapse}
+ .delivery-project-summary-table th:nth-child(1),.delivery-project-summary-table td:nth-child(1){width:32%;max-width:32%;overflow:hidden}
+ .delivery-project-summary-table th:nth-child(2),.delivery-project-summary-table td:nth-child(2){width:20%;max-width:20%;overflow:hidden}
+ .delivery-project-summary-table th:nth-child(3),.delivery-project-summary-table td:nth-child(3){width:12%}
+ .delivery-project-summary-table th:nth-child(4),.delivery-project-summary-table td:nth-child(4){width:15%}
+ .delivery-project-summary-table th:nth-child(5),.delivery-project-summary-table td:nth-child(5){width:12%}
+ .delivery-project-summary-table th:nth-child(6),.delivery-project-summary-table td:nth-child(6){width:160px}
+ .delivery-project-summary-table td{vertical-align:middle;white-space:normal}
+ .delivery-cell-scroll,.delivery-member-scroll{display:block!important;box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#9aa8b8 #edf1f5}
+ .delivery-project-name,.delivery-member-name{display:inline-block!important;width:max-content!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
+ .delivery-project-members{box-sizing:border-box;width:100%;max-width:100%;overflow:hidden}
+ .delivery-member-scroll{margin:3px 0}
+ .delivery-cell-scroll::-webkit-scrollbar,.delivery-member-scroll::-webkit-scrollbar{height:7px}
+ .delivery-cell-scroll::-webkit-scrollbar-track,.delivery-member-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:8px}
+ .delivery-cell-scroll::-webkit-scrollbar-thumb,.delivery-member-scroll::-webkit-scrollbar-thumb{background:#9aa8b8;border-radius:8px}
+ `;
+ document.head.appendChild(style);
+}
+
+ensureTeamFlowTableLayoutFixes();
 import {supabase,configured,requireSession,getProfile} from './supabase.js';
 const $=s=>document.querySelector(s);const page=document.body.dataset.page||'dashboard';
 const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['member_projects','Member Projects','▥','member-projects.html'],['payments','Payments','৳','payments.html'],['project_payments','Project Member Payments','▣','project-payments.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
@@ -3833,4 +3866,5 @@ async function memberProjects(){
  refresh();
 }
 async function receipts(){const rows=await query('payments');$('#page-content').innerHTML=`<div class="card"><div class="card-head"><h3>Payment receipts</h3><span>${rows.length} payment records</span></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Receipt no.</th><th>Date</th><th>Member</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.receipt_no||'Not issued')}</td><td>${esc(formatDateDisplay(r.payment_date))}</td><td>${esc(r.member_id)}</td><td>${esc(r.payment_type)}</td><td>${money(r.amount)} ${esc(r.currency)}</td><td>${esc(r.method)}</td><td>${status(r.status)}</td><td><button class="btn ghost" data-receipt-view="${esc(r.payment_id)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment receipts yet. Record a payment to create its receipt reference.</div>'}</div>`;document.querySelectorAll('[data-receipt-view]').forEach(b=>{b.onclick=()=>{const row=rows.find(r=>String(r.payment_id)===String(b.dataset.receiptView));if(row)openRecordView('Payment Receipt Details',row);};});}
+ensureTeamFlowTableLayoutFixes();
 (async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='member_projects')await memberProjects();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
