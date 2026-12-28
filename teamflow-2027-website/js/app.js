@@ -4597,10 +4597,17 @@ async function personalNotes(){
    .from('personal_notes')
    .select('*')
    .eq('user_id',session.user.id)
+   .order('is_done',{ascending:true})
    .order('is_pinned',{ascending:false})
-   .order('updated_at',{ascending:false});
+   .order('created_at',{ascending:false});
   if(error)throw error;
-  notes=data||[];
+  notes=(data||[]).sort((a,b)=>{
+   const done=Number(Boolean(a.is_done))-Number(Boolean(b.is_done));
+   if(done)return done;
+   const pinned=Number(Boolean(b.is_pinned))-Number(Boolean(a.is_pinned));
+   if(pinned)return pinned;
+   return new Date(b.created_at||b.updated_at||0)-new Date(a.created_at||a.updated_at||0);
+  });
   render();
  };
 
@@ -4608,6 +4615,7 @@ async function personalNotes(){
  // template literals, which caused the browser's "Missing }" parse error.
  const renderNote=note=>{
   const pinned=Boolean(note.is_pinned);
+  const done=Boolean(note.is_done);
   const title=esc(note.title||'Untitled note');
   const category=esc(note.category||'General');
   const content=esc(note.content||'No details added yet.').replace(/\r?\n/g,'<br>');
@@ -4615,10 +4623,11 @@ async function personalNotes(){
   const id=esc(note.id);
 
   return `
-   <article class="pn-note ${pinned?'is-pinned':''}" data-note-id="${id}">
+   <article class="pn-note ${pinned?'is-pinned':''} ${done?'is-done':'is-pending'}" data-note-id="${id}">
     <div class="pn-note-top">
      <label class="pn-select-one"><input class="pn-select" type="checkbox" data-id="${id}" ${selectedIds.has(String(note.id))?'checked':''}><span>Select</span></label>
      <span class="pn-category">${category}</span>
+     <span class="pn-status ${done?'done':'pending'}">${done?'Done':'Pending'}</span>
      ${pinned?'<span class="pn-pin-label">★ Pinned</span>':''}
     </div>
     <h4>${title}</h4>
@@ -4626,6 +4635,7 @@ async function personalNotes(){
     <div class="pn-note-footer">
      <time>${updated}</time>
      <div>
+      <button class="btn ${done?'ghost':'success'} pn-toggle-status" data-id="${id}" data-next="${done?'false':'true'}" type="button">${done?'Pending':'Done'}</button>
       <button class="btn primary pn-view" data-id="${id}" type="button">View</button>
       <button class="btn ghost pn-edit" data-id="${id}" type="button">Edit</button>
       <button class="btn danger pn-delete" data-id="${id}" type="button">Delete</button>
@@ -4750,6 +4760,10 @@ async function personalNotes(){
   }));
   $('#pn-bulk-delete')?.addEventListener('click',bulkDeleteNotes);
 
+  root.querySelectorAll('.pn-toggle-status').forEach(button=>{
+   button.onclick=()=>setNoteDone(button.dataset.id,button.dataset.next==='true');
+  });
+
   $('#pn-cancel')?.addEventListener('click',()=>{
    editing=null;
    render();
@@ -4763,7 +4777,7 @@ async function personalNotes(){
     overlay.className='pn-modal-backdrop';
     overlay.innerHTML=`<section class="pn-modal" role="dialog" aria-modal="true" aria-label="Note details">
      <header><div><span class="pn-category">${esc(note.category||'General')}</span><h3>${esc(note.title||'Untitled note')}</h3><p>Updated ${esc(fmtDate(note.updated_at||note.created_at))}</p></div><button class="btn ghost pn-modal-close" type="button">Close</button></header>
-     <div class="pn-modal-content">${esc(note.content||'No details added yet.').replace(/\r?\n/g,'<br>')}</div>
+     <div class="pn-modal-content"><span class="pn-status ${note.is_done?'done':'pending'}">${note.is_done?'Done':'Pending'}</span>${esc(note.content||'No details added yet.').replace(/\r?\n/g,'<br>')}</div>
      <footer>${note.is_pinned?'<span class="pn-pin-label">★ Pinned</span>':''}<button class="btn primary pn-modal-edit" type="button">Edit note</button></footer>
     </section>`;
     document.body.appendChild(overlay);
@@ -4786,6 +4800,16 @@ async function personalNotes(){
   root.querySelectorAll('.pn-delete').forEach(button=>{
    button.onclick=()=>removeNote(button.dataset.id);
   });
+ };
+
+ const setNoteDone=async(id,isDone)=>{
+  const note=notes.find(item=>String(item.id)===String(id));
+  if(!note)return;
+  const {error}=await supabase.from('personal_notes')
+   .update({is_done:isDone,updated_at:new Date().toISOString()})
+   .eq('id',id).eq('user_id',session.user.id);
+  if(error){alert(`Could not update note status: ${error.message}`);return;}
+  await load();
  };
 
  const save=async event=>{
@@ -5197,6 +5221,16 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  #page-content .pn-pagination{padding-top:16px;font-size:11px}
  body .pn-modal{border-radius:22px;box-shadow:0 28px 90px rgba(7,18,38,.32)}
  body .pn-modal-content{font-size:13px;line-height:1.9}
+ #page-content .pn-note-top{justify-content:flex-start;flex-wrap:wrap}
+ #page-content .pn-status{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.02em;border:1px solid transparent}
+ #page-content .pn-status.pending{color:#a66a08;background:#fff7e5;border-color:#f5dfad}
+ #page-content .pn-status.done{color:#087b59;background:#e8f8f1;border-color:#bdebd8}
+ #page-content .pn-note.is-done{background:linear-gradient(150deg,#fbfefc,#f6fbf8);border-color:#dcefe5}
+ #page-content .pn-note.is-done h4{color:#526477}
+ #page-content .pn-note-footer>div{flex-wrap:wrap;justify-content:flex-end}
+ #page-content .pn-note-footer .pn-toggle-status{font-weight:900}
+ #page-content .pn-note-footer .pn-toggle-status.success{background:linear-gradient(135deg,#0f9b72,#087b59);color:#fff;border-color:#0f9b72}
+ #page-content .pn-note-footer .pn-toggle-status.ghost{background:#fff7e5;color:#9a670d;border:1px solid #f2dfb5}
  @media(max-width:1000px){#page-content .pn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
  @media(max-width:650px){
   #page-content .pn-hero{align-items:center;text-align:center;flex-direction:column;padding:23px 17px;gap:14px}
