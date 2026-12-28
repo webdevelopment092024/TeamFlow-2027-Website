@@ -3955,6 +3955,22 @@ async function memberProjects(){
  @media(max-width:520px){.member-payment-summary-grid{grid-template-columns:1fr 1fr}.member-payment-stat strong{font-size:19px}}
  @media(max-width:850px){.member-project-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.member-project-analytics-grid{grid-template-columns:1fr}}
  @media(max-width:520px){.member-project-summary-grid{grid-template-columns:1fr 1fr}.member-project-stat strong{font-size:21px}.member-project-toolbar .search{min-width:100%}}
+ .member-project-name-cell{max-width:260px;min-width:180px;overflow:hidden!important;white-space:nowrap!important}
+ .member-project-name-scroll{display:block;box-sizing:border-box;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:0 0 5px;scrollbar-width:thin;scrollbar-color:#9aa8b8 #edf1f5}
+ .member-project-name-scroll strong{display:inline-block;width:max-content;max-width:none;white-space:nowrap;vertical-align:top}
+ .member-project-name-scroll::-webkit-scrollbar{display:block;height:7px}
+ .member-project-name-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:8px}
+ .member-project-name-scroll::-webkit-scrollbar-thumb{background:#9aa8b8;border-radius:8px}
+ .member-project-view-btn{min-width:64px}
+ .member-project-detail-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:20px}
+ .member-project-detail-dialog{background:var(--card,#fff);color:var(--text,#172033);width:min(1050px,96vw);max-height:90vh;overflow:auto;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.25);padding:22px}
+ .member-project-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+ .member-project-detail-head h2{font-size:20px;margin:0 0 5px}.member-project-detail-head p{margin:0;color:var(--muted);font-size:12px}
+ .member-project-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+ .member-project-detail-stat{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}.member-project-detail-stat small{display:block;color:var(--muted);font-size:11px}.member-project-detail-stat strong{display:block;margin-top:5px;font-size:16px;overflow-wrap:anywhere}
+ .member-project-detail-section{margin-top:18px}.member-project-detail-section h3{font-size:14px;margin:0 0 10px}
+ .member-project-detail-table{width:100%;border-collapse:collapse;font-size:12px}.member-project-detail-table th,.member-project-detail-table td{padding:9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.member-project-detail-table th{color:var(--muted);background:var(--surface,#f8fafc);white-space:nowrap}
+ @media(max-width:700px){.member-project-detail-backdrop{padding:8px}.member-project-detail-dialog{padding:14px;width:100%;max-height:94vh}.member-project-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
  `;
  document.head.appendChild(styles);
  let selectedFilter='__all__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
@@ -3976,7 +3992,7 @@ async function memberProjects(){
   $('#member-project-category-tables').innerHTML=categories.map(([key,label,color])=>{
    const items=visible.filter(r=>r.category===key);
    if(!items.length)return '';
-   return `<div class="member-project-category"><h3>${label} <span class="pill ${color}">${items.length}</span></h3><div class="table-wrap"><table><thead><tr><th>Member</th><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th></tr></thead><tbody>${items.map(r=>`<tr><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td><strong>${esc(r.project_name)}</strong></td><td>${esc(r.project_code)}</td><td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateDisplay(r.deadline):'—')}</td><td>${esc(r.latest_submission?formatDateTimeDisplay(r.latest_submission):'—')}</td></tr>`).join('')}</tbody></table></div></div>`;
+   return `<div class="member-project-category"><h3>${label} <span class="pill ${color}">${items.length}</span></h3><div class="table-wrap"><table><thead><tr><th>Member</th><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${items.map(r=>`<tr><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td class="member-project-name-cell"><div class="member-project-name-scroll" title="${esc(r.project_name)}"><strong>${esc(r.project_name)}</strong></div></td><td>${esc(r.project_code)}</td><td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateDisplay(r.deadline):'—')}</td><td>${esc(r.latest_submission?formatDateTimeDisplay(r.latest_submission):'—')}</td><td><button class="btn ghost member-project-view-btn" type="button" data-member-project-view="${esc(r.member_id)}" data-project-id="${esc(r.project_id)}">View</button></td></tr>`).join('')}</tbody></table></div></div>`;
   }).join('')||'<div class="empty">No projects found for this filter.</div>';
   $('#member-project-page-info').textContent=`Showing ${base.length?(currentPage-1)*pageSize+1:0}–${Math.min(currentPage*pageSize,base.length)} of ${base.length} projects · Page ${currentPage} of ${pages}`;
   $('#member-project-prev').disabled=currentPage<=1;$('#member-project-next').disabled=currentPage>=pages;
@@ -4047,8 +4063,52 @@ async function memberProjects(){
   $('#member-payment-history-count').textContent=`${history.length} entries`;
   $('#member-payment-history').innerHTML=history.length?`<div class="table-wrap"><table class="member-payment-history-table"><thead><tr><th>Date</th><th>Project</th><th>Member</th><th>Amount (BDT)</th><th>Gateway</th><th>Transaction ID</th><th>Notes</th><th>Status</th></tr></thead><tbody>${history.map(t=>`<tr style="${t.is_cancelled?'opacity:.65;text-decoration:line-through':''}"><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Date unavailable'}</td><td>${esc(t.project_name)}<small class="muted" style="display:block">${esc(t.project_code)}</small></td><td>${esc(t.member_name)}<small class="muted" style="display:block">${esc(t.member_id)}</small></td><td class="member-payment-amount">${money(t.amount)}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${esc(t.notes||t.cancellation_reason||'—')}</td><td>${status(t.is_cancelled?'Cancelled':t.legacy?'Legacy':'Paid')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment transactions have been recorded for this filter.</div>';
  };
+ const showMemberProjectDetails=(memberId,projectId)=>{
+  const row=rows.find(r=>String(r.member_id)===String(memberId)&&String(r.project_id)===String(projectId));
+  if(!row)return;
+  const allocations=paymentRows.filter(p=>String(p.member_id)===String(memberId)&&(
+   String(p.project_id)===String(projectId)||String(p.project_code)===String(row.project_code)
+  ));
+  const assigned=allocations.reduce((n,p)=>n+p.assigned,0);
+  const paid=allocations.reduce((n,p)=>n+p.paid,0);
+  const due=allocations.reduce((n,p)=>n+p.due,0);
+  const paymentStatus=!allocations.length||assigned<=0.005?'Not Assigned':due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid';
+  const txs=allocations.flatMap(p=>p.transactions.map(t=>({...t,allocation:p})))
+   .sort((a,b)=>String(b.payment_date||b.created_at||'').localeCompare(String(a.payment_date||a.created_at||'')));
+  const allocationHtml=allocations.length?`<div class="table-wrap"><table class="member-project-detail-table"><thead><tr><th>Distribution</th><th>Object Payment</th><th>Assigned</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead><tbody>${allocations.map(p=>`<tr><td>${esc(p.distribution_mode)}</td><td>${paymentBreakdown(p)}</td><td>${money(p.assigned)}</td><td>${money(p.paid)}</td><td>${money(p.due)}</td><td>${status(p.payment_status)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment allocation has been assigned to this member for this project.</div>';
+  const historyHtml=txs.length?`<div class="table-wrap"><table class="member-project-detail-table"><thead><tr><th>Date</th><th>Amount</th><th>Gateway</th><th>Transaction ID</th><th>Notes</th><th>Status</th></tr></thead><tbody>${txs.map(t=>`<tr><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'—'}</td><td>${money(t.amount)}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${esc(t.notes||t.cancellation_reason||'—')}</td><td>${status(t.is_cancelled?'Cancelled':'Paid')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment transactions recorded.</div>';
+  const submission=row.submission_link?`<a href="${esc(row.submission_link)}" target="_blank" rel="noopener">Open latest submission</a>`:'—';
+  const backdrop=document.createElement('div');
+  backdrop.className='member-project-detail-backdrop';
+  backdrop.id='member-project-detail-backdrop';
+  backdrop.innerHTML=`<div class="member-project-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="member-project-detail-title">
+   <div class="member-project-detail-head"><div><h2 id="member-project-detail-title">${esc(row.project_name)}</h2><p>${esc(row.member_name)} · ${esc(row.member_id)} · ${esc(row.project_code)}</p></div><button type="button" class="btn ghost" data-close-member-project-detail>Close</button></div>
+   <div class="member-project-detail-grid">
+    <div class="member-project-detail-stat"><small>Project Status</small><strong>${esc(row.project_status)}</strong></div>
+    <div class="member-project-detail-stat"><small>Delivery Status</small><strong>${esc(row.delivery_status)}</strong></div>
+    <div class="member-project-detail-stat"><small>Assigned Date</small><strong>${esc(row.assigned_date?formatDateDisplay(row.assigned_date):'—')}</strong></div>
+    <div class="member-project-detail-stat"><small>Deadline</small><strong>${esc(row.deadline?formatDateDisplay(row.deadline):'—')}</strong></div>
+   </div>
+   <div class="member-project-detail-section"><h3>Payment Summary</h3><div class="member-project-detail-grid">
+    <div class="member-project-detail-stat"><small>Assigned (BDT)</small><strong>${money(assigned)}</strong></div>
+    <div class="member-project-detail-stat"><small>Paid (BDT)</small><strong>${money(paid)}</strong></div>
+    <div class="member-project-detail-stat"><small>Due (BDT)</small><strong>${money(due)}</strong></div>
+    <div class="member-project-detail-stat"><small>Payment Status</small><strong>${status(paymentStatus)}</strong></div>
+   </div></div>
+   <div class="member-project-detail-section"><h3>Payment Allocation Details</h3>${allocationHtml}</div>
+   <div class="member-project-detail-section"><h3>Payment History</h3>${historyHtml}</div>
+   <div class="member-project-detail-section"><h3>Delivery Details</h3><p><b>Latest Submission:</b> ${esc(row.latest_submission?formatDateTimeDisplay(row.latest_submission):'—')}</p><p><b>Submission Link:</b> ${submission}</p><p><b>Assignment Status:</b> ${esc(row.assignment_status||'—')}</p></div>
+  </div>`;
+  backdrop.addEventListener('click',e=>{if(e.target===backdrop||e.target.closest('[data-close-member-project-detail]'))backdrop.remove();});
+  document.addEventListener('keydown',function closeOnEscape(e){if(e.key==='Escape'){backdrop.remove();document.removeEventListener('keydown',closeOnEscape);}});
+  document.body.appendChild(backdrop);
+ };
+ $('#member-project-category-tables').addEventListener('click',e=>{
+  const button=e.target.closest('[data-member-project-view]');
+  if(button)showMemberProjectDetails(button.dataset.memberProjectView,button.dataset.projectId);
+ });
  const refresh=()=>{renderSummary();renderTables();renderAnalytics();renderPaymentAnalytics();};
- $('#member-project-filter').value='__owner__';
+ $('#member-project-filter').value='__all__';
  $('#member-project-filter').onchange=e=>{selectedFilter=e.target.value;currentPage=1;refresh();};
  $('#member-project-search').oninput=e=>{searchTerm=e.target.value.trim();currentPage=1;refresh();};
  $('#member-payment-search').oninput=()=>renderPaymentAnalytics();
