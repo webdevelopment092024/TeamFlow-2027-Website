@@ -3982,6 +3982,13 @@ async function memberProjects(){
  .member-project-card-metrics>div{padding:8px;border-radius:9px;background:var(--surface,#f8fafc);min-width:0}
  .member-project-card-metrics small,.member-project-history-card small,.member-project-delivery-item small{display:block;color:var(--muted);font-size:10px;margin-bottom:5px}
  .member-project-card-metrics strong{font-size:12px;overflow-wrap:anywhere}
+ .member-project-component-section{margin:10px 0}.member-project-component-section h4{font-size:12px;margin:0 0 8px;color:var(--text,#172033)}
+ .member-project-component-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ .member-project-component-card{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#f8fafc)}
+ .member-project-component-card small{display:block;color:var(--muted);font-size:10px;margin-bottom:5px}
+ .member-project-component-card strong{display:block;font-size:13px;overflow-wrap:anywhere}
+ .member-project-component-card span{display:block;color:var(--muted);font-size:10px;margin-top:4px;overflow-wrap:anywhere}
+ @media(max-width:850px){.member-project-component-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
  .member-project-history-card{display:grid;grid-template-columns:1fr 1fr;gap:10px}
  .member-project-history-card>div{min-width:0;font-size:12px;overflow-wrap:anywhere}
  .member-project-history-card .member-project-history-amount{font-size:17px;font-weight:800}
@@ -4042,17 +4049,37 @@ async function memberProjects(){
   return paymentRows.filter(r=>String(r.member_id)===selectedFilter);
  };
  const money=n=>`BDT ${new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0))}`;
- const paymentBreakdown=row=>{
-  let raw=row.object_payment_breakdown||{};
+ const parsePaymentBreakdown=row=>{
+  let raw=row?.object_payment_breakdown||{};
   if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{raw={};}}
+  return raw&&typeof raw==='object'?raw:{};
+ };
+ const paymentBreakdownCards=row=>{
+  const raw=parsePaymentBreakdown(row);
+  const cards=[];
+  ['i','ii','iii','iv','v'].forEach(t=>{
+   const v=raw?.[`type_${t}`]||raw?.[t]||{};
+   const count=Number(v.count??v.number_of_objects??raw?.[`type_${t}_count`]??row?.[`type_${t}_count`]??0);
+   const rate=Number(v.rate_bdt??v.rate??raw?.[`type_${t}_rate_bdt`]??row?.[`type_${t}_rate_bdt`]??0);
+   const total=Number(v.total_bdt??v.total??raw?.[`type_${t}_total_bdt`]??row?.[`type_${t}_total_bdt`]??count*rate);
+   cards.push(`<div class="member-project-component-card"><small>Payment Type ${t.toUpperCase()}</small><strong>${money(total)}</strong><span>${count} objects × ${money(rate)} / object</span></div>`);
+  });
+  const fixed=Number(raw.fixed_payment_bdt??raw.fixed_payment??row?.fixed_payment_bdt??row?.fixed_payment??0);
+  const bonus=Number(raw.bonus_payment_bdt??raw.bonus_payment??row?.bonus_payment_bdt??row?.bonus_payment??0);
+  cards.push(`<div class="member-project-component-card"><small>Fixed Price Payment</small><strong>${money(fixed)}</strong><span>Fixed project payment</span></div>`);
+  cards.push(`<div class="member-project-component-card"><small>Bonus Payment</small><strong>${money(bonus)}</strong><span>Additional bonus</span></div>`);
+  return `<div class="member-project-component-grid">${cards.join('')}</div>`;
+ };
+ const paymentBreakdown=row=>{
+  const raw=parsePaymentBreakdown(row);
   const labels=[];
   ['i','ii','iii','iv','v'].forEach(t=>{
    const v=raw?.[`type_${t}`]||raw?.[t]||{};
    const count=Number(v.count??v.number_of_objects??raw?.[`type_${t}_count`]??0),rate=Number(v.rate_bdt??v.rate??raw?.[`type_${t}_rate_bdt`]??0),total=Number(v.total_bdt??v.total??raw?.[`type_${t}_total_bdt`]??count*rate);
    if(count||rate||total)labels.push(`Type ${t.toUpperCase()}: ${count} × ${money(rate)} = ${money(total)}`);
   });
-  const fixed=Number(raw.fixed_payment_bdt||0),bonus=Number(raw.bonus_payment_bdt||0);
-  if(fixed)labels.push(`Fixed Payment: ${money(fixed)}`);
+  const fixed=Number(raw.fixed_payment_bdt??raw.fixed_payment??0),bonus=Number(raw.bonus_payment_bdt??raw.bonus_payment??0);
+  if(fixed)labels.push(`Fixed Price: ${money(fixed)}`);
   if(bonus)labels.push(`Bonus: ${money(bonus)}`);
   return labels.length?labels.join('<br>'):'—';
  };
@@ -4102,8 +4129,9 @@ async function memberProjects(){
    .sort((a,b)=>String(b.payment_date||b.created_at||'').localeCompare(String(a.payment_date||a.created_at||'')));
   const allocationHtml=allocations.length?`<div class="member-project-allocation-grid">${allocations.map((p,i)=>`<article class="member-project-allocation-card">
    <div class="member-project-card-heading"><span>Payment Allocation ${i+1}</span>${status(p.payment_status)}</div>
-   <div class="member-project-allocation-breakdown"><b>Distribution:</b> ${esc(p.distribution_mode||'—')}<br><b>Object Payment:</b><br>${paymentBreakdown(p)}</div>
-   <div class="member-project-card-metrics"><div><small>Assigned</small><strong>${money(p.assigned)}</strong></div><div><small>Paid</small><strong>${money(p.paid)}</strong></div><div><small>Due</small><strong>${money(p.due)}</strong></div></div>
+   <div class="member-project-allocation-breakdown"><b>Distribution:</b> ${esc(p.distribution_mode||'—')}</div>
+   <div class="member-project-component-section"><h4>Payment Components</h4>${paymentBreakdownCards(p)}</div>
+   <div class="member-project-card-metrics"><div><small>Total Assigned</small><strong>${money(p.assigned)}</strong></div><div><small>Total Paid</small><strong>${money(p.paid)}</strong></div><div><small>Total Due</small><strong>${money(p.due)}</strong></div></div>
   </article>`).join('')}</div>`:'<div class="member-project-detail-empty">No payment allocation has been assigned to this member for this project.</div>';
   const historyHtml=txs.length?`<div class="member-project-history-grid">${txs.map(t=>`<article class="member-project-history-card">
    <div><small>Payment Date</small><strong>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'—'}</strong></div>
