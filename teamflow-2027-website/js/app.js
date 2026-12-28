@@ -4744,3 +4744,46 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  body.teamflow-deliveries-premium #page-content>.grid.kpis>.card{min-height:82px}
 }
 `;document.head.appendChild(s)})();
+
+/* Mobile KPI/dashboard cards: force all card text to true horizontal center */
+(function(){
+  const css = `
+  @media screen and (max-width: 700px){
+    #page-content .grid.kpis,
+    #page-content .stats-grid,
+    #page-content .summary-grid{
+      justify-items:stretch!important;
+    }
+    #page-content .grid.kpis > .card,
+    #page-content .stats-grid > .card,
+    #page-content .summary-grid > .card,
+    #page-content .member-project-stat,
+    #page-content .member-payment-stat{
+      display:flex!important;
+      flex-direction:column!important;
+      align-items:center!important;
+      justify-content:center!important;
+      text-align:center!important;
+    }
+    #page-content .grid.kpis > .card > *,
+    #page-content .stats-grid > .card > *,
+    #page-content .summary-grid > .card > *,
+    #page-content .member-project-stat > *,
+    #page-content .member-payment-stat > *{
+      width:100%!important;
+      text-align:center!important;
+      margin-left:auto!important;
+      margin-right:auto!important;
+    }
+    #page-content .grid.kpis .kpi-label,
+    #page-content .grid.kpis .kpi-value,
+    #page-content .grid.kpis .kpi-foot{
+      display:block!important;
+      text-align:center!important;
+    }
+  }`;
+  const style=document.createElement('style');
+  style.id='teamflow-mobile-dashboard-center-fix';
+  style.textContent=css;
+  document.head.appendChild(style);
+})();
