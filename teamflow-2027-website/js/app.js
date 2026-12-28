@@ -3854,7 +3854,7 @@ async function memberProjects(){
    project_code:project.project_code||'—',project_status:project.status||'—',
    category,delivery_status:deliveryLabel,assignment_status:a.status||'—',
    assigned_date:a.assigned_date||'',deadline:a.due_date||a.delivery_deadline_at||'',
-   latest_submission:sub?.submitted_at||a.delivered_at||'',submission_link:sub?.submission_url||sub?.file_url||a.submission_link||'',
+   latest_submission:sub?.submitted_at||a.delivered_at||'',submission_link:sub?.external_url||sub?.submission_url||sub?.file_url||a.submission_link||'',submission_file_path:sub?.file_path||'',submission_file_name:sub?.file_name||'',
    assigned_payment:Number(a.agreed_payment||0),approved_payment:Number(a.approved_payment||0),
    created_at:project.created_at||a.created_at||''
   });
@@ -3968,7 +3968,32 @@ async function memberProjects(){
  .member-project-detail-head h2{font-size:20px;margin:0 0 5px}.member-project-detail-head p{margin:0;color:var(--muted);font-size:12px}
  .member-project-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
  .member-project-detail-stat{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}.member-project-detail-stat small{display:block;color:var(--muted);font-size:11px}.member-project-detail-stat strong{display:block;margin-top:5px;font-size:16px;overflow-wrap:anywhere}
- .member-project-detail-section{margin-top:18px}.member-project-detail-section h3{font-size:14px;margin:0 0 10px}
+.member-project-detail-section{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fbfcfe)}
+ .member-project-detail-section h3{font-size:14px;margin:0 0 12px;font-weight:750}
+ .member-project-detail-section .member-project-detail-grid{margin:0}
+ .member-project-detail-stat{border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0;background:var(--card,#fff);box-shadow:0 1px 2px rgba(16,24,40,.03)}
+ .member-project-detail-stat small{display:block;color:var(--muted);font-size:11px;letter-spacing:.02em}
+ .member-project-detail-stat strong{display:block;margin-top:6px;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+ .member-project-allocation-grid,.member-project-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .member-project-allocation-card,.member-project-history-card{border:1px solid var(--line);border-radius:12px;padding:13px;background:var(--card,#fff);min-width:0}
+ .member-project-card-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:750}
+ .member-project-allocation-breakdown{font-size:12px;line-height:1.7;color:var(--muted);padding:9px 10px;background:var(--surface,#f8fafc);border-radius:9px;margin-bottom:10px;overflow-wrap:anywhere}
+ .member-project-card-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .member-project-card-metrics>div{padding:8px;border-radius:9px;background:var(--surface,#f8fafc);min-width:0}
+ .member-project-card-metrics small,.member-project-history-card small,.member-project-delivery-item small{display:block;color:var(--muted);font-size:10px;margin-bottom:5px}
+ .member-project-card-metrics strong{font-size:12px;overflow-wrap:anywhere}
+ .member-project-history-card{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .member-project-history-card>div{min-width:0;font-size:12px;overflow-wrap:anywhere}
+ .member-project-history-card .member-project-history-amount{font-size:17px;font-weight:800}
+ .member-project-delivery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .member-project-delivery-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card,#fff);min-width:0}
+ .member-project-delivery-item strong{font-size:13px;display:block;overflow-wrap:anywhere}
+ .member-project-submission-link{display:flex;align-items:center;justify-content:space-between;gap:10px;text-decoration:none;color:var(--primary,#2563eb);font-weight:750;border:1px solid rgba(59,130,246,.24);background:rgba(59,130,246,.06);border-radius:10px;padding:11px 12px}
+ .member-project-submission-link:hover{background:rgba(59,130,246,.11)}
+ .member-project-submission-empty{color:var(--muted);font-weight:500}
+ .member-project-detail-empty{padding:16px;border:1px dashed var(--line);border-radius:11px;background:var(--card,#fff);color:var(--muted);font-size:12px}
+ @media(max-width:700px){.member-project-allocation-grid,.member-project-history-grid,.member-project-delivery-grid{grid-template-columns:1fr}}
+ @media(max-width:420px){.member-project-card-metrics{grid-template-columns:1fr}.member-project-history-card{grid-template-columns:1fr 1fr}}
  .member-project-detail-table{width:100%;border-collapse:collapse;font-size:12px}.member-project-detail-table th,.member-project-detail-table td{padding:9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.member-project-detail-table th{color:var(--muted);background:var(--surface,#f8fafc);white-space:nowrap}
  @media(max-width:700px){.member-project-detail-backdrop{padding:8px}.member-project-detail-dialog{padding:14px;width:100%;max-height:94vh}.member-project-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
  `;
@@ -4063,7 +4088,7 @@ async function memberProjects(){
   $('#member-payment-history-count').textContent=`${history.length} entries`;
   $('#member-payment-history').innerHTML=history.length?`<div class="table-wrap"><table class="member-payment-history-table"><thead><tr><th>Date</th><th>Project</th><th>Member</th><th>Amount (BDT)</th><th>Gateway</th><th>Transaction ID</th><th>Notes</th><th>Status</th></tr></thead><tbody>${history.map(t=>`<tr style="${t.is_cancelled?'opacity:.65;text-decoration:line-through':''}"><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'Date unavailable'}</td><td>${esc(t.project_name)}<small class="muted" style="display:block">${esc(t.project_code)}</small></td><td>${esc(t.member_name)}<small class="muted" style="display:block">${esc(t.member_id)}</small></td><td class="member-payment-amount">${money(t.amount)}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${esc(t.notes||t.cancellation_reason||'—')}</td><td>${status(t.is_cancelled?'Cancelled':t.legacy?'Legacy':'Paid')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment transactions have been recorded for this filter.</div>';
  };
- const showMemberProjectDetails=(memberId,projectId)=>{
+ const showMemberProjectDetails=async(memberId,projectId)=>{
   const row=rows.find(r=>String(r.member_id)===String(memberId)&&String(r.project_id)===String(projectId));
   if(!row)return;
   const allocations=paymentRows.filter(p=>String(p.member_id)===String(memberId)&&(
@@ -4075,9 +4100,31 @@ async function memberProjects(){
   const paymentStatus=!allocations.length||assigned<=0.005?'Not Assigned':due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid';
   const txs=allocations.flatMap(p=>p.transactions.map(t=>({...t,allocation:p})))
    .sort((a,b)=>String(b.payment_date||b.created_at||'').localeCompare(String(a.payment_date||a.created_at||'')));
-  const allocationHtml=allocations.length?`<div class="table-wrap"><table class="member-project-detail-table"><thead><tr><th>Distribution</th><th>Object Payment</th><th>Assigned</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead><tbody>${allocations.map(p=>`<tr><td>${esc(p.distribution_mode)}</td><td>${paymentBreakdown(p)}</td><td>${money(p.assigned)}</td><td>${money(p.paid)}</td><td>${money(p.due)}</td><td>${status(p.payment_status)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment allocation has been assigned to this member for this project.</div>';
-  const historyHtml=txs.length?`<div class="table-wrap"><table class="member-project-detail-table"><thead><tr><th>Date</th><th>Amount</th><th>Gateway</th><th>Transaction ID</th><th>Notes</th><th>Status</th></tr></thead><tbody>${txs.map(t=>`<tr><td>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'—'}</td><td>${money(t.amount)}</td><td>${esc(t.payment_gateway||'—')}</td><td>${esc(t.transaction_id||'—')}</td><td>${esc(t.notes||t.cancellation_reason||'—')}</td><td>${status(t.is_cancelled?'Cancelled':'Paid')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment transactions recorded.</div>';
-  const submission=row.submission_link?`<a href="${esc(row.submission_link)}" target="_blank" rel="noopener">Open latest submission</a>`:'—';
+  const allocationHtml=allocations.length?`<div class="member-project-allocation-grid">${allocations.map((p,i)=>`<article class="member-project-allocation-card">
+   <div class="member-project-card-heading"><span>Payment Allocation ${i+1}</span>${status(p.payment_status)}</div>
+   <div class="member-project-allocation-breakdown"><b>Distribution:</b> ${esc(p.distribution_mode||'—')}<br><b>Object Payment:</b><br>${paymentBreakdown(p)}</div>
+   <div class="member-project-card-metrics"><div><small>Assigned</small><strong>${money(p.assigned)}</strong></div><div><small>Paid</small><strong>${money(p.paid)}</strong></div><div><small>Due</small><strong>${money(p.due)}</strong></div></div>
+  </article>`).join('')}</div>`:'<div class="member-project-detail-empty">No payment allocation has been assigned to this member for this project.</div>';
+  const historyHtml=txs.length?`<div class="member-project-history-grid">${txs.map(t=>`<article class="member-project-history-card">
+   <div><small>Payment Date</small><strong>${t.payment_date?esc(formatDateDisplay(t.payment_date)):'—'}</strong></div>
+   <div><small>Amount</small><strong class="member-project-history-amount">${money(t.amount)}</strong></div>
+   <div><small>Payment Gateway</small><strong>${esc(t.payment_gateway||'—')}</strong></div>
+   <div><small>Transaction ID</small><strong>${esc(t.transaction_id||'—')}</strong></div>
+   <div><small>Notes</small><strong>${esc(t.notes||t.cancellation_reason||'—')}</strong></div>
+   <div><small>Status</small>${status(t.is_cancelled?'Cancelled':'Paid')}</div>
+  </article>`).join('')}</div>`:'<div class="member-project-detail-empty">No payment transactions recorded for this project and member.</div>';
+  const submissionItems=[];
+  let submissionHref='';
+  try{const parsed=new URL(String(row.submission_link||''),location.origin);if(['http:','https:'].includes(parsed.protocol))submissionHref=parsed.href;}catch{}
+  if(submissionHref)submissionItems.push(`<a class="member-project-submission-link" href="${esc(submissionHref)}" target="_blank" rel="noopener noreferrer"><span>Open latest submission</span><span>Open ↗</span></a>`);
+  if(row.submission_file_path){
+   try{
+    const signedResult=await supabase.storage.from('team-deliveries').createSignedUrl(row.submission_file_path,3600);
+    if(!signedResult.error&&signedResult.data?.signedUrl)submissionItems.push(`<a class="member-project-submission-link" href="${esc(signedResult.data.signedUrl)}" target="_blank" rel="noopener noreferrer"><span>${esc(row.submission_file_name||'Uploaded delivery file')}</span><span>Download ↗</span></a>`);
+   }catch(error){console.warn('Could not create a delivery file link:',error);}
+  }
+  const submission=submissionItems.length?submissionItems.join(''):'<span class="member-project-submission-empty">No submission link or uploaded file is attached.</span>';
+  document.getElementById('member-project-detail-backdrop')?.remove();
   const backdrop=document.createElement('div');
   backdrop.className='member-project-detail-backdrop';
   backdrop.id='member-project-detail-backdrop';
@@ -4097,7 +4144,10 @@ async function memberProjects(){
    </div></div>
    <div class="member-project-detail-section"><h3>Payment Allocation Details</h3>${allocationHtml}</div>
    <div class="member-project-detail-section"><h3>Payment History</h3>${historyHtml}</div>
-   <div class="member-project-detail-section"><h3>Delivery Details</h3><p><b>Latest Submission:</b> ${esc(row.latest_submission?formatDateTimeDisplay(row.latest_submission):'—')}</p><p><b>Submission Link:</b> ${submission}</p><p><b>Assignment Status:</b> ${esc(row.assignment_status||'—')}</p></div>
+   <div class="member-project-detail-section"><h3>Delivery Details</h3><div class="member-project-delivery-grid">
+    <div class="member-project-delivery-item"><small>Latest Submission</small><strong>${esc(row.latest_submission?formatDateTimeDisplay(row.latest_submission):'—')}</strong></div>
+    <div class="member-project-delivery-item"><small>Submission Link</small>${submission}</div>
+   </div></div>
   </div>`;
   backdrop.addEventListener('click',e=>{if(e.target===backdrop||e.target.closest('[data-close-member-project-detail]'))backdrop.remove();});
   document.addEventListener('keydown',function closeOnEscape(e){if(e.key==='Escape'){backdrop.remove();document.removeEventListener('keydown',closeOnEscape);}});
