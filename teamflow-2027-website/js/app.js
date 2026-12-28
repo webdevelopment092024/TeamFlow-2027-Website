@@ -1381,6 +1381,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   return [...table.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('th,td')].map(c=>c.innerText.trim()));
  };
 
+
  const humanFieldName=key=>{
   const known=labels?.[key];
   if(known)return String(known);
@@ -1390,17 +1391,131 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   if(value===null||value===undefined)return '';
   if(value instanceof Date)return value.toLocaleString();
   if(Array.isArray(value))return value.map(exportValue).join(', ');
-  if(typeof value==='object')return JSON.stringify(value,null,2);
+  if(typeof value==='object')return '';
   return String(value);
  };
- const recordsToRows=(records,projectContext=false)=>{
+ const parseObjectBreakdown=row=>{
+  let raw=row?.object_payment_breakdown||{};
+  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch(_){raw={};}}
+  return raw&&typeof raw==='object'?raw:{};
+ };
+ const exportSchemas={
+  'Assignments':[
+   ['Member ID',['member_id']],['Assigned Date',['assigned_date']],['Shared Deadline',['shared_deadline','deadline']],
+   ['Delivery Status',['delivery_status','status']],['Delivery Date',['delivery_date','delivered_at','completed_at']],['Notes',['notes','remarks']]
+  ],
+  'Delivery Submissions':[
+   ['Member ID',['member_id']],['Submission Link',['submission_url','delivery_url','file_url','link','url']],
+   ['Submitted Date',['submitted_at','submission_date']],['Review Status',['status','delivery_status']],
+   ['Review Notes',['review_notes','feedback','notes']],['Accepted Date',['accepted_at','reviewed_at']]
+  ],
+  'Tasks':[
+   ['Task',['title','task_name','name']],['Assigned To',['assigned_to','member_id']],['Description',['description']],
+   ['Priority',['priority']],['Status',['status']],['Due Date',['due_date','deadline']],['Completed Date',['completed_at']]
+  ],
+  'Work Logs':[
+   ['Member ID',['member_id']],['Work Date',['work_date','date','logged_at']],['Task',['task_title','task_name','title']],
+   ['Work Details',['description','notes','details']],['Hours',['hours','duration_hours']],['Status',['status']]
+  ],
+  'Worker Payments':[
+   ['Member ID',['member_id']],['Distribution Method',['distribution_mode']],
+   ['Type I Objects',['type_i_count']],['Type I Rate (BDT)',['type_i_rate_bdt']],['Type I Total (BDT)',['type_i_total_bdt']],
+   ['Type II Objects',['type_ii_count']],['Type II Rate (BDT)',['type_ii_rate_bdt']],['Type II Total (BDT)',['type_ii_total_bdt']],
+   ['Type III Objects',['type_iii_count']],['Type III Rate (BDT)',['type_iii_rate_bdt']],['Type III Total (BDT)',['type_iii_total_bdt']],
+   ['Type IV Objects',['type_iv_count']],['Type IV Rate (BDT)',['type_iv_rate_bdt']],['Type IV Total (BDT)',['type_iv_total_bdt']],
+   ['Type V Objects',['type_v_count']],['Type V Rate (BDT)',['type_v_rate_bdt']],['Type V Total (BDT)',['type_v_total_bdt']],
+   ['Total Objects',['total_objects']],['Fixed Payment (BDT)',['fixed_payment_bdt']],
+   ['Bonus Payment (BDT)',['bonus_payment_bdt']],['Assigned Amount (BDT)',['assigned_amount']],
+   ['Paid Amount (BDT)',['paid_amount']],['Due Amount (BDT)',['due_amount']],['Notes',['notes']]
+  ],
+  'Worker Payment Transactions':[
+   ['Amount (BDT)',['amount','paid_amount','payment_amount']],['Payment Method',['payment_method','method','gateway']],
+   ['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Notes',['notes','remarks']]
+  ],
+  'Payments':[
+   ['Member ID',['member_id']],['Amount (BDT)',['amount','paid_amount','total_amount']],
+   ['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],
+   ['Payment Date',['payment_date','paid_at']],['Status',['status']],['Notes',['notes','remarks']]
+  ],
+  'Payment Details':[
+   ['Member ID',['member_id']],['Payment Type',['payment_type','type','object_type']],
+   ['Number of Objects',['object_count','number_of_objects','quantity']],['Rate (BDT)',['rate_bdt','payment_per_object','rate']],
+   ['Total (BDT)',['total_bdt','total_amount','amount']],['Paid (BDT)',['paid_amount','amount_paid']],
+   ['Due (BDT)',['due_amount','remaining_amount']]
+  ],
+  'Cancellation Cases':[
+   ['Cancellation Date',['cancelled_at','cancellation_date']],['Reason',['reason','cancellation_reason','notes']],
+   ['Status',['status']],['Total Adjustment (BDT)',['total_adjustment_bdt','adjustment_amount','total_refund_bdt']]
+  ],
+  'Cancellation Members':[
+   ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','payment_should_bdt','amount']],
+   ['Already Paid (BDT)',['paid_amount','amount_paid']],['Adjustment (BDT)',['adjustment_amount','refund_amount']],['Status',['status']]
+  ],
+  'Cancellation Transactions':[
+   ['Amount (BDT)',['amount','adjustment_amount','refund_amount']],['Payment Method',['payment_method','method']],
+   ['Transaction ID',['transaction_id','trx_id']],['Date',['transaction_date','paid_at']],['Notes',['notes','remarks']]
+  ],
+  'Related Members':[
+   ['Member Name',['name','member_name','full_name','display_name']],['Member ID',['member_id']],
+   ['Member Status',['status']]
+  ]
+ };
+ const workerPaymentExportRow=r=>{
+  const b=parseObjectBreakdown(r);
+  const out={};
+  ['i','ii','iii','iv','v'].forEach((t,index)=>{
+   const key=`type_${t}`,obj=b[key]||{};
+   const count=Number(obj.count??b[`${key}_count`]??0);
+   const rate=Number(obj.rate_bdt??b[`${key}_rate_bdt`]??0);
+   const total=Number(obj.total_bdt??b[`${key}_total_bdt`]??(count*rate));
+   const prefix=['Type I','Type II','Type III','Type IV','Type V'][index];
+   out[`${prefix} Objects`]=count;
+   out[`${prefix} Rate (BDT)`]=rate;
+   out[`${prefix} Total (BDT)`]=total;
+  });
+  out['Total Objects']=Number(b.total_objects??['i','ii','iii','iv','v'].reduce((sum,t)=>sum+Number((b[`type_${t}`]||{}).count??b[`type_${t}_count`]??0),0));
+  out['Fixed Payment (BDT)']=Number(b.fixed_payment_bdt||0);
+  out['Bonus Payment (BDT)']=Number(b.bonus_payment_bdt||0);
+  out['Member ID']=r.member_id||'';
+  out['Distribution Method']=r.distribution_mode||'';
+  out['Assigned Amount (BDT)']=Number(r.assigned_amount||0);
+  out['Paid Amount (BDT)']=Number(r.paid_amount||0);
+  out['Due Amount (BDT)']=Math.max(0,Number(r.assigned_amount||0)-Number(r.paid_amount||0));
+  out['Notes']=r.notes||'';
+  return out;
+ };
+
+ const recordsToRows=(records,sectionName='')=>{
   if(!records?.length)return [['No records']];
-  const keys=[...new Set(records.flatMap(r=>Object.keys(r)))];
-  const headers=keys.map(humanFieldName);
-  return [projectContext?['Project Name','Project Code',...headers]:headers,...records.map(r=>[
-   ...(projectContext?[r.__project_name||'',r.__project_code||'']:[]),
-   ...keys.map(k=>exportValue(r[k]))
-  ])];
+  // Some database exports reach this formatter with an unexpected section label.
+  // Detect the worker-allocation JSON by its actual field, not only by section name.
+  const hasObjectBreakdown=records.some(r=>r&&Object.prototype.hasOwnProperty.call(r,'object_payment_breakdown'));
+  const isWorkerPayments=sectionName==='Worker Payments'||hasObjectBreakdown;
+  const normalized=isWorkerPayments?records.map(workerPaymentExportRow):records;
+  const schema=isWorkerPayments?exportSchemas['Worker Payments']:exportSchemas[sectionName];
+  const context=records.some(r=>r.__project_name||r.__project_code);
+  const forbidden=new Set([
+   '__project_name','__project_code','object_payment_breakdown',
+   'created_at','updated_at','createdAt','updatedAt',
+   'id','project_id','assignment_id','worker_payment_id',
+   'cancellation_id','cancellation_member_id'
+  ]);
+  const allowed=schema
+   ?schema.map(([label,candidates])=>({label,key:candidates.find(k=>normalized.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(x=>x.key)
+   :Object.keys(normalized[0]).filter(k=>!forbidden.has(k)&&!k.startsWith('__')).map(k=>({label:humanFieldName(k),key:k}));
+  // For rows carrying object-payment JSON, use only the curated worker-payment columns.
+  // This prevents raw JSON, internal database metadata and duplicate project identifiers
+  // from leaking into Excel even if the caller supplied an unexpected section name.
+  const columns=[
+   ...(context?[{label:'Project Name',key:'__project_name'},{label:'Project Code',key:'__project_code'}]:[]),
+   ...allowed.filter(c=>!['Project Name','Project Code'].includes(c.label))
+  ];
+  const uniqueColumns=columns.filter((c,i)=>columns.findIndex(x=>x.label===c.label)===i);
+  return [uniqueColumns.map(c=>c.label),...normalized.map((r,i)=>uniqueColumns.map(c=>{
+   if(c.key==='__project_name')return records[i].__project_name||'';
+   if(c.key==='__project_code')return records[i].__project_code||'';
+   return exportValue(r[c.key]);
+  }))];
  };
  const getProjectRelatedSections=(data,p)=>{
   const refs=projectRefs(p).map(String);
@@ -1453,7 +1568,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   data.selected.forEach(p=>{
    getProjectRelatedSections(data,p).forEach(([name,rows])=>allSections.get(name).push(...rows));
   });
-  allSections.forEach((rows,name)=>{if(rows.length)sheets.push({name,rows:recordsToRows(rows,true)});});
+  allSections.forEach((rows,name)=>{if(rows.length)sheets.push({name,rows:recordsToRows(rows,name)});});
   return sheets;
  };
  const advancedExportExcel=async()=>{
@@ -1490,7 +1605,13 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       ['Member ID',['member_id']],['Work Date',['work_date','date','logged_at']],['Task',['task_title','task_name','title']],['Work Details',['description','notes','details']],['Hours',['hours','duration_hours']],['Status',['status']]
      ],
      'Worker Payments':[
-      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','amount','payment_should_bdt','total_amount']],['Paid Amount (BDT)',['paid_amount','total_paid','amount_paid']],['Due Amount (BDT)',['due_amount','remaining_amount','balance']],['Payment Status',['payment_status','status']]
+      ['Member ID',['member_id']],['Assigned Amount (BDT)',['assigned_amount','amount','payment_should_bdt','total_amount']],['Paid Amount (BDT)',['paid_amount','total_paid','amount_paid']],['Due Amount (BDT)',['due_amount','remaining_amount','balance']],['Payment Status',['payment_status','status']],
+      ['Type I Objects',['type_i_count']],['Type I Rate (BDT)',['type_i_rate_bdt']],['Type I Total (BDT)',['type_i_total_bdt']],
+      ['Type II Objects',['type_ii_count']],['Type II Rate (BDT)',['type_ii_rate_bdt']],['Type II Total (BDT)',['type_ii_total_bdt']],
+      ['Type III Objects',['type_iii_count']],['Type III Rate (BDT)',['type_iii_rate_bdt']],['Type III Total (BDT)',['type_iii_total_bdt']],
+      ['Type IV Objects',['type_iv_count']],['Type IV Rate (BDT)',['type_iv_rate_bdt']],['Type IV Total (BDT)',['type_iv_total_bdt']],
+      ['Type V Objects',['type_v_count']],['Type V Rate (BDT)',['type_v_rate_bdt']],['Type V Total (BDT)',['type_v_total_bdt']],
+      ['Total Objects',['total_objects']],['Fixed Payment (BDT)',['fixed_payment_bdt']],['Bonus Payment (BDT)',['bonus_payment_bdt']]
      ],
      'Worker Payment Transactions':[
       ['Amount (BDT)',['amount','paid_amount','payment_amount']],['Payment Method',['payment_method','method','gateway']],['Transaction ID',['transaction_id','trx_id']],['Payment Date',['payment_date','paid_at']],['Notes',['notes','remarks']]
@@ -1516,10 +1637,11 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     };
     const makePdfTable=(sectionName,rows)=>{
      if(!rows.length)return '';
+     const displayRows=sectionName==='Worker Payments'?rows.map(workerPaymentExportRow):rows;
      const schema=pdfFieldSets[sectionName]||[];
-     const columns=schema.map(([label,candidates])=>({label,key:candidates.find(k=>rows.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(c=>c.key);
+     const columns=schema.map(([label,candidates])=>({label,key:candidates.find(k=>displayRows.some(r=>Object.prototype.hasOwnProperty.call(r,k)&&r[k]!==null&&r[k]!==''))})).filter(c=>c.key);
      if(!columns.length)return '';
-     return `<div class="report-table-wrap"><table><thead><tr>${columns.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${columns.map(c=>`<td>${esc(exportValue(row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+     return `<div class="report-table-wrap"><table><thead><tr>${columns.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${displayRows.map(row=>`<tr>${columns.map(c=>`<td>${esc(exportValue(row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     };
     body=data.selected.map((p,index)=>{
      const summary=projectOverviewRows([p]);
