@@ -604,25 +604,57 @@ async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=
  if(!value)return alert('This record has no usable primary key. Refresh the page and try again.');
  const row=rowOverride||(window.__rows||[]).find(r=>String(r[key])===String(value));
  const name=row?.project_name||row?.full_name||row?.title||row?.client_name||row?.assignment_id||row?.member_id||value;
- if(!confirm('Are you sure you want to delete this item?'))return;
+ if(!confirm(table==='projects'?'PERMANENTLY DELETE this Project and ALL linked records (assignments, deliveries, tasks, work logs, payments and cancellation audits) from every page? This cannot be undone.':'Are you sure you want to delete this item?'))return;
  try{
    if(table==='projects'){
-     const projectId=row?.project_id||row?.project_code;
-     if(projectId){
-       const {data:cancellationCase,error:cancellationError}=await supabase.from('project_cancellation_cases').select('cancellation_id').eq('project_id',projectId).limit(1);
-       if(cancellationError)throw cancellationError;
-       if(cancellationCase?.length)throw new Error('This project has a cancellation and payment reconciliation audit. It cannot be deleted; keep the cancellation record for financial history.');
-       const {data:payments,error:payErr}=await supabase.from('payments').select('payment_id').eq('project_id',projectId).limit(1);
-       if(payErr)throw payErr;
-       if(payments?.length)throw new Error('This project has payment records. Delete or reassign those payment records first to preserve your financial history.');
-       const {data:ass,error:assErr}=await supabase.from('assignments').select('assignment_id').eq('project_id',projectId);
-       if(assErr)throw assErr;
-       const ids=(ass||[]).map(x=>x.assignment_id);
-       if(ids.length){const {error}=await supabase.from('delivery_submissions').delete().in('assignment_id',ids);if(error)throw error;}
-       const {error:taskErr}=await supabase.from('tasks').delete().eq('project_id',projectId);if(taskErr)throw taskErr;
-       const {error:logErr}=await supabase.from('work_logs').delete().eq('project_id',projectId);if(logErr)throw logErr;
-       if(ids.length){const {error}=await supabase.from('assignments').delete().in('assignment_id',ids);if(error)throw error;}
+     // Permanent project removal: clear every project-linked child record first,
+     // including cancellation/reconciliation and payment history. Keep member profiles intact.
+     const projectRefs=[...new Set([row?.project_id,row?.project_code,row?.id,value].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='').map(String))];
+     if(!projectRefs.length)throw new Error('Project reference could not be resolved. Refresh and try again.');
+     const runDelete=async(tableName,column,values)=>{
+       const list=[...new Set((values||[]).filter(v=>v!==null&&v!==undefined&&String(v)!=='' ).map(String))];
+       if(!list.length)return;
+       const {error}=await supabase.from(tableName).delete().in(column,list);
+       if(error)throw new Error(`${tableName}: ${error.message}`);
+     };
+     const runSelect=async(tableName,columns,column,values)=>{
+       const list=[...new Set((values||[]).filter(v=>v!==null&&v!==undefined&&String(v)!=='' ).map(String))];
+       if(!list.length)return [];
+       const {data,error}=await supabase.from(tableName).select(columns).in(column,list);
+       if(error)throw new Error(`${tableName}: ${error.message}`);
+       return data||[];
+     };
+     // Resolve all dependent IDs before deleting parent rows.
+     const [assignmentRows,workerPaymentRows,cancellationCases]=await Promise.all([
+       runSelect('assignments','assignment_id','project_id',projectRefs),
+       runSelect('project_worker_payments','id','project_id',projectRefs),
+       runSelect('project_cancellation_cases','cancellation_id','project_id',projectRefs)
+     ]);
+     const assignmentIds=assignmentRows.map(x=>x.assignment_id).filter(Boolean);
+     const workerPaymentIds=workerPaymentRows.map(x=>x.id).filter(Boolean);
+     const cancellationIds=cancellationCases.map(x=>x.cancellation_id).filter(Boolean);
+     const cancellationMembers=await runSelect('project_cancellation_members','cancellation_member_id','cancellation_id',cancellationIds);
+     const cancellationMemberIds=cancellationMembers.map(x=>x.cancellation_member_id).filter(Boolean);
+     const deliveryRows=await runSelect('delivery_submissions','submission_id,file_path','assignment_id',assignmentIds);
+     // Remove uploaded delivery objects where possible; database cleanup remains authoritative.
+     const storagePaths=deliveryRows.map(x=>x.file_path).filter(Boolean);
+     if(storagePaths.length){
+       const {error:storageError}=await supabase.storage.from('team-deliveries').remove(storagePaths);
+       if(storageError)console.warn('Project delivery files could not all be removed from storage:',storageError.message);
      }
+     await runDelete('delivery_submissions','assignment_id',assignmentIds);
+     await runDelete('tasks','project_id',projectRefs);
+     await runDelete('tasks','assignment_id',assignmentIds);
+     await runDelete('work_logs','project_id',projectRefs);
+     await runDelete('work_logs','assignment_id',assignmentIds);
+     await runDelete('project_worker_payment_transactions','worker_payment_id',workerPaymentIds);
+     await runDelete('project_cancellation_transactions','cancellation_member_id',cancellationMemberIds);
+     await runDelete('project_cancellation_members','cancellation_id',cancellationIds);
+     await runDelete('project_cancellation_cases','cancellation_id',cancellationIds);
+     await runDelete('project_member_payment_details','project_id',projectRefs);
+     await runDelete('payments','project_id',projectRefs);
+     await runDelete('project_worker_payments','project_id',projectRefs);
+     await runDelete('assignments','assignment_id',assignmentIds);
    }else if(table==='assignments'){
      const {error:subErr}=await supabase.from('delivery_submissions').delete().eq('assignment_id',value);if(subErr)throw subErr;
    }
