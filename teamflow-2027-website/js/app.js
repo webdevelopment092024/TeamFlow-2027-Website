@@ -2689,7 +2689,7 @@ async function records(){
       <td class="assignment-member-delivery-cell">${memberDeliveryCell}</td>
       <td>${esc(displayDate(assignedDate))}</td>
       <td>${esc(commonDeadline?formatDateTimeDisplay(commonDeadline.toISOString()):'—')}</td>
-      <td>${countdown}</td>
+      <td><div class="assignment-countdown-cell">${countdown}</div></td>
       <td><span data-project-status="${esc(first.project_id||'')}">${status(groupStatus)}</span></td>
       <td>${esc(displayDate(latestDelivery))}</td>
       ${profile?.role==='admin'?`<td>${actionCell}</td>`:''}
