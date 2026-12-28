@@ -3189,7 +3189,7 @@ async function records(){
  refreshListing();
  }
 
- if(profile.role==='admin')$('#add-record').onclick=()=>openForm(cfg);
+ const addRecordButton=$('#add-record');if(profile.role==='admin'&&addRecordButton)addRecordButton.onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
  const [{data:member,error:memberError},{data:assignments,error:assignmentError},{data:projects,error:projectError},{data:payments,error:paymentError},{data:logs,error:logError},{data:tasks,error:taskError}] = await Promise.all([
