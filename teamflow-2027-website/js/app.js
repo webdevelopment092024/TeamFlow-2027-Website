@@ -1,7 +1,7 @@
 import {supabase,configured,requireSession,getProfile} from './supabase.js';
 const $=s=>document.querySelector(s);const page=document.body.dataset.page||'dashboard';
-const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['work_logs','Work Log','◷','work-log.html'],['payments','Payments','৳','payments.html'],['project_payments','Project Member Payments','▣','project-payments.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
-const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],work_logs:['Work Log','Admin-controlled work records and approvals.'],payments:['Payments','Track task payments, salaries and receipts.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
+const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['member_projects','Member Projects','▥','member-projects.html'],['payments','Payments','৳','payments.html'],['project_payments','Project Member Payments','▣','project-payments.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
+const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],member_projects:['Member Projects & Analytics','Manage each member’s ongoing, completed, delivery and cancelled projects.'],payments:['Payments','Track task payments, salaries and receipts.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
 let profile,session;
 function money(v){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:0}).format(Number(v||0));}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -508,7 +508,7 @@ async function openRecordView(title,row,extra={}){
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
  document.addEventListener('keydown',onKey);
 }
-function layout(){const [baseTitle,baseSub]=titles[page]||titles.dashboard;const isMember=profile?.role!=='admin';const title=isMember&&page==='dashboard'?'My Overview':baseTitle;const sub=isMember&&page==='dashboard'?'Your personal work and project overview.':baseSub;const memberNavKeys=['dashboard','tasks','deliveries'];const visibleNav=profile?.role==='admin'?nav:nav.filter(n=>memberNavKeys.includes(n[0])).map(n=>n[0]==='dashboard'?[n[0],'Overview',n[2],n[3]]:n);const workspaceNav=visibleNav.filter(n=>['dashboard','projects','tasks','assignments','deliveries','members','work_logs'].includes(n[0]));const financeNav=visibleNav.filter(n=>['payments','project_payments'].includes(n[0]));document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY FINANCE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#logout').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};$('#close-modal').onclick=$('#cancel-modal').onclick=()=>$('#modal').classList.remove('open');}
+function layout(){const [baseTitle,baseSub]=titles[page]||titles.dashboard;const isMember=profile?.role!=='admin';const title=isMember&&page==='dashboard'?'My Overview':baseTitle;const sub=isMember&&page==='dashboard'?'Your personal work and project overview.':baseSub;const memberNavKeys=['dashboard','tasks','deliveries'];const visibleNav=profile?.role==='admin'?nav:nav.filter(n=>memberNavKeys.includes(n[0])).map(n=>n[0]==='dashboard'?[n[0],'Overview',n[2],n[3]]:n);const workspaceNav=visibleNav.filter(n=>['dashboard','projects','tasks','assignments','deliveries','members','member_projects'].includes(n[0]));const financeNav=visibleNav.filter(n=>['payments','project_payments'].includes(n[0]));document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY FINANCE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#logout').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};$('#close-modal').onclick=$('#cancel-modal').onclick=()=>$('#modal').classList.remove('open');}
 const configs={projects:{table:'projects',title:'Project',fields:[['project_name','Project name','text',true],['project_code','Project code'],['source_platform','Project From','select',true,['Fiverr','Upwork','Freelancer.com','PeoplePerHour','Out Of Marketplace']],['category','Category'],['client_name','Client'],['owner_member_id','Project owner','select',false,[]],['status','Status','select',true,['Planned','Ongoing','On Hold','Completed','Cancelled']],['start_date','Start date','date'],['end_date','End date','date'],['price_usd','Project price (USD)','number'],['price_bdt','Project value (BDT)','number'],['notes','Notes','textarea']]},members:{table:'members',title:'Team member',fields:[['member_id','Member ID','text',true],['full_name','Full name','text',true],['education','Educational Qualification'],['role','Role / occupation'],['district','District'],['phone','Phone'],['whatsapp_number','WhatsApp Number'],['email','Email','email'],['facebook_link','FB ID Link','url'],['bkash_number','bKash number'],['nagad_number','Nagad number'],['upay_number','Upay Number'],['nid_birth_certificate_number','NID / Birth Certificate Number'],['work_timeframe','Work Timeframe'],['available_hours','Available hours per day','number'],['document_link','Document Link','url'],['join_date','Join Date','date'],['status','Member status','select',true,['Active','Inactive','On Leave']],['notes','Notes','textarea']]},tasks:{table:'tasks',title:'Task',fields:[['project_id','Project ID','text',true],['title','Task / deliverable','text',true],['owner_member_id','Owner member ID'],['priority','Priority','select',true,['Critical','High','Normal','Low']],['status','Status','select',true,['Not Started','In Progress','Blocked','Review','Done']],['start_date','Start date','date'],['due_date','Due date','date'],['estimated_hours','Estimated hours','number'],['progress','Progress %','number'],['blocker','Blocker / dependency','textarea']]},assignments:{table:'assignments',title:'Project team member',fields:[['project_id','Project','select',true,[]],['member_id','Team member','select',true,[]],['assigned_date','Assigned date','date'],['delivery_deadline_at','Delivery deadline (date & time)','datetime-local'],['status','Assignment status','select',true,['Assigned','In Progress','Submitted','Approved','Rejected']],['delivery_status','Individual delivery','select',true,['Pending','Delivered','Approved','Rejected']],['notes','Assignment notes','textarea']]},work_logs:{table:'work_logs',title:'Work entry',fields:[['assignment_id','Assignment ID'],['project_id','Project ID'],['member_id','Member ID','text',true],['work_date','Work date','date',true],['category','Work category'],['description','Task / description','textarea',true],['quantity','Quantity','number'],['unit','Unit'],['quality_score','Quality score (1–5)','number'],['approval_status','Approval status','select',true,['Pending','Approved','Rejected']],['rate_bdt','Rate (BDT)','number'],['calculated_pay','Calculated pay (BDT)','number']]},payments:{table:'payments',title:'Payment',fields:[['member_id','Member ID','text',true],['project_id','Project ID'],['payment_date','Payment date','date',true],['payment_type','Payment type','select',true,['Task Payment','Monthly Salary','Bonus','Manager']],['amount','Amount','number',true],['currency','Currency','select',true,['BDT','USD']],['method','Payment method','select',true,['Bank Transfer','bKash','Nagad','Cash']],['transaction_reference','Transaction reference'],['status','Payment status','select',true,['Pending','Paid','Partially Paid','Cancelled']],['notes','Notes','textarea']]},clients:{table:'clients',title:'Client',fields:[['client_name','Client / company name','text',true],['contact_person','Contact person'],['email','Email','email'],['phone','Phone'],['country','Country'],['platform','Platform'],['website','Website','url'],['billing_currency','Billing currency','select',true,['USD','BDT','EUR','GBP']],['payment_terms','Payment terms'],['status','Client status','select',true,['Active','Inactive','Lead']],['notes','Notes','textarea']]}};
 const columns={projects:['project_name','project_code','source_platform','status','price_usd'],members:['member_id','full_name','role','phone','email','status'],tasks:['title','project_id','owner_member_id','priority','status','due_date','progress'],assignments:['project_id','member_id','assigned_date','due_date','agreed_payment','status'],work_logs:['work_date','member_id','project_id','description','quantity','approval_status','calculated_pay'],payments:['payment_date','member_id','project_id','payment_type','amount','method','status'],clients:['client_name','contact_person','email','platform','status']};
 const labels={project_name:'Project',project_code:'Code',source_platform:'Platform',status:'Status',price_usd:'Price (USD)',member_id:'Member ID',full_name:'Name',education:'Educational Qualification',role:'Role / Occupation',phone:'Phone',whatsapp_number:'WhatsApp Number',email:'Email',facebook_link:'FB ID Link',bkash_number:'bKash Number',nagad_number:'Nagad Number',upay_number:'Upay Number',nid_birth_certificate_number:'NID / Birth Certificate Number',work_timeframe:'Work Timeframe',available_hours:'Available Hours per Day',document_link:'Document Link',join_date:'Join Date',notes:'Notes',photo_link:'Image',title:'Task',project_id:'Project ID',owner_member_id:'Owner',priority:'Priority',due_date:'Due date',progress:'Progress',assigned_date:'Assigned',agreed_payment:'Agreed pay',work_date:'Date',description:'Description',quantity:'Qty',approval_status:'Approval',calculated_pay:'Pay (BDT)',payment_date:'Date',payment_type:'Type',amount:'Amount',method:'Method',client_name:'Client',contact_person:'Contact',platform:'Platform'};
@@ -3631,5 +3631,206 @@ async function projectMemberPayments(){
  }
 }
 
+
+async function memberProjects(){
+ if(profile?.role!=='admin'){location.href='dashboard.html';return;}
+ const [projectResult,memberResult,assignmentResult,submissionResult]=await Promise.all([
+  supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(20000),
+  supabase.from('members').select('*').order('full_name').limit(10000),
+  supabase.from('assignments').select('*').order('created_at',{ascending:false}).limit(30000),
+  supabase.from('delivery_submissions').select('*').order('submitted_at',{ascending:false}).limit(30000)
+ ]);
+ const loadError=projectResult.error||memberResult.error||assignmentResult.error||submissionResult.error;
+ if(loadError)throw loadError;
+ const projects=projectResult.data||[],members=memberResult.data||[];
+ const assignments=await hideUnconfirmedLegacyAutoAssignments(assignmentResult.data||[]);
+ const submissions=submissionResult.data||[];
+ const projectByRef=new Map();
+ projects.forEach(p=>[p.project_id,p.id,p.project_code].filter(v=>v!==null&&v!==undefined&&String(v).trim()).forEach(v=>projectByRef.set(String(v),p)));
+ const memberById=new Map(members.map(m=>[String(m.member_id),m]));
+ const latestByAssignment=new Map();
+ submissions.forEach(sub=>{
+  const key=String(sub.assignment_id||'');
+  if(key&&!latestByAssignment.has(key))latestByAssignment.set(key,sub);
+ });
+ const rows=[];
+ assignments.forEach(a=>{
+  const project=projectByRef.get(String(a.project_id||''));
+  const member=memberById.get(String(a.member_id||''));
+  if(!project||!member)return;
+  const sub=latestByAssignment.get(String(a.assignment_id||''))||null;
+  const pStatus=String(project.status||'').trim().toLowerCase();
+  const aStatus=String(a.status||'').trim().toLowerCase();
+  const dStatus=String(sub?.status||a.delivery_status||'').trim().toLowerCase();
+  let category='';
+  if(['cancelled','canceled'].includes(pStatus)||['cancelled','canceled'].includes(aStatus))category='cancelled';
+  else if(['completed','complete','done'].includes(pStatus)||['completed','complete','done'].includes(aStatus))category='completed';
+  else if(sub||['delivered','submitted','pending review','approved','accepted','revision requested','rejected'].includes(dStatus))category='delivery';
+  else if(['ongoing','in revision','in progress','active'].includes(pStatus)||['assigned','in progress','ongoing'].includes(aStatus))category='ongoing';
+  if(!category)return;
+  const deliveryLabel=sub?.status||(
+   ['approved','accepted'].includes(dStatus)?'Accepted':
+   ['delivered','submitted'].includes(dStatus)?'Submitted':
+   dStatus==='pending review'?'Pending Review':
+   dStatus==='revision requested'?'Revision Requested':
+   dStatus==='rejected'?'Rejected':
+   (category==='delivery'?'Submitted':'Not Submitted')
+  );
+  rows.push({
+   member_id:String(member.member_id),member_name:member.full_name||member.member_id,
+   project_owner_id:project.owner_member_id||'',project_owner_name:memberById.get(String(project.owner_member_id||''))?.full_name||'Owner',
+   project_id:project.project_id||a.project_id,project_name:project.project_name||'Untitled Project',
+   project_code:project.project_code||'—',project_status:project.status||'—',
+   category,delivery_status:deliveryLabel,assignment_status:a.status||'—',
+   assigned_date:a.assigned_date||'',deadline:a.due_date||a.delivery_deadline_at||'',
+   latest_submission:sub?.submitted_at||a.delivered_at||'',submission_link:sub?.submission_url||sub?.file_url||a.submission_link||'',
+   assigned_payment:Number(a.agreed_payment||0),approved_payment:Number(a.approved_payment||0),
+   created_at:project.created_at||a.created_at||''
+  });
+ });
+ // Projects assigned to an owner but not yet assigned to a worker remain visible in the Owner view.
+ const assignedProjectIds=new Set(rows.map(r=>String(r.project_id)));
+ projects.forEach(p=>{
+  const ownerId=String(p.owner_member_id||'');
+  if(!ownerId||!memberById.has(ownerId)||assignedProjectIds.has(String(p.project_id||'')))return;
+  const st=String(p.status||'').toLowerCase();
+  const category=['cancelled','canceled'].includes(st)?'cancelled':['completed','complete','done'].includes(st)?'completed':['ongoing','in revision','in progress','active'].includes(st)?'ongoing':'';
+  if(!category)return;
+  const m=memberById.get(ownerId);
+  rows.push({member_id:ownerId,member_name:m.full_name||ownerId,project_owner_id:ownerId,project_owner_name:m.full_name||'Owner',
+   project_id:p.project_id||p.id,project_name:p.project_name||'Untitled Project',project_code:p.project_code||'—',
+   project_status:p.status||'—',category,delivery_status:'—',assignment_status:'Not Assigned',
+   assigned_date:'',deadline:p.end_date||'',latest_submission:'',submission_link:'',
+   assigned_payment:0,approved_payment:0,created_at:p.created_at||''});
+ });
+ const ownerMember=members.find(m=>/owner/i.test(String(m.role||'')))||members.find(m=>String(m.member_id)===String(profile.member_id||''))||null;
+ const ownerId=String(profile.member_id||ownerMember?.member_id||'');
+ const ownerRows=rows.filter(r=>ownerId?String(r.project_owner_id)===ownerId:!r.project_owner_id);
+ const memberOptions=members.map(m=>({id:String(m.member_id),name:m.full_name||m.member_id}));
+ $('#page-content').innerHTML=`
+ <div class="member-project-controls card">
+  <div class="member-project-filter">
+   <label for="member-project-filter">Member Filter</label>
+   <select id="member-project-filter" class="input">
+    <option value="__owner__" selected>Owner (Default)</option>
+    <option value="__all__">All Members</option>
+    ${memberOptions.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} — ${esc(m.id)}</option>`).join('')}
+   </select>
+  </div>
+  <div class="member-project-tabs" role="tablist" aria-label="Member project views">
+   <button class="btn primary active" type="button" data-member-project-tab="details">All Project Details</button>
+   <button class="btn ghost" type="button" data-member-project-tab="analytics">Analytics & Charts</button>
+  </div>
+ </div>
+ <section id="member-project-details-panel">
+  <div class="member-project-summary-grid" id="member-project-summary"></div>
+  <div class="card">
+   <div class="member-project-toolbar">
+    <input class="search" id="member-project-search" placeholder="Search member, project, code or status…">
+    <label class="member-project-rows">Rows <select id="member-project-size" class="input"><option>10</option><option>50</option><option>100</option></select></label>
+    <button class="btn ghost" id="member-project-export-pdf" type="button">Export PDF</button>
+    <button class="btn ghost" id="member-project-export-excel" type="button">Export Excel</button>
+   </div>
+   <div id="member-project-category-tables"></div>
+   <div class="member-project-pagination"><span id="member-project-page-info" class="muted"></span><div><button class="btn ghost" id="member-project-prev">Previous</button> <button class="btn ghost" id="member-project-next">Next</button></div></div>
+  </div>
+ </section>
+ <section id="member-project-analytics-panel" hidden>
+  <div class="member-project-summary-grid" id="member-project-analytics-summary"></div>
+  <div class="member-project-analytics-grid">
+   <div class="card"><div class="card-head"><h3>Project Status Distribution</h3></div><div id="member-project-donut"></div></div>
+   <div class="card"><div class="card-head"><h3>Monthly Project Activity</h3></div><div id="member-project-monthly"></div></div>
+  </div>
+  <div class="card"><div class="card-head"><h3>Member Performance</h3></div><div id="member-project-performance"></div></div>
+ </section>`;
+ const styles=document.createElement('style');styles.id='member-projects-style';
+ styles.textContent=`
+ .member-project-controls{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+ .member-project-filter{display:flex;flex-direction:column;gap:6px;min-width:240px;flex:1}.member-project-filter label,.member-project-rows{font-size:12px;color:var(--muted)}
+ .member-project-tabs{display:flex;gap:8px;flex-wrap:wrap}.member-project-tabs button.active{box-shadow:0 0 0 2px rgba(59,130,246,.15)}
+ .member-project-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+ .member-project-stat{background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.member-project-stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.member-project-stat strong{display:block;font-size:25px;margin-top:8px}
+ .member-project-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.member-project-toolbar .search{min-width:220px;flex:1}.member-project-rows{display:flex;align-items:center;gap:7px;white-space:nowrap}.member-project-rows select{width:78px}
+ .member-project-category{margin:12px 0 18px}.member-project-category h3{font-size:14px;margin:0 0 9px;display:flex;align-items:center;gap:8px}.member-project-category .table-wrap{overflow-x:auto}.member-project-category table{min-width:1050px}
+ .member-project-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;flex-wrap:wrap}
+ .member-project-analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+ .member-project-donut-wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 0}.member-project-donut{width:170px;height:170px;border-radius:50%;background:conic-gradient(#3b82f6 0 25%,#16a34a 25% 50%,#d97706 50% 75%,#dc2626 75% 100%);position:relative;flex:none}.member-project-donut:after{content:'';position:absolute;inset:28px;border-radius:50%;background:var(--card,#fff)}.member-project-donut-center{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:700}.member-project-legend{display:grid;gap:9px}.member-project-legend span{display:flex;align-items:center;gap:8px;font-size:12px}.member-project-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+ .member-project-bars{display:grid;gap:12px;padding:10px 0}.member-project-bar-row{display:grid;grid-template-columns:48px 1fr 32px;align-items:center;gap:9px;font-size:12px}.member-project-bar-track{height:12px;background:#edf1f5;border-radius:9px;overflow:hidden}.member-project-bar-fill{height:100%;background:#3b82f6;border-radius:9px}
+ .member-project-performance{width:100%;border-collapse:collapse}.member-project-performance th,.member-project-performance td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+ @media(max-width:850px){.member-project-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.member-project-analytics-grid{grid-template-columns:1fr}}
+ @media(max-width:520px){.member-project-summary-grid{grid-template-columns:1fr 1fr}.member-project-stat strong{font-size:21px}.member-project-toolbar .search{min-width:100%}}
+ `;
+ document.head.appendChild(styles);
+ let selectedFilter='__owner__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
+ const categories=[['ongoing','Ongoing Projects','blue'],['completed','Completed Projects','green'],['delivery','Delivery Projects','amber'],['cancelled','Cancelled Projects','red']];
+ const currentRows=()=>{
+  let base=selectedFilter==='__all__'?rows.slice():selectedFilter==='__owner__'?ownerRows.slice():rows.filter(r=>r.member_id===selectedFilter);
+  if(searchTerm){const q=searchTerm.toLowerCase();base=base.filter(r=>`${r.member_name} ${r.member_id} ${r.project_name} ${r.project_code} ${r.project_status} ${r.delivery_status} ${r.category}`.toLowerCase().includes(q));}
+  return base;
+ };
+ const statCard=(label,value)=>`<div class="member-project-stat"><small>${label}</small><strong>${value}</strong></div>`;
+ const categoryLabel=k=>categories.find(c=>c[0]===k)?.[1]||k;
+ const renderSummary=()=>{
+  const base=currentRows();
+  $('#member-project-summary').innerHTML=categories.map(([key,label])=>statCard(label,base.filter(r=>r.category===key).length)).join('');
+ };
+ const renderTables=()=>{
+  const base=currentRows(),pages=Math.max(1,Math.ceil(base.length/pageSize));currentPage=Math.min(Math.max(1,currentPage),pages);
+  const visible=base.slice((currentPage-1)*pageSize,currentPage*pageSize);
+  $('#member-project-category-tables').innerHTML=categories.map(([key,label,color])=>{
+   const items=visible.filter(r=>r.category===key);
+   if(!items.length)return '';
+   return `<div class="member-project-category"><h3>${label} <span class="pill ${color}">${items.length}</span></h3><div class="table-wrap"><table><thead><tr><th>Member</th><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th></tr></thead><tbody>${items.map(r=>`<tr><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td><strong>${esc(r.project_name)}</strong></td><td>${esc(r.project_code)}</td><td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateDisplay(r.deadline):'—')}</td><td>${esc(r.latest_submission?formatDateTimeDisplay(r.latest_submission):'—')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }).join('')||'<div class="empty">No projects found for this filter.</div>';
+  $('#member-project-page-info').textContent=`Showing ${base.length?(currentPage-1)*pageSize+1:0}–${Math.min(currentPage*pageSize,base.length)} of ${base.length} projects · Page ${currentPage} of ${pages}`;
+  $('#member-project-prev').disabled=currentPage<=1;$('#member-project-next').disabled=currentPage>=pages;
+ };
+ const renderAnalytics=()=>{
+  const base=currentRows(),counts=Object.fromEntries(categories.map(([key])=>[key,base.filter(r=>r.category===key).length]));
+  $('#member-project-analytics-summary').innerHTML=categories.map(([key,label])=>statCard(label,counts[key])).join('');
+  const total=base.length||0,colors={ongoing:'#3b82f6',completed:'#16a34a',delivery:'#d97706',cancelled:'#dc2626'};
+  let cursor=0;const stops=categories.map(([key])=>{const start=cursor;cursor+=total?counts[key]/total*100:0;return `${colors[key]} ${start}% ${cursor}%`;}).join(',');
+  $('#member-project-donut').innerHTML=total?`<div class="member-project-donut-wrap"><div class="member-project-donut" style="background:conic-gradient(${stops})"><div class="member-project-donut-center">${total}<small style="font-size:10px;font-weight:400">Projects</small></div></div><div class="member-project-legend">${categories.map(([key,label])=>`<span><i style="background:${colors[key]}"></i>${label}: <b>${counts[key]}</b></span>`).join('')}</div></div>`:'<div class="empty">No project data for chart.</div>';
+  const months=[];const now=new Date();for(let n=5;n>=0;n--){const d=new Date(now.getFullYear(),now.getMonth()-n,1);months.push({key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleString('en',{month:'short'}),count:0});}
+  base.forEach(r=>{const date=r.latest_submission||r.assigned_date||r.created_at;const key=String(date||'').slice(0,7);const month=months.find(m=>m.key===key);if(month)month.count++;});
+  const max=Math.max(1,...months.map(m=>m.count));
+  $('#member-project-monthly').innerHTML=`<div class="member-project-bars">${months.map(m=>`<div class="member-project-bar-row"><span>${m.label}</span><div class="member-project-bar-track"><div class="member-project-bar-fill" style="width:${m.count/max*100}%"></div></div><b>${m.count}</b></div>`).join('')}</div>`;
+  const memberStats=new Map();base.forEach(r=>{if(!memberStats.has(r.member_id))memberStats.set(r.member_id,{name:r.member_name,id:r.member_id,ongoing:0,completed:0,delivery:0,cancelled:0});memberStats.get(r.member_id)[r.category]++;});
+  const stats=[...memberStats.values()].sort((a,b)=>(b.completed-a.completed)||(b.delivery-a.delivery)||a.name.localeCompare(b.name));
+  $('#member-project-performance').innerHTML=stats.length?`<div class="table-wrap"><table class="member-project-performance"><thead><tr><th>Member</th><th>Ongoing</th><th>Completed</th><th>Delivery</th><th>Cancelled</th><th>Total</th></tr></thead><tbody>${stats.map(m=>`<tr><td>${esc(m.name)}<small class="muted" style="display:block">${esc(m.id)}</small></td><td>${m.ongoing}</td><td>${m.completed}</td><td>${m.delivery}</td><td>${m.cancelled}</td><td><b>${m.ongoing+m.completed+m.delivery+m.cancelled}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No member project records found.</div>';
+ };
+ const refresh=()=>{renderSummary();renderTables();renderAnalytics();};
+ $('#member-project-filter').value='__owner__';
+ $('#member-project-filter').onchange=e=>{selectedFilter=e.target.value;currentPage=1;refresh();};
+ $('#member-project-search').oninput=e=>{searchTerm=e.target.value.trim();currentPage=1;refresh();};
+ $('#member-project-size').onchange=e=>{pageSize=Number(e.target.value)||10;currentPage=1;refresh();};
+ $('#member-project-prev').onclick=()=>{currentPage--;renderTables();};
+ $('#member-project-next').onclick=()=>{currentPage++;renderTables();};
+ document.querySelectorAll('[data-member-project-tab]').forEach(btn=>btn.onclick=()=>{
+  activeTab=btn.dataset.memberProjectTab;
+  document.querySelectorAll('[data-member-project-tab]').forEach(b=>{b.classList.toggle('active',b===btn);b.classList.toggle('primary',b===btn);b.classList.toggle('ghost',b!==btn);});
+  $('#member-project-details-panel').hidden=activeTab!=='details';$('#member-project-analytics-panel').hidden=activeTab!=='analytics';
+  if(activeTab==='analytics')renderAnalytics();
+ });
+ const exportRows=()=>currentRows().map(r=>({
+  'Member Name':r.member_name,'Member ID':r.member_id,'Category':categoryLabel(r.category),
+  'Project Name':r.project_name,'Project Code':r.project_code,'Project Status':r.project_status,
+  'Delivery Status':r.delivery_status,'Assigned Date':r.assigned_date,'Deadline':r.deadline,
+  'Latest Submission':r.latest_submission,'Assigned Payment (BDT)':r.assigned_payment,'Approved Payment (BDT)':r.approved_payment
+ }));
+ $('#member-project-export-excel').onclick=()=>{
+  const data=exportRows();if(!data.length){alert('No project data to export.');return;}
+  const keys=Object.keys(data[0]),csv=[keys,...data.map(row=>keys.map(k=>row[k]??''))].map(line=>line.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='member-projects-export.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ $('#member-project-export-pdf').onclick=()=>{
+  const data=exportRows();if(!data.length){alert('No project data to export.');return;}
+  const keys=Object.keys(data[0]),w=window.open('','_blank');if(!w){alert('Please allow pop-ups to export PDF.');return;}
+  w.document.write(`<!doctype html><html><head><title>Member Projects</title><style>body{font:11px Arial,sans-serif;padding:22px;color:#172033}h1{font-size:20px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #d5dce5;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#eef2f7}@page{size:landscape;margin:12mm}</style></head><body><h1>Member Projects & Analytics</h1><p>Exported ${new Date().toLocaleString()} · ${data.length} records</p><table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${data.map(r=>`<tr>${keys.map(k=>`<td>${esc(r[k]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>`);
+  w.document.close();
+ };
+ refresh();
+}
 async function receipts(){const rows=await query('payments');$('#page-content').innerHTML=`<div class="card"><div class="card-head"><h3>Payment receipts</h3><span>${rows.length} payment records</span></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Receipt no.</th><th>Date</th><th>Member</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.receipt_no||'Not issued')}</td><td>${esc(formatDateDisplay(r.payment_date))}</td><td>${esc(r.member_id)}</td><td>${esc(r.payment_type)}</td><td>${money(r.amount)} ${esc(r.currency)}</td><td>${esc(r.method)}</td><td>${status(r.status)}</td><td><button class="btn ghost" data-receipt-view="${esc(r.payment_id)}">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No payment receipts yet. Record a payment to create its receipt reference.</div>'}</div>`;document.querySelectorAll('[data-receipt-view]').forEach(b=>{b.onclick=()=>{const row=rows.find(r=>String(r.payment_id)===String(b.dataset.receiptView));if(row)openRecordView('Payment Receipt Details',row);};});}
-(async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
+(async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='member_projects')await memberProjects();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
