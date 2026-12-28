@@ -927,7 +927,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <div class="card"><div class="kpi-label">TOTAL DUE</div><div class="kpi-value">${advMoney(totalDue)}</div></div>
      </div>
      ${paymentRows.length?`<div class="table-wrap"><table><thead><tr><th>Worker</th><th>Worker ID</th><th>Distribution</th><th>Assigned Amount</th><th>Paid Amount</th><th>Due Amount</th><th>Action</th></tr></thead><tbody>
-      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${workerDue<=0?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
+      ${paymentRows.map(w=>{const workerDue=Math.max(0,Number((Number(w.assigned_amount||0)-Number(w.paid_amount||0)).toFixed(2)));return `<tr><td>${esc(memberName(w.member_id))}</td><td>${esc(w.member_id)}</td><td>${esc(w.distribution_mode||'—')}</td><td>${advMoney(w.assigned_amount)}</td><td>${advMoney(w.paid_amount)}</td><td>${advMoney(workerDue)}</td><td><button type="button" class="btn ghost" data-worker-history="${esc(w.id)}">View</button> ${Number(w.assigned_amount||0)<=0.005?status('Not Assigned'):workerDue<=0.005?status('Paid'):'<span><button type="button" class="btn primary" data-project-paid="'+esc(w.id)+'">Add Payment</button></span>'}</td></tr>`}).join('')}
      </tbody></table></div>`:'<div class="empty">No worker payment allocations have been recorded for this project yet.</div>'}
     </section>
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
@@ -2914,8 +2914,8 @@ async function records(){
    const card=taskTable.closest('.card');
    const bar=document.createElement('div');
    bar.className='toolbar';
-   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
-   bar.innerHTML='<input class="search" id="task-list-search" placeholder="Search projects…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="task-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="task-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="task-export-excel" type="button">Export Excel</button>';
+   bar.style.cssText='display:flex;flex-flow:row nowrap;gap:10px;align-items:center;margin:12px 0;width:100%;box-sizing:border-box;';
+   bar.innerHTML='<input class="search" id="task-list-search" placeholder="Search projects…" style="min-width:0;flex:1 1 auto;height:38px;box-sizing:border-box"><label class="muted" style="font-size:12px;display:flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap;flex:0 0 auto">Rows <select id="task-list-size" style="height:38px;padding:8px;border:1px solid #d7dee8;border-radius:8px;box-sizing:border-box"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="task-export-pdf" type="button" style="height:38px;white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="task-export-excel" type="button" style="height:38px;white-space:nowrap;flex:0 0 auto">Export Excel</button>';
    taskTable.parentElement.parentElement.insertBefore(bar,taskTable.parentElement);
    const allRows=[...taskTable.querySelectorAll('tbody tr')];
    let filteredRows=allRows.slice(),size=10,pageNo=1;
@@ -3579,8 +3579,8 @@ async function deliveries(){
   if(deliveryTable){
    const host=deliveryTable.closest('.card');
    const bar=document.createElement('div');bar.className='toolbar';
-   bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0';
-   bar.innerHTML='<input class="search" id="delivery-list-search" placeholder="Search deliveries…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px">Rows <select id="delivery-list-size" style="padding:8px;border:1px solid #d7dee8;border-radius:8px"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="delivery-export-pdf" type="button">Export PDF</button><button class="btn ghost" id="delivery-export-excel" type="button">Export Excel</button>';
+   bar.style.cssText='display:flex;flex-flow:row nowrap;gap:10px;align-items:center;margin:12px 0;width:100%;box-sizing:border-box;';
+   bar.innerHTML='<input class="search" id="delivery-list-search" placeholder="Search deliveries…" style="min-width:0;flex:1 1 auto;height:38px;box-sizing:border-box"><label class="muted" style="font-size:12px;display:flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap;flex:0 0 auto">Rows <select id="delivery-list-size" style="height:38px;padding:8px;border:1px solid #d7dee8;border-radius:8px;box-sizing:border-box"><option>10</option><option>50</option><option>100</option></select></label><button class="btn ghost" id="delivery-export-pdf" type="button" style="height:38px;white-space:nowrap;flex:0 0 auto">Export PDF</button><button class="btn ghost" id="delivery-export-excel" type="button" style="height:38px;white-space:nowrap;flex:0 0 auto">Export Excel</button>';
    deliveryTable.parentElement.parentElement.insertBefore(bar,deliveryTable.parentElement);
    const rows=[...deliveryTable.querySelectorAll('tbody tr')];let filtered=rows.slice(),size=10,pageNo=1;
    const footer=document.createElement('div');footer.className='toolbar';footer.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px';
@@ -3907,7 +3907,7 @@ async function memberProjects(){
   const activeTransactions=transactions.filter(t=>!t.is_cancelled);
   const activeTxTotal=activeTransactions.reduce((sum,t)=>sum+Number(t.amount||0),0);
   const legacyPaid=Math.max(0,Number((paid-activeTxTotal).toFixed(2)));
-  return {id:w.id,project_id:w.project_id,project_name:project?.project_name||'Unknown project',project_code:project?.project_code||project?.project_id||'—',project_status:project?.status||'—',project_owner_id:String(project?.owner_member_id||''),member_id:String(w.member_id||''),member_name:member?.full_name||w.member_id||'Unknown member',distribution_mode:w.distribution_mode||'—',object_payment_breakdown:w.object_payment_breakdown,assigned,paid,due,payment_status:due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid',transactions,activeTransactions,legacyPaid};
+  return {id:w.id,project_id:w.project_id,project_name:project?.project_name||'Unknown project',project_code:project?.project_code||project?.project_id||'—',project_status:project?.status||'—',project_owner_id:String(project?.owner_member_id||''),member_id:String(w.member_id||''),member_name:member?.full_name||w.member_id||'Unknown member',distribution_mode:w.distribution_mode||'—',object_payment_breakdown:w.object_payment_breakdown,assigned,paid,due,payment_status:assigned<=0.005?'Not Assigned':due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid',transactions,activeTransactions,legacyPaid};
  });
  const renderPaymentAnalytics=()=>{
   const base=selectedPaymentRows();
