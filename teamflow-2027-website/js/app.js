@@ -20,6 +20,13 @@ function ensureTeamFlowTableLayoutFixes(){
  .assignment-cell-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:8px}
  .assignment-cell-scroll::-webkit-scrollbar-thumb{background:#9aa8b8;border-radius:8px}
  .assignment-cell-scroll strong{display:inline-block;white-space:nowrap;max-width:none}
+ /* Force the Project Name cell to stay on one line and scroll inside its own cell. */
+ .assignment-project-table td.assignment-project-name{overflow:hidden!important;white-space:nowrap!important}
+ .assignment-project-name-scroll{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;scrollbar-width:thin!important;scrollbar-color:#9aa8b8 #edf1f5!important;padding-bottom:5px!important}
+ .assignment-project-name-scroll strong{display:inline-block!important;width:max-content!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;vertical-align:top!important}
+ .assignment-project-name-scroll::-webkit-scrollbar{display:block!important;height:7px!important}
+ .assignment-project-name-scroll::-webkit-scrollbar-track{background:#edf1f5!important;border-radius:8px!important}
+ .assignment-project-name-scroll::-webkit-scrollbar-thumb{background:#9aa8b8!important;border-radius:8px!important}
  /* Deliveries: keep Project and Members in separate, constrained columns. */
  .delivery-project-summary-table{width:100%;min-width:1100px;table-layout:fixed;border-collapse:collapse}
  .delivery-project-summary-table th:nth-child(1),.delivery-project-summary-table td:nth-child(1){width:32%;max-width:32%;overflow:hidden}
@@ -2807,7 +2814,7 @@ async function records(){
      })():profile?.role==='admin'?'<span class="muted">Project not linked</span>':'—';
      const actionCell=profile?.role!=='admin'?'—':first.project_id?`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-assignment-project="${esc(first.project_id)}">View</button><button class="btn ghost" data-edit-assignment-project="${esc(first.project_id)}">Edit</button><button class="btn danger" data-delete-project-assignment="${esc(first.project_id)}">Delete</button></div>`:`<div class="assignment-project-actions assignment-project-actions-full"><button class="btn ghost" data-view-unlinked-assignment="${esc(first.assignment_id)}">View</button><button class="btn ghost" data-edit-unlinked-assignment="${esc(first.assignment_id)}">Edit</button><button class="btn danger" data-delete-unlinked-assignment="${esc(first.assignment_id)}">Delete</button></div>`;
      return `<tr>
-      <td class="assignment-project-name"><div class="assignment-cell-scroll" title="${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}"><strong>${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}</strong></div></td>
+      <td class="assignment-project-name"><div class="assignment-project-name-scroll" title="${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}"><strong>${esc(project?.project_name||(first.project_id?projectName(first.project_id):'Project not linked'))}</strong></div></td>
       <td><div class="assignment-cell-scroll" title="${esc(projectCode)}">${esc(projectCode)}</div></td>
       <td class="assignment-member-list"><div class="assignment-cell-scroll" title="${esc(memberNames.join(', ')||'—')}">${esc(memberNames.join(', ')||'—')}</div></td>
       <td class="assignment-member-ids"><div class="assignment-cell-scroll" title="${esc(memberIds.join(', ')||'—')}">${esc(memberIds.join(', ')||'—')}</div></td>
