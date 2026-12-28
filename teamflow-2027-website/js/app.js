@@ -607,54 +607,15 @@ async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=
  if(!confirm(table==='projects'?'PERMANENTLY DELETE this Project and ALL linked records (assignments, deliveries, tasks, work logs, payments and cancellation audits) from every page? This cannot be undone.':'Are you sure you want to delete this item?'))return;
  try{
    if(table==='projects'){
-     // Permanent project removal: clear every project-linked child record first,
-     // including cancellation/reconciliation and payment history. Keep member profiles intact.
-     const projectRefs=[...new Set([row?.project_id,row?.project_code,row?.id,value].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='').map(String))];
-     if(!projectRefs.length)throw new Error('Project reference could not be resolved. Refresh and try again.');
-     const runDelete=async(tableName,column,values)=>{
-       const list=[...new Set((values||[]).filter(v=>v!==null&&v!==undefined&&String(v)!=='' ).map(String))];
-       if(!list.length)return;
-       const {error}=await supabase.from(tableName).delete().in(column,list);
-       if(error)throw new Error(`${tableName}: ${error.message}`);
-     };
-     const runSelect=async(tableName,columns,column,values)=>{
-       const list=[...new Set((values||[]).filter(v=>v!==null&&v!==undefined&&String(v)!=='' ).map(String))];
-       if(!list.length)return [];
-       const {data,error}=await supabase.from(tableName).select(columns).in(column,list);
-       if(error)throw new Error(`${tableName}: ${error.message}`);
-       return data||[];
-     };
-     // Resolve all dependent IDs before deleting parent rows.
-     const [assignmentRows,workerPaymentRows,cancellationCases]=await Promise.all([
-       runSelect('assignments','assignment_id','project_id',projectRefs),
-       runSelect('project_worker_payments','id','project_id',projectRefs),
-       runSelect('project_cancellation_cases','cancellation_id','project_id',projectRefs)
-     ]);
-     const assignmentIds=assignmentRows.map(x=>x.assignment_id).filter(Boolean);
-     const workerPaymentIds=workerPaymentRows.map(x=>x.id).filter(Boolean);
-     const cancellationIds=cancellationCases.map(x=>x.cancellation_id).filter(Boolean);
-     const cancellationMembers=await runSelect('project_cancellation_members','cancellation_member_id','cancellation_id',cancellationIds);
-     const cancellationMemberIds=cancellationMembers.map(x=>x.cancellation_member_id).filter(Boolean);
-     const deliveryRows=await runSelect('delivery_submissions','submission_id,file_path','assignment_id',assignmentIds);
-     // Remove uploaded delivery objects where possible; database cleanup remains authoritative.
-     const storagePaths=deliveryRows.map(x=>x.file_path).filter(Boolean);
-     if(storagePaths.length){
-       const {error:storageError}=await supabase.storage.from('team-deliveries').remove(storagePaths);
-       if(storageError)console.warn('Project delivery files could not all be removed from storage:',storageError.message);
-     }
-     await runDelete('delivery_submissions','assignment_id',assignmentIds);
-     await runDelete('tasks','project_id',projectRefs);
-     await runDelete('tasks','assignment_id',assignmentIds);
-     await runDelete('work_logs','project_id',projectRefs);
-     await runDelete('work_logs','assignment_id',assignmentIds);
-     await runDelete('project_worker_payment_transactions','worker_payment_id',workerPaymentIds);
-     await runDelete('project_cancellation_transactions','cancellation_member_id',cancellationMemberIds);
-     await runDelete('project_cancellation_members','cancellation_id',cancellationIds);
-     await runDelete('project_cancellation_cases','cancellation_id',cancellationIds);
-     await runDelete('project_member_payment_details','project_id',projectRefs);
-     await runDelete('payments','project_id',projectRefs);
-     await runDelete('project_worker_payments','project_id',projectRefs);
-     await runDelete('assignments','assignment_id',assignmentIds);
+     // One atomic, privileged database operation removes the project and every
+     // known dependent record. This avoids client-side RLS failures/partial deletes.
+     const projectRef=String(row?.project_id||row?.project_code||row?.id||value||'').trim();
+     if(!projectRef)throw new Error('Project reference could not be resolved. Refresh and try again.');
+     const {data:deleteResult,error:deleteError}=await supabase.rpc('delete_project_completely',{
+       p_project_ref:projectRef
+     });
+     if(deleteError)throw new Error(`Project deletion failed: ${deleteError.message}. Run sql/delete-project-completely.sql in Supabase SQL Editor, then try again.`);
+     if(!deleteResult||deleteResult.deleted!==true)throw new Error('The database did not confirm project deletion. No success was reported.');
    }else if(table==='assignments'){
      const {error:subErr}=await supabase.from('delivery_submissions').delete().eq('assignment_id',value);if(subErr)throw subErr;
    }
@@ -4744,46 +4705,3 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  body.teamflow-deliveries-premium #page-content>.grid.kpis>.card{min-height:82px}
 }
 `;document.head.appendChild(s)})();
-
-/* Mobile KPI/dashboard cards: force all card text to true horizontal center */
-(function(){
-  const css = `
-  @media screen and (max-width: 700px){
-    #page-content .grid.kpis,
-    #page-content .stats-grid,
-    #page-content .summary-grid{
-      justify-items:stretch!important;
-    }
-    #page-content .grid.kpis > .card,
-    #page-content .stats-grid > .card,
-    #page-content .summary-grid > .card,
-    #page-content .member-project-stat,
-    #page-content .member-payment-stat{
-      display:flex!important;
-      flex-direction:column!important;
-      align-items:center!important;
-      justify-content:center!important;
-      text-align:center!important;
-    }
-    #page-content .grid.kpis > .card > *,
-    #page-content .stats-grid > .card > *,
-    #page-content .summary-grid > .card > *,
-    #page-content .member-project-stat > *,
-    #page-content .member-payment-stat > *{
-      width:100%!important;
-      text-align:center!important;
-      margin-left:auto!important;
-      margin-right:auto!important;
-    }
-    #page-content .grid.kpis .kpi-label,
-    #page-content .grid.kpis .kpi-value,
-    #page-content .grid.kpis .kpi-foot{
-      display:block!important;
-      text-align:center!important;
-    }
-  }`;
-  const style=document.createElement('style');
-  style.id='teamflow-mobile-dashboard-center-fix';
-  style.textContent=css;
-  document.head.appendChild(style);
-})();
