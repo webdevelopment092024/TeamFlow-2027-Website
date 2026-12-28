@@ -4581,7 +4581,8 @@ async function receipts(){const rows=await query('payments');$('#page-content').
 
 async function personalNotes(){
  const root=$('#page-content');
- let notes=[],editing=null,queryText='';
+ let notes=[],editing=null,queryText='',pageSize=10,currentPage=1;
+ const selectedIds=new Set();
 
  const fmtDate=value=>{
   if(!value)return '';
@@ -4616,6 +4617,7 @@ async function personalNotes(){
   return `
    <article class="pn-note ${pinned?'is-pinned':''}" data-note-id="${id}">
     <div class="pn-note-top">
+     <label class="pn-select-one"><input class="pn-select" type="checkbox" data-id="${id}" ${selectedIds.has(String(note.id))?'checked':''}><span>Select</span></label>
      <span class="pn-category">${category}</span>
      ${pinned?'<span class="pn-pin-label">★ Pinned</span>':''}
     </div>
@@ -4624,6 +4626,7 @@ async function personalNotes(){
     <div class="pn-note-footer">
      <time>${updated}</time>
      <div>
+      <button class="btn primary pn-view" data-id="${id}" type="button">View</button>
       <button class="btn ghost pn-edit" data-id="${id}" type="button">Edit</button>
       <button class="btn danger pn-delete" data-id="${id}" type="button">Delete</button>
      </div>
@@ -4636,7 +4639,13 @@ async function personalNotes(){
   const filtered=notes.filter(note=>
    `${note.title||''} ${note.content||''} ${note.category||''}`.toLowerCase().includes(term)
   );
-  const noteMarkup=filtered.map(renderNote).join('');
+  const pageCount=Math.max(1,Math.ceil(filtered.length/pageSize));
+  currentPage=Math.min(currentPage,pageCount);
+  const start=(currentPage-1)*pageSize;
+  const pageNotes=filtered.slice(start,start+pageSize);
+  const pageIds=pageNotes.map(note=>String(note.id));
+  const allPageSelected=pageIds.length>0&&pageIds.every(id=>selectedIds.has(id));
+  const noteMarkup=pageNotes.map(renderNote).join('');
   const emptyMarkup=`
    <div class="pn-empty">
     <span>✎</span>
@@ -4701,15 +4710,25 @@ async function personalNotes(){
      <input id="pn-search" type="search"
       placeholder="Search notes, category or details..."
       value="${esc(queryText)}">
-     <span class="pn-secure">🔒 Private to your account</span>
+     <div class="pn-toolbar-right">
+      <label class="pn-rows-label">Show <select id="pn-page-size"><option value="10" ${pageSize===10?'selected':''}>10</option><option value="50" ${pageSize===50?'selected':''}>50</option><option value="100" ${pageSize===100?'selected':''}>100</option></select> per page</label>
+      <span class="pn-secure">🔒 Private to your account</span>
+     </div>
     </div>
-    ${filtered.length?`<div class="pn-grid">${noteMarkup}</div>`:emptyMarkup}
+    <div class="pn-bulkbar">
+     <label class="pn-select-all"><input id="pn-select-all" type="checkbox" ${allPageSelected?'checked':''}> Select page</label>
+     <span class="pn-selected-count">${selectedIds.size} selected</span>
+     <button class="btn danger pn-bulk-delete" id="pn-bulk-delete" type="button" ${selectedIds.size?'':'disabled'}>Delete selected (${selectedIds.size})</button>
+    </div>
+    ${filtered.length?`<div class="pn-grid">${noteMarkup}</div>
+     <div class="pn-pagination"><span>Showing ${start+1}–${Math.min(start+pageSize,filtered.length)} of ${filtered.length} notes · Page ${currentPage} of ${pageCount}</span><div><button class="btn ghost" id="pn-prev" type="button" ${currentPage<=1?'disabled':''}>Previous</button><button class="btn ghost" id="pn-next" type="button" ${currentPage>=pageCount?'disabled':''}>Next</button></div></div>`:emptyMarkup}
    </section>`;
 
   $('#pn-form').onsubmit=save;
 
   $('#pn-search').oninput=event=>{
    queryText=event.target.value;
+   currentPage=1;
    const cursor=event.target.selectionStart;
    render();
    const searchInput=$('#pn-search');
@@ -4717,9 +4736,43 @@ async function personalNotes(){
    searchInput.setSelectionRange(cursor,cursor);
   };
 
+  $('#pn-page-size').onchange=event=>{pageSize=Number(event.target.value)||10;currentPage=1;render();};
+  $('#pn-prev')?.addEventListener('click',()=>{currentPage=Math.max(1,currentPage-1);render();});
+  $('#pn-next')?.addEventListener('click',()=>{currentPage+=1;render();});
+  $('#pn-select-all')?.addEventListener('change',event=>{
+   const visible=Array.from(root.querySelectorAll('.pn-select')).map(input=>input.dataset.id);
+   visible.forEach(id=>event.target.checked?selectedIds.add(String(id)):selectedIds.delete(String(id)));
+   render();
+  });
+  root.querySelectorAll('.pn-select').forEach(input=>input.addEventListener('change',()=>{
+   input.checked?selectedIds.add(String(input.dataset.id)):selectedIds.delete(String(input.dataset.id));
+   render();
+  }));
+  $('#pn-bulk-delete')?.addEventListener('click',bulkDeleteNotes);
+
   $('#pn-cancel')?.addEventListener('click',()=>{
    editing=null;
    render();
+  });
+
+  root.querySelectorAll('.pn-view').forEach(button=>{
+   button.onclick=()=>{
+    const note=notes.find(item=>String(item.id)===button.dataset.id);
+    if(!note)return;
+    const overlay=document.createElement('div');
+    overlay.className='pn-modal-backdrop';
+    overlay.innerHTML=`<section class="pn-modal" role="dialog" aria-modal="true" aria-label="Note details">
+     <header><div><span class="pn-category">${esc(note.category||'General')}</span><h3>${esc(note.title||'Untitled note')}</h3><p>Updated ${esc(fmtDate(note.updated_at||note.created_at))}</p></div><button class="btn ghost pn-modal-close" type="button">Close</button></header>
+     <div class="pn-modal-content">${esc(note.content||'No details added yet.').replace(/\r?\n/g,'<br>')}</div>
+     <footer>${note.is_pinned?'<span class="pn-pin-label">★ Pinned</span>':''}<button class="btn primary pn-modal-edit" type="button">Edit note</button></footer>
+    </section>`;
+    document.body.appendChild(overlay);
+    const close=()=>overlay.remove();
+    overlay.querySelector('.pn-modal-close').onclick=close;
+    overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+    overlay.querySelector('.pn-modal-edit').onclick=()=>{close();editing=note;render();$('#pn-editor').scrollIntoView({behavior:'smooth',block:'start'});};
+    document.addEventListener('keydown',function escModal(event){if(event.key==='Escape'){close();document.removeEventListener('keydown',escModal);}});
+   };
   });
 
   root.querySelectorAll('.pn-edit').forEach(button=>{
@@ -4766,6 +4819,16 @@ async function personalNotes(){
   await load();
  };
 
+ const bulkDeleteNotes=async()=>{
+  const ids=[...selectedIds].filter(id=>notes.some(note=>String(note.id)===String(id)));
+  if(!ids.length)return;
+  if(!confirm(`Delete ${ids.length} selected note(s)? This action cannot be undone.`))return;
+  const {error}=await supabase.from('personal_notes').delete().in('id',ids).eq('user_id',session.user.id);
+  if(error){alert(`Could not delete selected notes: ${error.message}`);return;}
+  ids.forEach(id=>selectedIds.delete(String(id)));
+  await load();
+ };
+
  const removeNote=async id=>{
   const note=notes.find(item=>String(item.id)===String(id));
   if(!note)return;
@@ -4783,6 +4846,7 @@ async function personalNotes(){
    return;
   }
 
+  selectedIds.delete(String(id));
   await load();
  };
 
@@ -5043,6 +5107,25 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  #page-content .pn-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;margin-bottom:14px;border:1px solid #e8edf5;border-radius:12px;background:#f8faff}
  #page-content .pn-toolbar input{max-width:440px;margin:0;background:#fff}
  #page-content .pn-secure{color:#7a899b;font-size:10px;white-space:nowrap}
+ #page-content .pn-toolbar-right{display:flex;align-items:center;gap:14px}
+ #page-content .pn-rows-label{display:flex;align-items:center;gap:7px;color:#64748b;font-size:11px;font-weight:700;white-space:nowrap}
+ #page-content .pn-rows-label select{padding:8px 10px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;color:#26364d;font:inherit}
+ #page-content .pn-bulkbar{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 12px;border:1px solid #e7edf6;border-radius:12px;background:#fbfcff}
+ #page-content .pn-select-all,#page-content .pn-select-one{display:inline-flex;align-items:center;gap:7px;color:#52647b;font-size:11px;font-weight:700}
+ #page-content .pn-select-one input,#page-content .pn-select-all input{accent-color:#356fe0;width:15px;height:15px}
+ #page-content .pn-selected-count{margin-right:auto;color:#778499;font-size:11px}
+ #page-content .pn-bulk-delete:disabled{opacity:.45;cursor:not-allowed}
+ #page-content .pn-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:13px;border-top:1px solid #edf1f6;color:#7b8798;font-size:11px}
+ #page-content .pn-pagination>div{display:flex;gap:7px}
+ #page-content .pn-pagination button:disabled{opacity:.4;cursor:not-allowed}
+ #page-content .pn-note-top{justify-content:flex-start;flex-wrap:wrap}
+ body .pn-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,27,47,.58);backdrop-filter:blur(5px)}
+ body .pn-modal{width:min(680px,100%);max-height:min(82vh,760px);overflow:auto;padding:24px;border:1px solid #e2e9f3;border-radius:20px;background:linear-gradient(160deg,#fff,#f9fbff);box-shadow:0 24px 80px rgba(7,18,38,.28)}
+ body .pn-modal header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:17px;border-bottom:1px solid #e9eef5}
+ body .pn-modal h3{margin:11px 0 5px;color:#1b2940;font-size:20px;overflow-wrap:anywhere}
+ body .pn-modal header p{margin:0;color:#8793a4;font-size:11px}
+ body .pn-modal-content{padding:22px 2px;min-height:100px;color:#40516a;font-size:13px;line-height:1.85;overflow-wrap:anywhere;white-space:normal}
+ body .pn-modal footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid #e9eef5}
  #page-content .pn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
  #page-content .pn-note{min-width:0;padding:16px;border:1px solid #e4eaf2;border-radius:14px;background:linear-gradient(150deg,#fff,#fbfcff);box-shadow:0 4px 14px rgba(25,45,80,.035)}
  #page-content .pn-note.is-pinned{border-color:#e8d8a8;background:linear-gradient(145deg,#fffdf6,#fff)}
@@ -5060,7 +5143,7 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  #page-content .pn-empty strong{color:#304057;font-size:13px}
  #page-content .pn-empty p{font-size:11px}
  @media(max-width:1000px){#page-content .pn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @media(max-width:650px){#page-content .pn-hero{align-items:flex-start;padding:18px 15px}#page-content .pn-hero h2{font-size:20px}#page-content .pn-count{flex-direction:column;gap:2px;padding:8px 11px}#page-content .pn-editor,#page-content .pn-list{padding:15px 12px}#page-content .pn-form-grid,#page-content .pn-grid{grid-template-columns:1fr}#page-content .pn-toolbar{align-items:stretch;flex-direction:column}#page-content .pn-toolbar input{max-width:none}#page-content .pn-secure{white-space:normal}}
+ @media(max-width:650px){#page-content .pn-hero{align-items:flex-start;padding:18px 15px}#page-content .pn-hero h2{font-size:20px}#page-content .pn-count{flex-direction:column;gap:2px;padding:8px 11px}#page-content .pn-editor,#page-content .pn-list{padding:15px 12px}#page-content .pn-form-grid,#page-content .pn-grid{grid-template-columns:1fr}#page-content .pn-toolbar{align-items:stretch;flex-direction:column}#page-content .pn-toolbar input{max-width:none}#page-content .pn-toolbar-right{justify-content:space-between;flex-wrap:wrap}#page-content .pn-bulkbar{flex-wrap:wrap}#page-content .pn-pagination{align-items:flex-start;flex-direction:column}body .pn-modal{padding:18px}#page-content .pn-secure{white-space:normal}}
  `;
  document.head.appendChild(s);
 })();
