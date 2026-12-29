@@ -1654,7 +1654,7 @@ button.is-deadline-locked:disabled,
 :root {
   --bg: #edf2f8;
 }
-html, body {
+/* html, body {
   min-height: 100%;
 }
 body {
@@ -1663,7 +1663,14 @@ body {
 }
 .main {
   background: transparent !important;
-}
+} */
+
+/* Premium Silver-Blue page background */
+html,body{min-height:100%;}
+body{background-color:#edf2f8!important;background-image:linear-gradient(135deg,#f7f9fc 0%,#edf2f8 52%,#e5ebf4 100%)!important;background-attachment:fixed!important;}
+.main,.content{background:transparent!important;}
+
+
 
 
 /* FINAL OVERRIDE: premium cool silver-blue workspace canvas */
