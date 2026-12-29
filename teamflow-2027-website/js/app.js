@@ -1,30 +1,4 @@
 
-/* Rootlet Square IT — apply Soft Ice Blue to the sidebar only (Area A). */
-(function applyRootletSidebarBackground(){
-  if (document.getElementById('rootlet-sidebar-ice-blue-background')) return;
-  const style = document.createElement('style');
-  style.id = 'rootlet-sidebar-ice-blue-background';
-  style.textContent = `
-    #sidebar {
-      background-color: #EAF2FF !important;
-      color: #172B4D !important;
-      border-right: 1px solid #D7E3F5;
-    }
-    #sidebar .nav-label,
-    #sidebar .side-bottom {
-      color: #60738F !important;
-    }
-    #sidebar .nav a {
-      color: #263B5B !important;
-    }
-    #sidebar .nav a.active {
-      color: #FFFFFF !important;
-    }
-  `;
-  document.head.appendChild(style);
-})();
-
-
 function ensureTeamFlowTableLayoutFixes(){
  if(document.getElementById('teamflow-table-layout-fixes'))return;
  const style=document.createElement('style');
@@ -6157,4 +6131,44 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
   }
  `;
  document.head.appendChild(style);
+})();
+
+
+/* Rootlet Square IT: change ONLY the left sidebar (Area A) to #EAF2FF. */
+(function rootletSidebarOnlyBackground(){
+  const css = `
+    html body .shell > aside#sidebar.sidebar,
+    html body aside#sidebar.sidebar,
+    html body .sidebar#sidebar {
+      background: #EAF2FF !important;
+      background-color: #EAF2FF !important;
+      color: #172B4D !important;
+    }
+    html body #sidebar .nav-label,
+    html body #sidebar .side-bottom {
+      color: #526783 !important;
+    }
+    html body #sidebar .nav a {
+      color: #263B5B !important;
+      background: transparent;
+    }
+    html body #sidebar .nav a.active {
+      color: #FFFFFF !important;
+      background: #1D4ED8 !important;
+    }
+    html body #sidebar .nav a:hover:not(.active) {
+      color: #123A80 !important;
+      background: #D8E6FF !important;
+    }
+    html body #sidebar .brand {
+      border: 1px solid #C7D8F5;
+    }
+  `;
+  let style = document.getElementById('rootlet-sidebar-only-background-fix');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'rootlet-sidebar-only-background-fix';
+    document.head.appendChild(style);
+  }
+  style.textContent = css;
 })();
