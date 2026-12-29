@@ -50,8 +50,8 @@ function ensureTeamFlowTableLayoutFixes(){
 ensureTeamFlowTableLayoutFixes();
 import {supabase,configured,requireSession,getProfile} from './supabase.js';
 const $=s=>document.querySelector(s);const page=document.body.dataset.page||'dashboard';
-const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['member_projects','Member Projects','▥','member-projects.html'],['payments','Payments','৳','payments.html'],['payment_credits','Payment Credits','↔','payment-credits.html'],['personal_notes','Personal Notes','✎','personal-notes.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
-const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],member_projects:['Member Projects & Analytics','Manage each member’s ongoing, completed, delivery and cancelled projects.'],payments:['Payments','Review all member payment transactions in one place.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],payment_credits:['Payment Credits','Track and transfer paid amounts from cancelled projects to new projects.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],personal_notes:['Personal Notes','Keep your private notes, reminders and quick thoughts in one place.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
+const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['member_projects','Member Projects','▥','member-projects.html'],['payments','Payments','৳','payments.html'],['payment_credits','Payment Credits','↔','payment-credits.html'],['member_financials','Member Financials','◈','member-financials.html'],['personal_notes','Personal Notes','✎','personal-notes.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
+const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],member_projects:['Member Projects & Analytics','Manage each member’s ongoing, completed, delivery and cancelled projects.'],payments:['Payments','Review all member payment transactions in one place.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],payment_credits:['Payment Credits','Track and transfer paid amounts from cancelled projects to new projects.'],member_financials:['Member Financials','Manage member advances, fines and future project deductions.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],personal_notes:['Personal Notes','Keep your private notes, reminders and quick thoughts in one place.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
 let profile,session;
 function money(v){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:0}).format(Number(v||0));}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -648,8 +648,8 @@ function layout(){
  const memberNavKeys=['dashboard','tasks','deliveries','personal_notes'];
  const visibleNav=profile?.role==='admin'?nav:nav.filter(n=>memberNavKeys.includes(n[0])).map(n=>n[0]==='dashboard'?[n[0],'Overview',n[2],n[3]]:n);
  const workspaceNav=visibleNav.filter(n=>['dashboard','projects','tasks','assignments','deliveries'].includes(n[0]));
- const financeNav=visibleNav.filter(n=>['payments','members','member_projects','payment_credits','personal_notes'].includes(n[0]));
- document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY WORKSPACE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&page!=='tasks'&&page!=='member_projects'&&page!=='payment_credits'&&page!=='personal_notes'&&page!=='payments'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;
+ const financeNav=visibleNav.filter(n=>['payments','members','member_projects','payment_credits','member_financials','personal_notes'].includes(n[0]));
+ document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY WORKSPACE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&page!=='tasks'&&page!=='member_projects'&&page!=='payment_credits'&&page!=='member_financials'&&page!=='personal_notes'&&page!=='payments'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;
  $('#menu').onclick=()=>$('#sidebar').classList.toggle('open');
  $('#logout').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};
  $('#close-modal').onclick=$('#cancel-modal').onclick=()=>$('#modal').classList.remove('open');
@@ -1067,8 +1067,9 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       <label style="margin-top:12px">Payment Gateway<select id="paid-update-gateway" name="payment_gateway" required><option value="">Select Payment Gateway…</option><option value="Bkash">Bkash</option><option value="Upay">Upay</option><option value="Nagad">Nagad</option><option value="Rocket">Rocket</option><option value="Bank">Bank</option><option value="Hand Cash">Hand Cash</option></select></label>
       <label id="paid-update-transaction-wrap" style="margin-top:12px;display:none">Transaction ID (Optional)<input id="paid-update-transaction-id" name="transaction_id" type="text" maxlength="160" placeholder="Enter transaction/reference ID"></label>
       <label style="margin-top:12px">Note (Optional)<textarea id="paid-update-notes" name="notes" rows="2" placeholder="Add an optional note"></textarea></label>
-      <small class="muted">Enter only the new installment. It will be added to the previous Paid Amount automatically.</small>
-      <div class="notice" id="paid-update-preview" style="margin-top:12px">Due after this payment: ${advMoney(due)}</div>
+      <small class="muted">Enter the cash amount paid to the member. If automatic deduction is enabled, eligible advance/fine balances will also be settled against the remaining project due.</small>
+      <div class="notice" id="paid-update-financial-preview" style="margin-top:12px">Checking member advance and fine balances…</div>
+      <div class="notice" id="paid-update-preview" style="margin-top:8px">Due after this payment: ${advMoney(due)}</div>
       <p class="form-message" id="paid-update-message"></p>
       <div class="modal-actions"><button type="button" class="btn ghost" data-paid-close>Cancel</button><button type="submit" class="btn primary" id="paid-update-save">Save Installment</button></div>
      </form>
@@ -1089,6 +1090,28 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     gatewayInput.addEventListener('change',refreshTransactionField);
     refreshTransactionField();
     const preview=paymentBackdrop.querySelector('#paid-update-preview');
+    const financialPreview=paymentBackdrop.querySelector('#paid-update-financial-preview');
+    let autoFinancialBalance=0,autoFinancialEnabled=false;
+    const updateInstallmentPreview=()=>{
+     const cashAmount=Number(paidInput.value||0);
+     const dueAfterCash=Math.max(0,due-cashAmount);
+     const autoAmount=autoFinancialEnabled?Math.min(dueAfterCash,autoFinancialBalance):0;
+     financialPreview.textContent=autoFinancialEnabled
+      ?`Automatic deduction estimate: ${advMoney(autoAmount)} · Net project due after cash + deduction: ${advMoney(Math.max(0,dueAfterCash-autoAmount))}`
+      :`Automatic deduction is currently disabled. Remaining project due after cash payment: ${advMoney(dueAfterCash)}`;
+     preview.textContent=`Cash installment: ${advMoney(cashAmount)} · Estimated deduction: ${advMoney(autoAmount)} · Total settled: ${advMoney(cashAmount+autoAmount)}`;
+     preview.className=cashAmount>due||cashAmount<=0?'notice error':'notice';
+    };
+    Promise.all([
+     supabase.from('member_financial_entries').select('entry_type,outstanding_amount,auto_deduct,status').eq('member_id',row.member_id).in('status',['open','partial']),
+     supabase.from('member_financial_settings').select('*').eq('settings_id',true).maybeSingle()
+    ]).then(([entriesResult,settingsResult])=>{
+     if(entriesResult.error||settingsResult.error){financialPreview.textContent='Advance/fine auto-deduction status could not be loaded. Check Member Financials database setup.';return;}
+     const cfg=settingsResult.data||{};
+     autoFinancialEnabled=cfg.auto_deduct_enabled!==false;
+     autoFinancialBalance=(entriesResult.data||[]).filter(x=>x.auto_deduct!==false&&((x.entry_type==='advance'&&cfg.auto_advance!==false)||(x.entry_type==='fine'&&cfg.auto_fine!==false))).reduce((n,x)=>n+Number(x.outstanding_amount||0),0);
+     updateInstallmentPreview();
+    }).catch(()=>{financialPreview.textContent='Advance/fine auto-deduction status could not be loaded.';});
     const msg=paymentBackdrop.querySelector('#paid-update-message');
     const saveButton=paymentBackdrop.querySelector('#paid-update-save');
     const closePaidModal=()=>{if(paymentBackdrop.isConnected)paymentBackdrop.remove();document.removeEventListener('keydown',onPaidModalKey);};
@@ -1096,11 +1119,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     paymentBackdrop.querySelectorAll('[data-paid-close]').forEach(x=>x.onclick=closePaidModal);
     paymentBackdrop.addEventListener('click',e=>{if(e.target===paymentBackdrop)closePaidModal();});
     document.addEventListener('keydown',onPaidModalKey);
-    paidInput.addEventListener('input',()=>{
-     const amount=Number(paidInput.value||0);
-     preview.textContent=`Due after this payment: ${advMoney(due-amount)}`;
-     preview.className=amount>due||amount<=0?'notice error':'notice';
-    });
+    paidInput.addEventListener('input',updateInstallmentPreview);
     paidInput.focus();
     paymentBackdrop.querySelector('#paid-update-form').onsubmit=async e=>{
      e.preventDefault();
@@ -1120,16 +1139,19 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
       return;
      }
      const transactionId=['Bkash','Upay','Nagad','Rocket','Bank'].includes(paymentGateway)?(transactionInput.value.trim()||null):null;
-     const {data,error}=await supabase.rpc('record_project_worker_installment',{
+     const {data,error}=await supabase.rpc('record_project_worker_installment_with_financial_deductions',{
       p_worker_payment_id:row.id,
       p_amount:amount,
       p_payment_date:paymentDate,
       p_payment_gateway:paymentGateway,
       p_transaction_id:transactionId,
-      p_notes:notesInput.value.trim()||null
+      p_notes:notesInput.value.trim()||null,
+      p_auto_deduct:true
      });
      if(error){msg.textContent=error.message;saveButton.disabled=false;saveButton.textContent='Save Installment';return;}
-     row.paid_amount=Number((previous+amount).toFixed(2));
+     const {data:latestAllocation,error:latestAllocationError}=await supabase.from('project_worker_payments').select('*').eq('id',row.id).maybeSingle();
+     if(!latestAllocationError&&latestAllocation)Object.assign(row,latestAllocation);
+     else row.paid_amount=Number((previous+amount).toFixed(2));
      const {data:txRows,error:txError}=await supabase.from('project_worker_payment_transactions').select('*').eq('worker_payment_id',row.id).order('payment_date',{ascending:false}).order('created_at',{ascending:false});
      if(!txError){paymentTransactionsByAllocation.set(String(row.id),txRows||[]);}
      closePaidModal();
@@ -5193,8 +5215,128 @@ async function personalNotes(){
  }
 }
 
+
+async function memberFinancials(){
+ if(profile?.role!=='admin'){location.href='dashboard.html';return;}
+ const root=$('#page-content');
+ let members=[],entries=[],deductions=[],allocations=[],projects=[],settings={auto_deduct_enabled:true,auto_advance:true,auto_fine:true};
+ let memberFilter='all',entryFilter='all',searchText='';
+ const fmt=n=>money(Number(n||0));
+ const dateNow=()=>new Date().toISOString().slice(0,10);
+ const memberMap=()=>new Map(members.map(m=>[String(m.member_id),m]));
+ const projectMap=()=>new Map(projects.flatMap(p=>[p.project_id,p.id,p.project_code].filter(Boolean).map(k=>[String(k),p])));
+ const balanceFor=(memberId,type='all')=>entries.filter(e=>String(e.member_id)===String(memberId)&&e.status!=='void'&&(type==='all'||e.entry_type===type)).reduce((n,e)=>n+Number(e.outstanding_amount||0),0);
+ const totalFor=(type)=>entries.filter(e=>e.status!=='void'&&(type==='all'||e.entry_type===type)).reduce((n,e)=>n+Number(e.outstanding_amount||0),0);
+ const refreshData=async()=>{
+  const [mr,er,dr,ar,pr,sr]=await Promise.all([
+   supabase.from('members').select('member_id,full_name,phone,status').order('full_name').limit(10000),
+   supabase.from('member_financial_entries').select('*').order('entry_date',{ascending:false}).order('created_at',{ascending:false}).limit(30000),
+   supabase.from('member_financial_deductions').select('*').order('created_at',{ascending:false}).limit(50000),
+   supabase.from('project_worker_payments').select('*').limit(30000),
+   supabase.from('projects').select('project_id,id,project_code,project_name,status').limit(10000),
+   supabase.from('member_financial_settings').select('*').eq('settings_id',true).maybeSingle()
+  ]);
+  const err=mr.error||er.error||dr.error||ar.error||pr.error||sr.error;
+  if(err)throw err;
+  members=mr.data||[];entries=er.data||[];deductions=dr.data||[];allocations=ar.data||[];projects=pr.data||[];
+  settings=sr.data||settings;
+ };
+ const injectStyle=()=>{
+  if(document.getElementById('member-financials-premium-style'))return;
+  const st=document.createElement('style');st.id='member-financials-premium-style';st.textContent=`
+   .mf-page{display:grid;gap:16px}.mf-hero{border-radius:18px;padding:22px 24px;background:linear-gradient(115deg,#111e39,#1d4778 70%,#2563a8);color:#fff;box-shadow:0 12px 28px rgba(20,40,80,.15)}
+   .mf-hero h2{margin:6px 0;color:#fff;font-size:22px}.mf-hero p{margin:0;color:#d9e7f8;font-size:13px}.mf-eyebrow{font-size:10px;letter-spacing:1.3px;font-weight:800;color:#bdd6f7;text-transform:uppercase}
+   .mf-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.mf-kpi{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:17px;box-shadow:0 5px 18px rgba(20,40,80,.045);min-width:0}.mf-kpi small{display:block;color:#718096;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}.mf-kpi strong{display:block;font-size:22px;margin-top:8px;color:#172b4d;overflow-wrap:anywhere}.mf-kpi.advance{border-left:4px solid #3b82f6}.mf-kpi.fine{border-left:4px solid #ef4444}.mf-kpi.adjusted{border-left:4px solid #10b981}.mf-kpi.count{border-left:4px solid #8b5cf6}
+   .mf-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mf-toolbar input,.mf-toolbar select,.mf-form input,.mf-form select,.mf-form textarea{border:1px solid #dce3ed;border-radius:10px;padding:10px 12px;background:#fff;color:#24334b;min-height:40px;font:inherit;max-width:100%;box-sizing:border-box}.mf-toolbar input{flex:1;min-width:200px}.mf-table-wrap{width:100%;overflow:auto}.mf-table{width:100%;border-collapse:collapse;min-width:820px}.mf-table th{background:#f6f8fb;color:#738096;font-size:10px;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:12px 11px;white-space:nowrap}.mf-table td{padding:12px 11px;border-top:1px solid #edf0f5;font-size:12px;vertical-align:middle}.mf-pill{display:inline-flex;padding:4px 9px;border-radius:99px;font-size:10px;font-weight:800;background:#eff6ff;color:#1d4ed8}.mf-pill.fine{background:#fff1f2;color:#be123c}.mf-pill.settled{background:#ecfdf5;color:#047857}.mf-pill.void{background:#f1f5f9;color:#64748b}.mf-section{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:17px;box-shadow:0 6px 20px rgba(20,40,80,.04)}.mf-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.mf-section-head h3{margin:0;font-size:15px}.mf-muted{font-size:11px;color:#7b8798}.mf-modal{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:16000;display:grid;place-items:center;padding:16px}.mf-modal-card{width:min(650px,96vw);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 25px 70px rgba(0,0,0,.22)}.mf-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mf-form label{display:grid;gap:6px;font-size:11px;font-weight:700;color:#526176}.mf-form .wide{grid-column:1/-1}.mf-form textarea{min-height:76px;resize:vertical}.mf-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}.mf-settings{display:flex;flex-wrap:wrap;align-items:center;gap:14px}.mf-toggle{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}.mf-toggle input{width:17px;height:17px}
+   @media(max-width:900px){.mf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.mf-kpis{grid-template-columns:1fr 1fr}.mf-kpi{padding:13px}.mf-kpi strong{font-size:18px}.mf-form{grid-template-columns:1fr}.mf-form .wide{grid-column:auto}.mf-hero{padding:18px}.mf-hero h2{font-size:19px}}
+  `;document.head.appendChild(st);
+ };
+ const memberOptions=()=>members.map(m=>`<option value="${esc(m.member_id)}">${esc(m.full_name)} · ${esc(m.member_id)}</option>`).join('');
+ const activeEntries=()=>entries.filter(e=>e.status!=='void');
+ const visibleEntries=()=>activeEntries().filter(e=>(memberFilter==='all'||String(e.member_id)===memberFilter)&&(entryFilter==='all'||e.entry_type===entryFilter)&&(!searchText||`${e.member_id} ${memberMap().get(String(e.member_id))?.full_name||''} ${e.reason||''} ${e.notes||''}`.toLowerCase().includes(searchText)));
+ const exportCsv=()=>{
+  const data=visibleEntries().map(e=>({'Date':e.entry_date,'Member':memberMap().get(String(e.member_id))?.full_name||e.member_id,'Member ID':e.member_id,'Type':e.entry_type,'Reason':e.reason,'Amount':e.amount,'Outstanding':e.outstanding_amount,'Status':e.status,'Notes':e.notes||''}));
+  if(!data.length){alert('No financial entries to export.');return;}
+  const keys=Object.keys(data[0]),csv=[keys,...data.map(r=>keys.map(k=>r[k]??''))].map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='member-financial-ledger.csv';a.click();URL.revokeObjectURL(url);
+ };
+ const openModal=(title,body,onSave)=>{
+  const wrap=document.createElement('div');wrap.className='mf-modal';wrap.innerHTML=`<div class="mf-modal-card" role="dialog" aria-modal="true"><div class="mf-section-head"><h3>${esc(title)}</h3><button class="btn ghost" type="button" data-mf-close>✕</button></div>${body}<div class="mf-modal-actions"><button class="btn ghost" type="button" data-mf-close>Cancel</button><button class="btn primary" type="button" data-mf-save>Save</button></div><p class="form-message" data-mf-message></p></div>`;
+  document.body.appendChild(wrap);const close=()=>wrap.remove();wrap.querySelectorAll('[data-mf-close]').forEach(b=>b.onclick=close);wrap.addEventListener('click',e=>{if(e.target===wrap)close();});
+  wrap.querySelector('[data-mf-save]').onclick=async()=>{const btn=wrap.querySelector('[data-mf-save]'),msg=wrap.querySelector('[data-mf-message]');btn.disabled=true;btn.textContent='Saving…';msg.textContent='';try{await onSave(wrap,msg);close();await refreshData();render();}catch(err){msg.textContent=err.message||String(err);btn.disabled=false;btn.textContent='Save';}};
+ };
+ const addEntry=type=>{
+  const isAdvance=type==='advance';
+  openModal(isAdvance?'Record Member Advance':'Record Member Fine',`<div class="mf-form">
+   <label class="wide">Member<select name="member_id" required><option value="">Select member</option>${memberOptions()}</select></label>
+   <label>Amount (BDT)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+   <label>Date<input name="entry_date" type="date" value="${dateNow()}" required></label>
+   <label class="wide">Reason<input name="reason" required maxlength="180" placeholder="${isAdvance?'e.g. Emergency advance':'e.g. Late delivery fine'}"></label>
+   <label>Payment Method${isAdvance?'<select name="payment_method"><option>Cash</option><option>bKash</option><option>Nagad</option><option>Upay</option><option>Rocket</option><option>Bank</option></select>':'<select name="payment_method"><option value="">Not applicable</option><option>Cash</option><option>bKash</option><option>Nagad</option><option>Upay</option><option>Rocket</option><option>Bank</option></select>'}</label>
+   <label>Transaction Reference<input name="transaction_reference" placeholder="Optional"></label>
+   <label class="wide">Notes<textarea name="notes" placeholder="Additional details..."></textarea></label>
+   <label class="wide mf-toggle"><input name="auto_deduct" type="checkbox" checked> Include in automatic future project deductions</label>
+  </div>`,async modal=>{
+   const f=modal.querySelector('.mf-form'),v=n=>f.elements[n].value;
+   const amount=Number(v('amount'));if(!v('member_id'))throw new Error('Select a member.');if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a valid amount greater than zero.');
+   const {error}=await supabase.from('member_financial_entries').insert({member_id:v('member_id'),entry_type:type,amount,outstanding_amount:amount,entry_date:v('entry_date'),reason:v('reason').trim(),payment_method:v('payment_method')||null,transaction_reference:v('transaction_reference').trim()||null,notes:v('notes').trim()||null,auto_deduct:f.elements.auto_deduct.checked,created_by:session.user.id,status:'open'});
+   if(error)throw error;
+  });
+ };
+ const openManualDeduction=()=>{
+  const memberOpts=memberOptions();
+  const allocationOpts=memberId=>allocations.filter(a=>String(a.member_id)===String(memberId)&&Number(a.assigned_amount||0)>Number(a.paid_amount||0)).map(a=>{const p=projectMap().get(String(a.project_id));return `<option value="${esc(a.id)}">${esc(p?.project_name||a.project_id)} · Due ${fmt(Number(a.assigned_amount||0)-Number(a.paid_amount||0))}</option>`;}).join('');
+  openModal('Manually Deduct Advance / Fine',`<div class="mf-form">
+   <label class="wide">Member<select name="member_id" required><option value="">Select member</option>${memberOpts}</select></label>
+   <label class="wide">Target Project Allocation<select name="worker_payment_id" required><option value="">Select member first</option></select></label>
+   <label>Deduction Type<select name="entry_type"><option value="all">Advance + Fine (oldest first)</option><option value="advance">Advance only</option><option value="fine">Fine only</option></select></label>
+   <label>Amount to Deduct (BDT)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+   <label class="wide">Notes<textarea name="notes" placeholder="Reason for manual adjustment"></textarea></label>
+   <div class="wide mf-muted" data-mf-available>Select a member to see available balance.</div>
+  </div>`,async modal=>{
+   const f=modal.querySelector('.mf-form'),v=n=>f.elements[n].value,amount=Number(v('amount'));
+   if(!v('member_id')||!v('worker_payment_id'))throw new Error('Select member and target project allocation.');
+   if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a valid deduction amount.');
+   const {error}=await supabase.rpc('apply_member_financial_deduction',{p_worker_payment_id:v('worker_payment_id'),p_amount:amount,p_entry_type:v('entry_type'),p_notes:v('notes').trim()||null});
+   if(error)throw error;
+  });
+  const modal=document.querySelector('.mf-modal'),f=modal.querySelector('.mf-form'),member=f.elements.member_id,alloc=f.elements.worker_payment_id,available=modal.querySelector('[data-mf-available]');
+  const update=()=>{alloc.innerHTML='<option value="">Select allocation</option>'+allocationOpts(member.value);available.textContent=`Available advance: ${fmt(balanceFor(member.value,'advance'))} · Fine: ${fmt(balanceFor(member.value,'fine'))} · Combined: ${fmt(balanceFor(member.value))}`;};
+  member.onchange=update;
+ };
+ const render=()=>{
+  const advance=totalFor('advance'),fine=totalFor('fine'),deducted=deductions.reduce((n,d)=>n+Number(d.amount||0),0),count=activeEntries().length;
+  const mem=memberMap(),projectsBy=projectMap();
+  root.innerHTML=`<div class="mf-page">
+   <section class="mf-hero"><div class="mf-eyebrow">Finance & Admin · Member Ledger</div><h2>Member Advance & Fine Management</h2><p>Record member advances and fines, track outstanding balances and recover them through future project payments.</p></section>
+   <div class="mf-kpis"><div class="mf-kpi advance"><small>Outstanding Advances</small><strong>${fmt(advance)}</strong></div><div class="mf-kpi fine"><small>Outstanding Fines</small><strong>${fmt(fine)}</strong></div><div class="mf-kpi adjusted"><small>Total Adjusted</small><strong>${fmt(deducted)}</strong></div><div class="mf-kpi count"><small>Open Ledger Entries</small><strong>${count}</strong></div></div>
+   <section class="mf-section"><div class="mf-section-head"><div><h3>Deduction Settings</h3><div class="mf-muted">Automatic deductions run when a new project installment is recorded. Manual deductions remain available to Admin.</div></div><span class="mf-pill ${settings.auto_deduct_enabled?'settled':''}">${settings.auto_deduct_enabled?'Automatic ON':'Automatic OFF'}</span></div>
+    <div class="mf-settings"><label class="mf-toggle"><input id="mf-auto-enabled" type="checkbox" ${settings.auto_deduct_enabled?'checked':''}> Enable automatic deduction</label><label class="mf-toggle"><input id="mf-auto-advance" type="checkbox" ${settings.auto_advance?'checked':''}> Deduct advances</label><label class="mf-toggle"><input id="mf-auto-fine" type="checkbox" ${settings.auto_fine?'checked':''}> Deduct fines</label><span class="mf-muted">Priority: Advance first, then Fine</span></div>
+   </section>
+   <section class="mf-section"><div class="mf-section-head"><div><h3>Member Financial Ledger</h3><div class="mf-muted">All advances, fines, outstanding balances and adjustment history.</div></div><div class="mf-toolbar"><button class="btn primary" id="mf-add-advance">＋ Add Advance</button><button class="btn ghost" id="mf-add-fine">＋ Add Fine</button><button class="btn ghost" id="mf-manual-deduct">⇣ Manual Deduction</button></div></div>
+    <div class="mf-toolbar" style="margin-bottom:12px"><select id="mf-member-filter"><option value="all">All Members</option>${memberOptions()}</select><select id="mf-type-filter"><option value="all">All Types</option><option value="advance">Advance</option><option value="fine">Fine</option></select><input id="mf-search" placeholder="Search member, reason or notes..." value="${esc(searchText)}"><button class="btn ghost" id="mf-export">Export CSV</button></div>
+    <div class="mf-table-wrap"><table class="mf-table"><thead><tr><th>Date</th><th>Member</th><th>Type</th><th>Reason</th><th>Original</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${visibleEntries().map(e=>{const m=mem.get(String(e.member_id));return `<tr><td>${esc(formatDateDisplay(e.entry_date))}</td><td><strong>${esc(m?.full_name||e.member_id)}</strong><div class="mf-muted">${esc(e.member_id)}</div></td><td><span class="mf-pill ${e.entry_type==='fine'?'fine':''}">${e.entry_type==='fine'?'Fine':'Advance'}</span></td><td>${esc(e.reason||'—')}<div class="mf-muted">${esc(e.notes||'')}</div></td><td>${fmt(e.amount)}</td><td><strong>${fmt(e.outstanding_amount)}</strong></td><td><span class="mf-pill ${Number(e.outstanding_amount)<=0?'settled':''}">${Number(e.outstanding_amount)<=0?'Settled':esc(e.status||'Open')}</span></td></tr>`;}).join('')||'<tr><td colspan="7" style="text-align:center;padding:28px;color:#8792a2">No member financial entries found.</td></tr>'}</tbody></table></div>
+   </section>
+   <section class="mf-section"><div class="mf-section-head"><div><h3>Deduction History</h3><div class="mf-muted">Amounts recovered from project payments, with project and member references.</div></div><span class="mf-pill">${deductions.length} records</span></div>
+    <div class="mf-table-wrap"><table class="mf-table"><thead><tr><th>Date</th><th>Member</th><th>Project</th><th>Type</th><th>Mode</th><th>Amount</th><th>Notes</th></tr></thead><tbody>${deductions.map(d=>{const m=mem.get(String(d.member_id)),p=projectsBy.get(String(d.project_id));return `<tr><td>${esc(formatDateTimeDisplay(d.created_at))}</td><td>${esc(m?.full_name||d.member_id)}<div class="mf-muted">${esc(d.member_id)}</div></td><td>${esc(p?.project_name||d.project_id||'—')}<div class="mf-muted">${esc(p?.project_code||'')}</div></td><td><span class="mf-pill ${d.entry_type==='fine'?'fine':''}">${esc(d.entry_type)}</span></td><td>${esc(d.deduction_mode||'—')}</td><td><strong>${fmt(d.amount)}</strong></td><td>${esc(d.notes||'—')}</td></tr>`;}).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:#8792a2">No deductions recorded yet.</td></tr>'}</tbody></table></div>
+   </section>
+  </div>`;
+  $('#mf-add-advance').onclick=()=>addEntry('advance');$('#mf-add-fine').onclick=()=>addEntry('fine');$('#mf-manual-deduct').onclick=openManualDeduction;$('#mf-export').onclick=exportCsv;
+  $('#mf-member-filter').value=memberFilter;$('#mf-member-filter').onchange=e=>{memberFilter=e.target.value;render();};
+  $('#mf-type-filter').value=entryFilter;$('#mf-type-filter').onchange=e=>{entryFilter=e.target.value;render();};
+  $('#mf-search').oninput=e=>{searchText=e.target.value;const pos=e.target.selectionStart;render();const el=$('#mf-search');el.focus();el.setSelectionRange(pos,pos);};
+  ['mf-auto-enabled','mf-auto-advance','mf-auto-fine'].forEach(id=>$('#'+id).onchange=async()=>{
+   const next={settings_id:true,auto_deduct_enabled:$('#mf-auto-enabled').checked,auto_advance:$('#mf-auto-advance').checked,auto_fine:$('#mf-auto-fine').checked,updated_by:session.user.id,updated_at:new Date().toISOString()};
+   const {error}=await supabase.from('member_financial_settings').upsert(next,{onConflict:'settings_id'});if(error){alert(error.message);return;}settings=next;render();
+  });
+ };
+ injectStyle();
+ try{await refreshData();render();}catch(error){root.innerHTML=`<div class="notice error"><strong>Member Financials setup required.</strong><br>${esc(error.message)}<br><br>Run <code>sql/member-advance-fine-ledger-upgrade.sql</code> in Supabase SQL Editor, then refresh this page.</div>`;}
+}
+
+
 ensureTeamFlowTableLayoutFixes();
-(async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries','personal_notes'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='member_projects')await memberProjects();else if(page==='payment_credits')await paymentCredits();else if(page==='personal_notes')await personalNotes();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
+(async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries','personal_notes'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();$('#side-name').textContent=profile.full_name||session.user.email;$('#side-role').textContent=profile.role;$('#user-name').textContent=profile.full_name||session.user.email;$('#avatar').textContent=(profile.full_name||'U').slice(0,1).toUpperCase();try{if(page==='dashboard')await dashboard();else if(page==='reports')await reports();else if(page==='settings')await settings();else if(page==='import')await importPage();else if(page==='receipts')await receipts();else if(page==='member_projects')await memberProjects();else if(page==='payment_credits')await paymentCredits();else if(page==='member_financials')await memberFinancials();else if(page==='personal_notes')await personalNotes();else if(page==='deliveries')await deliveries();else if(page==='project_payments')await projectMemberPayments();else if(page==='projects')await advancedProjects();else if(configs[page])await records();else $('#page-content').innerHTML='<div class="card empty">This section is coming soon.</div>';}catch(e){$('#page-content').innerHTML=`<div class="notice">Could not load data: ${esc(e.message)}. Check that the database tables and access policies are installed.</div>`;}})();
 
 ;(()=>{if(document.getElementById('teamflow-projects-premium-style'))return;const s=document.createElement('style');s.id='teamflow-projects-premium-style';s.textContent=`
 /* TeamFlow Projects page — premium visual refresh */
