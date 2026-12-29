@@ -5597,6 +5597,26 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-cell-scroll{
  max-width:100%;scrollbar-color:#aab8ca #edf1f6;scrollbar-width:thin
 }
+/* Fix project register action column: reserve space and prevent button overlap */
+#page-content:has(#adv-project-toolbar) .adv-project-register-table thead th:last-child,
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{
+ width:196px;min-width:196px;max-width:196px;padding:12px 10px!important;
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack{
+ display:grid!important;grid-template-columns:repeat(2,minmax(82px,1fr));gap:6px;
+ width:100%;min-width:176px;max-width:176px;align-items:stretch;
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack>.btn{
+ display:flex!important;align-items:center;justify-content:center;width:100%;min-width:0;
+ min-height:31px;height:auto;padding:6px 7px!important;margin:0!important;
+ white-space:normal;overflow-wrap:anywhere;line-height:1.25;text-align:center;font-size:10px;
+}
+#page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{vertical-align:top;padding-top:14px!important}
+@media(max-width:700px){
+ #page-content:has(#adv-project-toolbar) .adv-project-register-table thead th:last-child,
+ #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{width:188px;min-width:188px;max-width:188px}
+ #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack{min-width:168px;max-width:168px;grid-template-columns:repeat(2,minmax(78px,1fr))}
+}
 #page-content:has(#adv-project-toolbar) #adv-project-count{
  padding:5px 9px;border:1px solid #e4eaf3;border-radius:999px;background:#f7f9fc;color:#64748b;font-size:10px;font-weight:700
 }
