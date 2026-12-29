@@ -5411,12 +5411,12 @@ async function memberFinancials(){
    </section>
   </div>`;
   $('#mf-dashboard-member').value=dashboardMember;
-  $('#mf-dashboard-member').onchange=e=>{dashboardMember=e.target.value;render();};
+  $('#mf-dashboard-member').onchange=e=>{dashboardMember=e.target.value;memberFilter=e.target.value;render();};
   $('#mf-add-advance').onclick=()=>addEntry('advance');$('#mf-add-fine').onclick=()=>addEntry('fine');$('#mf-manual-deduct').onclick=openManualDeduction;$('#mf-export').onclick=exportCsv;
   root.querySelectorAll('[data-mf-edit]').forEach(btn=>btn.onclick=()=>editEntry(btn.dataset.mfEdit));
   root.querySelectorAll('[data-mf-delete]').forEach(btn=>btn.onclick=()=>voidEntry(btn.dataset.mfDelete));
 
-  $('#mf-member-filter').value=memberFilter;$('#mf-member-filter').onchange=e=>{memberFilter=e.target.value;render();};
+  $('#mf-member-filter').value=memberFilter;$('#mf-member-filter').onchange=e=>{memberFilter=e.target.value;dashboardMember=e.target.value;render();};
   $('#mf-type-filter').value=entryFilter;$('#mf-type-filter').onchange=e=>{entryFilter=e.target.value;render();};
   $('#mf-search').oninput=e=>{searchText=e.target.value;const pos=e.target.selectionStart;render();const el=$('#mf-search');el.focus();el.setSelectionRange(pos,pos);};
   ['mf-auto-enabled','mf-auto-advance','mf-auto-fine'].forEach(id=>$('#'+id).onchange=async()=>{
