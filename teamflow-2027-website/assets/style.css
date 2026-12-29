@@ -1651,25 +1651,22 @@ button.is-deadline-locked:disabled,
 
 
 
-/* Premium Silver-Blue page background */
-html,body{min-height:100%;}
-body{background-color:#edf2f8!important;background-image:linear-gradient(135deg,#f7f9fc 0%,#edf2f8 52%,#e5ebf4 100%)!important;background-attachment:fixed!important;}
-.main,.content{background:transparent!important;}
-
-
-
-
-/* FINAL OVERRIDE: premium cool silver-blue workspace canvas */
+/* FINAL OVERRIDE: Luxury Sage Green workspace background */
 :root {
-  --bg: #edf2f8 !important;
+  --bg: #e1e9e6 !important;
 }
+
+/* Apply the same premium background across every website page. */
 html,
 body,
 body[data-page] {
-  background: linear-gradient(135deg, #f7f9fc 0%, #edf2f8 52%, #e5ebf4 100%) !important;
-  background-color: #edf2f8 !important;
+  min-height: 100%;
+  background-color: #e1e9e6 !important;
+  background-image: linear-gradient(135deg, #f4f8f5 0%, #e1e9e6 52%, #c9dad1 100%) !important;
   background-attachment: fixed !important;
 }
+
+/* Keep the existing layout and white cards unchanged. */
 .shell,
 .main,
 .content,
