@@ -6132,3 +6132,75 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  `;
  document.head.appendChild(style);
 })();
+
+
+/* Rootlet Square IT: change ONLY the left sidebar (Area A) to #EAF2FF. */
+(function rootletSidebarOnlyBackground(){
+  const css = `
+    html body .shell > aside#sidebar.sidebar,
+    html body aside#sidebar.sidebar,
+    html body .sidebar#sidebar {
+      background: #EAF2FF !important;
+      background-color: #EAF2FF !important;
+      color: #172B4D !important;
+    }
+    html body #sidebar .nav-label,
+    html body #sidebar .side-bottom {
+      color: #526783 !important;
+    }
+    html body #sidebar .nav a {
+      color: #263B5B !important;
+      background: transparent;
+    }
+    html body #sidebar .nav a.active {
+      color: #FFFFFF !important;
+      background: #1D4ED8 !important;
+    }
+    html body #sidebar .nav a:hover:not(.active) {
+      color: #123A80 !important;
+      background: #D8E6FF !important;
+    }
+    html body #sidebar .brand {
+      border: 1px solid #C7D8F5;
+    }
+  `;
+  let style = document.getElementById('rootlet-sidebar-only-background-fix');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'rootlet-sidebar-only-background-fix';
+    document.head.appendChild(style);
+  }
+  style.textContent = css;
+})();
+
+
+/* Rootlet Square IT — browser title and favicon */
+(function setRootletBrowserBranding(){
+  const apply = () => {
+    document.title = 'Rootlet Square IT';
+    const iconHref = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAEIElEQVR42u2bz27cVBSHv3OuPdP8QWlLBRQEIqii3SDEAoFYdIXEhlcAHgCxYIvEggWIDRKoG1TBA7CDBQJ2sClC6iMgpQIRmgIRUknIZOx7WFxPMmE8xnYn2DNjS9bMxJad+91zf/d3zrXFzIwl3pQl3zoAyw4gmnbAGyyKOoiAypRjyy6CExFgFoht7aTc+iVFYpnbSBABG8Ljjzg2H9SjthUCSD1EDj755oD3rt2F8wqpADJ/BBywa7z1xjrvvrpy1LZSGtCPBV1T4lUlSZlLAJGD4QD6cQ0RNAPvJdvncwh4Ae+LxbxgGpzTsO98QAegA9ABmIUVrmw62miEmDQ+pwbAt9AtegPzYKcPQIjFUPGYGYgF/ibZ92Z+R6J4TYhITweAZJSdMz5/e51LF4OV1hGAY1vVzG8BnxoPnAvNdHpKESDAlUdjnnio3Zqapwcz04C/Dw1vISK0TYqYZYDTxHBmAHSs6NAqANL5gA5AB6AD0AHoAHQATjsZqpWs+P8niVKd7k0aBaDafAhGTfW8KnxxY8C3Nw+IVyGxUIQVC+bNJEtpjn4bJoaYICY5x/PO92iivPLSKk9vRrk2vRkAFnr+65spH396APe7UMMepbSj5E6yxM4ATUPrvGTSJSePj58PQAo9D78JvTNRAOBBXYuGwH0rnuicI96ISNKsJeKL6jtj6W6OeJhkH4FI7CKGiWelJ20VQSHxgngfVp9qJVE29S+CkaTg2zoLnIhhkXLnZ70cIsVPNN2ySCnLUhsHYFKjx61geJSJkdZEABXj3v51uk5cSyreodEIMBkVUJfUCpukYXpb2lzANOzLCkDQGiK4QMmQ1Hz4qLDoKuGBiLKXbnYWkDRYVlz5UWOQHlrxLBkJUU+QaY6xPdOgVhuFBit9ZfMxYXI1KMBRhZ0/En7fSYg2+jjRQgjNAjAt7QOcQrJvPPWk8v0HGyHEZbLzBbizO+T9z/a5/hUc/GWFJrN5H1BRNkUSVA3nApTxPco+L16I+ej1DW58uMbVF+AwaWkEHPuAChqAhpFdlD5kS3TPXIr47tpZtncDAOfaOAQq+gDJ0p1CiyvgZFR4ER4+L1PPX2gfoMpRtCyUD6icarVVBI99QJWZcLYR03A9QBv/F5pPhir2qFl4DGdB0uGKGmBGHIHT8A7DLBZVpgIQyRYuSu717p6izpe6vgDRGWHrJ/jyh/3C1Z6ZZIODoeH3PIO+HOuU5dSZTDh09XpjMBD8Hgx69p9aOHpl4dc7KS+/uceLVwe889o6z12OUSlZU82fiU7ORSOHdet2ytZ2ikRj7c4DkNXhnr0csdaXnBQlfxyLwI/bnp9vp0hcPn0VCXf8867nwlnh+Stx7uNvtQEs2zaz1+bq9MK9vpon3IP+dBHQCiPUAegANL39A2nmmS7WX9APAAAAAElFTkSuQmCC';
+    let icon = document.querySelector('link[rel~="icon"]');
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
+    }
+    icon.type = 'image/png';
+    icon.href = iconHref;
+    icon.sizes = '64x64';
+    let shortcut = document.querySelector('link[rel="shortcut icon"]');
+    if (!shortcut) {
+      shortcut = document.createElement('link');
+      shortcut.rel = 'shortcut icon';
+      shortcut.href = iconHref;
+      document.head.appendChild(shortcut);
+    } else {
+      shortcut.href = iconHref;
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply, { once: true });
+  } else {
+    apply();
+  }
+})();
