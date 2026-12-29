@@ -5597,27 +5597,27 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-cell-scroll{
  max-width:100%;scrollbar-color:#aab8ca #edf1f6;scrollbar-width:thin
 }
-/* Premium project actions: clean single-column buttons with consistent spacing */
+/* Compact premium project actions: keep the register narrow while allowing long labels to wrap */
 #page-content:has(#adv-project-toolbar) .adv-project-register-table thead th:last-child,
 #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{
- width:190px;min-width:190px;max-width:190px;padding:14px 12px!important;
+ width:138px;min-width:138px;max-width:138px;padding:12px 8px!important;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack{
  display:flex!important;flex-direction:column;align-items:stretch;justify-content:center;
- gap:7px;width:100%;min-width:164px;max-width:164px;margin:0 auto;
+ gap:6px;width:100%;min-width:0;max-width:116px;margin:0 auto;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack>.btn{
  display:flex!important;align-items:center;justify-content:center;width:100%;min-width:0;
- min-height:34px;height:34px;padding:7px 10px!important;margin:0!important;
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15;text-align:center;
- font-size:11px;font-weight:650;border-radius:9px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+ min-height:32px;height:auto;padding:7px 6px!important;margin:0!important;
+ white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2;text-align:center;
+ font-size:10px;font-weight:650;border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.04);
 }
 #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{vertical-align:middle}
 #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack>.btn:hover{transform:translateY(-1px)}
 @media(max-width:700px){
  #page-content:has(#adv-project-toolbar) .adv-project-register-table thead th:last-child,
- #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{width:180px;min-width:180px;max-width:180px}
- #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack{min-width:156px;max-width:156px}
+ #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{width:132px;min-width:132px;max-width:132px}
+ #page-content:has(#adv-project-toolbar) .adv-project-register-table .adv-project-action-stack{max-width:112px}
 }
 #page-content:has(#adv-project-toolbar) #adv-project-count{
  padding:5px 9px;border:1px solid #e4eaf3;border-radius:999px;background:#f7f9fc;color:#64748b;font-size:10px;font-weight:700
