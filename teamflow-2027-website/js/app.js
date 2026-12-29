@@ -705,15 +705,24 @@ async function advancedProjects(){
   const allocations=projectAllocations(p),assignedRows=projectAssignments(p);
   const memberIds=[...new Set([...assignedRows.map(a=>a.member_id),...allocations.map(w=>w.member_id)].filter(Boolean).map(String))];
   if(!memberIds.length)return 'Unpaid';
-  const byMember=new Map(allocations.map(w=>[String(w.member_id),w]));
-  const hasAnyPayment=allocations.some(w=>Number(w.paid_amount||0)>0);
-  if(!hasAnyPayment)return 'Unpaid';
-  const everyonePaid=memberIds.every(id=>{
-   const row=byMember.get(id);
-   return !!row&&Number(row.paid_amount||0)+0.005>=Number(row.assigned_amount||0);
+  // Aggregate all allocation rows per member. A zero-value/unassigned row must
+  // never be treated as a completed payment merely because 0 paid >= 0 assigned.
+  const byMember=new Map();
+  allocations.forEach(w=>{
+   const id=String(w.member_id||'');if(!id)return;
+   const current=byMember.get(id)||{assigned:0,paid:0};
+   current.assigned+=Number(w.assigned_amount||0);
+   current.paid+=Number(w.paid_amount||0);
+   byMember.set(id,current);
   });
-  if(everyonePaid)return 'Paid';
-  return 'Partial Paid';
+  const hasAnyPayment=[...byMember.values()].some(v=>v.paid>0.005);
+  const everyoneFullyAssignedAndPaid=memberIds.every(id=>{
+   const row=byMember.get(id);
+   return !!row&&row.assigned>0.005&&row.paid+0.005>=row.assigned;
+  });
+  if(everyoneFullyAssignedAndPaid)return 'Paid';
+  if(hasAnyPayment)return 'Partial Paid';
+  return 'Unpaid';
  };
  const paymentWeatherPriority={'Partial Paid':0,'Unpaid':1,'Paid':2};
   const dateYear=value=>{const raw=String(value||'').trim();if(raw.includes('/')){const p=raw.split('/');if(p.length===3&&p[2].length===4)return Number(p[2]);}const y=Number(raw.slice(0,4));return Number.isFinite(y)&&y>=1900&&y<=9999?y:new Date().getFullYear();};
@@ -2712,7 +2721,7 @@ function openTemporaryMemberDetailsEditor(member,onSaved){
  });
 }
 async function records(){
- const cfg=configs[page];let rows=await query(cfg.table);
+ const cfg=configs[page];let rows=page==='payments'?[]:await query(cfg.table);
 
  if(page==='members'){
    const memberStatusOrder={active:0,inactive:1,'on leave':2};
@@ -2725,12 +2734,14 @@ async function records(){
  }
  let projects=[],members=[],assignments=[],assignmentLatestSubmissions=new Map();
  if(page==='payments'){
-  const [memberResult,projectResult]=await Promise.all([
+  const [memberResult,projectResult,transactionResult]=await Promise.all([
    supabase.from('members').select('member_id,full_name,role').order('full_name',{ascending:true}).limit(10000),
-   supabase.from('projects').select('project_id,project_code,id,project_name').limit(10000)
+   supabase.from('projects').select('project_id,project_code,id,project_name').limit(10000),
+   (()=>{let q=supabase.from('project_worker_payment_transactions').select('*').order('payment_date',{ascending:false}).order('created_at',{ascending:false}).limit(50000);if(profile?.role!=='admin')q=q.eq('member_id',profile.member_id);return q;})()
   ]);
   if(memberResult.error)throw memberResult.error;
   if(projectResult.error)throw projectResult.error;
+  if(transactionResult.error)throw transactionResult.error;
   let paymentMembers=memberResult.data||[];
   if(profile?.role!=='admin')paymentMembers=paymentMembers.filter(m=>String(m.member_id)===String(profile.member_id));
   members=paymentMembers;
@@ -2738,10 +2749,22 @@ async function records(){
   const memberMap=new Map(paymentMembers.map(m=>[String(m.member_id),m]));
   const projectMap=new Map();
   projects.forEach(p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v).trim()).forEach(v=>projectMap.set(String(v),p)));
-  rows=rows.map(r=>{
-   const member=memberMap.get(String(r.member_id||''));
-   const project=projectMap.get(String(r.project_id||''));
-   return {...r,_member_name:member?.full_name||r.member_id||'Unknown member',_project_name:project?.project_name||r.project_id||'—',_project_code:project?.project_code||''};
+  rows=(transactionResult.data||[]).map(tx=>{
+   const member=memberMap.get(String(tx.member_id||''));
+   const project=projectMap.get(String(tx.project_id||''));
+   const cancelled=tx.is_cancelled===true||String(tx.is_cancelled).toLowerCase()==='true';
+   return {
+    ...tx,
+    payment_id:tx.id,
+    payment_type:'Worker Payment',
+    currency:'BDT',
+    method:tx.payment_gateway||tx.payment_method||'—',
+    transaction_reference:tx.transaction_id||tx.transaction_reference||'—',
+    status:cancelled?'Cancelled':'Paid',
+    _member_name:member?.full_name||tx.member_id||'Unknown member',
+    _project_name:project?.project_name||tx.project_id||'—',
+    _project_code:project?.project_code||''
+   };
   }).sort((a,b)=>(Date.parse(b.payment_date||b.created_at||'')||0)-(Date.parse(a.payment_date||a.created_at||'')||0));
  }
  let workLogProjectBoard={members:[],projects:[]};
