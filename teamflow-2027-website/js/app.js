@@ -5986,3 +5986,74 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  `;
  document.head.appendChild(s);
 })();
+
+
+/* Action-column hover polish only — preserves layout, labels and click handlers. */
+(()=>{
+ if(document.getElementById('teamflow-action-hover-polish'))return;
+ const style=document.createElement('style');
+ style.id='teamflow-action-hover-polish';
+ style.textContent=`
+  /* Table Action buttons: refined color, lift and focus feedback. */
+  #page-content .table-wrap table tbody td:last-child button,
+  #page-content .table-wrap table tbody td:last-child a.btn,
+  #page-content .adv-project-register-table tbody td:last-child .adv-project-actions-trigger{
+   transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+   -webkit-tap-highlight-color:transparent;
+  }
+  #page-content .table-wrap table tbody td:last-child button:hover,
+  #page-content .table-wrap table tbody td:last-child a.btn:hover{
+   transform:translateY(-2px);
+   background:linear-gradient(135deg,#eaf2ff 0%,#dbeafe 100%);
+   border-color:#93b4ef;
+   color:#1d4ed8;
+   box-shadow:0 7px 16px rgba(37,99,235,.16),inset 0 1px 0 rgba(255,255,255,.85);
+  }
+  #page-content .table-wrap table tbody td:last-child button.btn.primary:hover,
+  #page-content .table-wrap table tbody td:last-child a.btn.primary:hover{
+   background:linear-gradient(135deg,#4f8df8 0%,#2458d3 100%);
+   border-color:#2458d3;color:#fff;
+   box-shadow:0 8px 18px rgba(37,99,235,.28),inset 0 1px 0 rgba(255,255,255,.2);
+  }
+  #page-content .table-wrap table tbody td:last-child button.btn.danger:hover,
+  #page-content .table-wrap table tbody td:last-child button.danger:hover,
+  #page-content .table-wrap table tbody td:last-child a.btn.danger:hover{
+   background:linear-gradient(135deg,#fff0f2 0%,#ffe0e5 100%);
+   border-color:#f2a8b5;color:#be123c;
+   box-shadow:0 7px 16px rgba(225,29,72,.14);
+  }
+  #page-content .table-wrap table tbody td:last-child button:active,
+  #page-content .table-wrap table tbody td:last-child a.btn:active{
+   transform:translateY(0) scale(.98);box-shadow:0 2px 6px rgba(15,23,42,.10);
+  }
+  #page-content .table-wrap table tbody td:last-child button:focus-visible,
+  #page-content .table-wrap table tbody td:last-child a.btn:focus-visible{
+   outline:3px solid rgba(59,130,246,.24);outline-offset:2px;
+  }
+  /* Dark Premium project menu: each action gets a subtle semantic hover tint. */
+  .adv-project-actions-popover .adv-project-menu-item:not(.warning):not(.danger):hover{
+   background:linear-gradient(100deg,rgba(59,130,246,.22),rgba(96,165,250,.10));
+   border-color:rgba(96,165,250,.24);color:#dbeafe;
+   box-shadow:inset 3px 0 0 #60a5fa;
+  }
+  .adv-project-actions-popover .adv-project-menu-item.warning:hover{
+   background:linear-gradient(100deg,rgba(245,158,11,.20),rgba(245,158,11,.08));
+   border-color:rgba(251,191,36,.22);color:#fde68a;
+   box-shadow:inset 3px 0 0 #fbbf24;
+  }
+  .adv-project-actions-popover .adv-project-menu-item.danger:hover{
+   background:linear-gradient(100deg,rgba(244,63,94,.20),rgba(244,63,94,.08));
+   border-color:rgba(251,113,133,.22);color:#fecdd3;
+   box-shadow:inset 3px 0 0 #fb7185;
+  }
+  .adv-project-actions-popover .adv-project-menu-item:hover span{
+   transform:scale(1.06);transition:transform .18s ease,background .18s ease,color .18s ease;
+  }
+  @media(prefers-reduced-motion:reduce){
+   #page-content .table-wrap table tbody td:last-child button,
+   #page-content .table-wrap table tbody td:last-child a.btn,
+   .adv-project-actions-popover .adv-project-menu-item{transition:none!important}
+  }
+ `;
+ document.head.appendChild(style);
+})();
