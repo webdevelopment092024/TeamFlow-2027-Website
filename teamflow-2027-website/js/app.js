@@ -5277,9 +5277,9 @@ async function memberFinancials(){
    <label class="wide">Notes<textarea name="notes" placeholder="Additional details..."></textarea></label>
    <label class="wide mf-toggle"><input name="auto_deduct" type="checkbox" checked> Include in automatic future project deductions</label>
   </div>`,async modal=>{
-   const f=modal.querySelector('.mf-form'),v=n=>f.elements[n].value;
+   const f=modal.querySelector('.mf-form'),v=n=>{const el=f?.querySelector(`[name="${n}"]`);return el?.value??'';};
    const amount=Number(v('amount'));if(!v('member_id'))throw new Error('Select a member.');if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a valid amount greater than zero.');
-   const {error}=await supabase.from('member_financial_entries').insert({member_id:v('member_id'),entry_type:type,amount,outstanding_amount:amount,entry_date:v('entry_date'),reason:v('reason').trim(),payment_method:v('payment_method')||null,transaction_reference:v('transaction_reference').trim()||null,notes:v('notes').trim()||null,auto_deduct:f.elements.auto_deduct.checked,created_by:session.user.id,status:'open'});
+   const {error}=await supabase.from('member_financial_entries').insert({member_id:v('member_id'),entry_type:type,amount,outstanding_amount:amount,entry_date:v('entry_date'),reason:v('reason').trim(),payment_method:v('payment_method')||null,transaction_reference:v('transaction_reference').trim()||null,notes:v('notes').trim()||null,auto_deduct:!!f.querySelector('[name="auto_deduct"]')?.checked,created_by:session.user.id,status:'open'});
    if(error)throw error;
   });
  };
@@ -5294,13 +5294,13 @@ async function memberFinancials(){
    <label class="wide">Notes<textarea name="notes" placeholder="Reason for manual adjustment"></textarea></label>
    <div class="wide mf-muted" data-mf-available>Select a member to see available balance.</div>
   </div>`,async modal=>{
-   const f=modal.querySelector('.mf-form'),v=n=>f.elements[n].value,amount=Number(v('amount'));
+   const f=modal.querySelector('.mf-form'),v=n=>{const el=f?.querySelector(`[name="${n}"]`);return el?.value??'';},amount=Number(v('amount'));
    if(!v('member_id')||!v('worker_payment_id'))throw new Error('Select member and target project allocation.');
    if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a valid deduction amount.');
    const {error}=await supabase.rpc('apply_member_financial_deduction',{p_worker_payment_id:v('worker_payment_id'),p_amount:amount,p_entry_type:v('entry_type'),p_notes:v('notes').trim()||null});
    if(error)throw error;
   });
-  const modal=document.querySelector('.mf-modal'),f=modal.querySelector('.mf-form'),member=f.elements.member_id,alloc=f.elements.worker_payment_id,available=modal.querySelector('[data-mf-available]');
+  const modal=document.querySelector('.mf-modal'),f=modal.querySelector('.mf-form'),member=f.querySelector('[name="member_id"]'),alloc=f.querySelector('[name="worker_payment_id"]'),available=modal.querySelector('[data-mf-available]');
   const update=()=>{alloc.innerHTML='<option value="">Select allocation</option>'+allocationOpts(member.value);available.textContent=`Available advance: ${fmt(balanceFor(member.value,'advance'))} · Fine: ${fmt(balanceFor(member.value,'fine'))} · Combined: ${fmt(balanceFor(member.value))}`;};
   member.onchange=update;
  };
