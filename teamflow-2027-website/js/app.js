@@ -5610,7 +5610,7 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-actions-trigger:hover{background:#eef4ff;border-color:#cbd9f4;color:#2457a6}
 /* Always-visible compact Soft Color Premium action buttons */
 #page-content:has(#adv-project-toolbar) .adv-project-action-cell{
- width:144px;min-width:144px;max-width:144px;padding:9px 6px!important;vertical-align:middle;
+ width:176px;min-width:176px;max-width:176px;padding:9px 6px!important;vertical-align:middle;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-grid{
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;
@@ -5618,8 +5618,11 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-action-btn{
  min-width:0;width:100%;min-height:52px;padding:7px 3px;border:1px solid transparent;border-radius:9px;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
- font:650 10px/1.2 inherit;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;
+ font:650 10px/1.2 inherit;text-align:center;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;
  cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
+}
+#page-content:has(#adv-project-toolbar) .adv-project-action-btn span{
+ white-space:nowrap;word-break:keep-all;overflow-wrap:normal;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-btn>span:first-child{
  font-size:14px;line-height:1;
@@ -5637,7 +5640,7 @@ ensureTeamFlowTableLayoutFixes();
 }
 @media(max-width:700px){
  #page-content:has(#adv-project-toolbar) .adv-project-action-cell{
-  width:136px;min-width:136px;max-width:136px;
+  width:168px;min-width:168px;max-width:168px;
  }
  #page-content:has(#adv-project-toolbar) .adv-project-action-btn{font-size:9px;min-height:48px}
 }
