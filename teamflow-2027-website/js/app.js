@@ -235,7 +235,7 @@ async function openRecordView(title,row,extra={}){
      field('This Transaction',amount(txAmount)),field('Distribution Mode',text(allocation?.distribution_mode)),field('Allocation Status',allocation?status(assigned<=0?'Unassigned':due<=0?'Paid':totalPaid>0?'Partial Paid':'Unpaid'):unavailable)
     ].join(''))}
     ${section('05','Payment Notes & Reference','Additional information entered when the payment was recorded.',[
-     field('Payment Notes',has(record.notes)?`<div class="payment-detail-note">${esc(record.notes)}</div>`:unavailable,{wide:true}),field('Currency','BDT'),field('Payment Type','Worker Payment'),field('Payment Status',status(cancelled?'Cancelled':'Paid'))
+     field('Payment Notes',has(record.notes)?`<div class="payment-detail-note">${esc(record.notes)}</div>`:unavailable,{wide:true}),field('Currency','BDT'),field('Payment Type','Member Payment'),field('Payment Status',status(cancelled?'Cancelled':'Paid'))
     ].join(''))}
     ${cancelled?section('06','Cancellation Information','Audit information for this cancelled transaction.',[
      field('Cancelled At',date(record.cancelled_at||record.cancellation_date,true)),field('Cancelled By',text(record.cancelled_by)),field('Cancellation Reason',has(record.cancellation_reason)?`<div class="payment-detail-note">${esc(record.cancellation_reason)}</div>`:unavailable,{wide:true})
@@ -2860,7 +2860,7 @@ async function records(){
    return {
     ...tx,
     payment_id:tx.id,
-    payment_type:'Worker Payment',
+    payment_type:'Member Payment',
     currency:'BDT',
     method:tx.payment_gateway||tx.payment_method||'—',
     transaction_reference:tx.transaction_id||tx.transaction_reference||'—',
