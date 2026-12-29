@@ -1,15 +1,24 @@
 
-/* Rootlet Square IT — Soft Ice Blue workspace background */
-(function applyRootletWorkspaceBackground(){
-  if (document.getElementById('rootlet-soft-ice-blue-background')) return;
+/* Rootlet Square IT — apply Soft Ice Blue to the sidebar only (Area A). */
+(function applyRootletSidebarBackground(){
+  if (document.getElementById('rootlet-sidebar-ice-blue-background')) return;
   const style = document.createElement('style');
-  style.id = 'rootlet-soft-ice-blue-background';
+  style.id = 'rootlet-sidebar-ice-blue-background';
   style.textContent = `
-    html, body, body .shell, body .main, body .content, body .topbar {
+    #sidebar {
       background-color: #EAF2FF !important;
+      color: #172B4D !important;
+      border-right: 1px solid #D7E3F5;
     }
-    body #page-content {
-      background-color: transparent !important;
+    #sidebar .nav-label,
+    #sidebar .side-bottom {
+      color: #60738F !important;
+    }
+    #sidebar .nav a {
+      color: #263B5B !important;
+    }
+    #sidebar .nav a.active {
+      color: #FFFFFF !important;
     }
   `;
   document.head.appendChild(style);
