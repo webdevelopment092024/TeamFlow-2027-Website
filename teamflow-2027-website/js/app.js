@@ -51,7 +51,7 @@ ensureTeamFlowTableLayoutFixes();
 import {supabase,configured,requireSession,getProfile} from './supabase.js';
 const $=s=>document.querySelector(s);const page=document.body.dataset.page||'dashboard';
 const nav=[['dashboard','Dashboard','▦','dashboard.html'],['projects','Projects','▣','projects.html'],['tasks','Task Board','☷','tasks.html'],['assignments','Assignments','↗','assignments.html'],['deliveries','Deliveries','⇧','deliveries.html'],['members','Team Members','♙','members.html'],['member_projects','Member Projects','▥','member-projects.html'],['payments','Payments','৳','payments.html'],['payment_credits','Payment Credits','↔','payment-credits.html'],['personal_notes','Personal Notes','✎','personal-notes.html'],['clients','Clients','▤','clients.html'],['reports','Reports','▥','reports.html'],['receipts','Receipts','▤','receipts.html'],['import','Import Data','⇧','import.html'],['settings','Settings','⚙','settings.html']];
-const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],member_projects:['Member Projects & Analytics','Manage each member’s ongoing, completed, delivery and cancelled projects.'],payments:['Payments','Track task payments, salaries and receipts.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],payment_credits:['Payment Credits','Track and transfer paid amounts from cancelled projects to new projects.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],personal_notes:['Personal Notes','Keep your private notes, reminders and quick thoughts in one place.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
+const titles={deliveries:['Team Deliveries','Submit work and review individual member deliveries.'],dashboard:['Business Overview','Monitor projects, team performance and cash flow.'],projects:['Projects','Manage every client project from one place.'],tasks:['Task Board','Assign work, track progress and manage deadlines.'],assignments:['Assignments','Connect projects with responsible team members.'],members:['Team Members','Manage team profiles and member access.'],member_projects:['Member Projects & Analytics','Manage each member’s ongoing, completed, delivery and cancelled projects.'],payments:['Payments','Review all member payment transactions in one place.'],project_payments:['Project Member Payments','Manage project-wise assigned member payments and withdrawals.'],payment_credits:['Payment Credits','Track and transfer paid amounts from cancelled projects to new projects.'],clients:['Clients','Manage client relationships and follow-ups.'],reports:['Reports & Analytics','Review business performance and financial trends.'],settings:['Settings','Configure your workspace and account.'],personal_notes:['Personal Notes','Keep your private notes, reminders and quick thoughts in one place.'],import:['Import Legacy Data','Bring your original workbook records into the live database.'],receipts:['Payment Receipts','Review recorded payments and receipt references.']};
 let profile,session;
 function money(v){return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT',maximumFractionDigits:0}).format(Number(v||0));}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -567,7 +567,7 @@ function layout(){
  const visibleNav=profile?.role==='admin'?nav:nav.filter(n=>memberNavKeys.includes(n[0])).map(n=>n[0]==='dashboard'?[n[0],'Overview',n[2],n[3]]:n);
  const workspaceNav=visibleNav.filter(n=>['dashboard','projects','tasks','assignments','deliveries'].includes(n[0]));
  const financeNav=visibleNav.filter(n=>['payments','members','member_projects','payment_credits','personal_notes'].includes(n[0]));
- document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY WORKSPACE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&page!=='tasks'&&page!=='member_projects'&&page!=='payment_credits'&&page!=='personal_notes'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;
+ document.body.innerHTML=`<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand"><div class="brand-mark">TF</div><div><strong>TEAMFLOW 2027</strong><small>${profile?.role==='admin'?'Business workspace':'Team member workspace'}</small></div></div><div><div class="nav-label">WORKSPACE</div><nav class="nav">${workspaceNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>${financeNav.length?`<div><div class="nav-label">${profile?.role==='admin'?'FINANCE & ADMIN':'MY WORKSPACE'}</div><nav class="nav">${financeNav.map(n=>`<a class="${page===n[0]?'active':''}" href="${n[3]}"><span class="ico">${n[2]}</span>${n[1]}</a>`).join('')}</nav></div>`:''}<div class="side-bottom">Signed in as <b id="side-name">Loading…</b><br><span id="side-role">—</span></div></aside><main class="main"><header class="topbar"><div class="top-right"><button class="btn ghost mobile-menu" id="menu">☰</button><span class="crumb">Workspace / ${title}</span></div><div class="top-right"><span id="user-name" class="muted" style="font-size:12px">Loading…</span><div class="avatar" id="avatar">U</div><button class="btn ghost" id="logout">Sign out</button></div></header><section class="content"><div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div>${page!=='dashboard'&&page!=='deliveries'&&page!=='tasks'&&page!=='member_projects'&&page!=='payment_credits'&&page!=='personal_notes'&&page!=='payments'&&profile?.role==='admin'?'<button class="btn primary" id="add-record">＋ Add new</button>':''}</div><div id="page-content"><div class="card empty">Loading workspace…</div></div></section></main></div><div class="modal-backdrop" id="modal"><div class="modal"><div class="modal-head"><h2 id="modal-title">Add record</h2><button class="btn ghost" id="close-modal">✕</button></div><form id="record-form"><div id="form-fields" class="form-grid"></div><p id="form-message" class="form-message"></p><div class="modal-actions"><button type="button" class="btn ghost" id="cancel-modal">Cancel</button><button class="btn primary" type="submit">Save record</button></div></form></div></div>`;
  $('#menu').onclick=()=>$('#sidebar').classList.toggle('open');
  $('#logout').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};
  $('#close-modal').onclick=$('#cancel-modal').onclick=()=>$('#modal').classList.remove('open');
@@ -575,7 +575,7 @@ function layout(){
 const configs={projects:{table:'projects',title:'Project',fields:[['project_name','Project name','text',true],['project_code','Project code'],['source_platform','Project From','select',true,['Fiverr','Upwork','Freelancer.com','PeoplePerHour','Out Of Marketplace']],['category','Category'],['client_name','Client'],['owner_member_id','Project owner','select',false,[]],['status','Status','select',true,['Planned','Ongoing','On Hold','Completed','Cancelled']],['start_date','Start date','date'],['end_date','End date','date'],['price_usd','Project price (USD)','number'],['price_bdt','Project value (BDT)','number'],['notes','Notes','textarea']]},members:{table:'members',title:'Team member',fields:[['member_id','Member ID','text',true],['full_name','Full name','text',true],['education','Educational Qualification'],['role','Role / occupation'],['district','District'],['phone','Phone'],['whatsapp_number','WhatsApp Number'],['email','Email','email'],['facebook_link','FB ID Link','url'],['bkash_number','bKash number'],['nagad_number','Nagad number'],['upay_number','Upay Number'],['nid_birth_certificate_number','NID / Birth Certificate Number'],['work_timeframe','Work Timeframe'],['available_hours','Available hours per day','number'],['document_link','Document Link','url'],['join_date','Join Date','date'],['status','Member status','select',true,['Active','Inactive','On Leave']],['notes','Notes','textarea']]},tasks:{table:'tasks',title:'Task',fields:[['project_id','Project ID','text',true],['title','Task / deliverable','text',true],['owner_member_id','Owner member ID'],['priority','Priority','select',true,['Critical','High','Normal','Low']],['status','Status','select',true,['Not Started','In Progress','Blocked','Review','Done']],['start_date','Start date','date'],['due_date','Due date','date'],['estimated_hours','Estimated hours','number'],['progress','Progress %','number'],['blocker','Blocker / dependency','textarea']]},assignments:{table:'assignments',title:'Project team member',fields:[['project_id','Project','select',true,[]],['member_id','Team member','select',true,[]],['assigned_date','Assigned date','date'],['delivery_deadline_at','Delivery deadline (date & time)','datetime-local'],['status','Assignment status','select',true,['Assigned','In Progress','Submitted','Approved','Rejected']],['delivery_status','Individual delivery','select',true,['Pending','Delivered','Approved','Rejected']],['notes','Assignment notes','textarea']]},work_logs:{table:'work_logs',title:'Work entry',fields:[['assignment_id','Assignment ID'],['project_id','Project ID'],['member_id','Member ID','text',true],['work_date','Work date','date',true],['category','Work category'],['description','Task / description','textarea',true],['quantity','Quantity','number'],['unit','Unit'],['quality_score','Quality score (1–5)','number'],['approval_status','Approval status','select',true,['Pending','Approved','Rejected']],['rate_bdt','Rate (BDT)','number'],['calculated_pay','Calculated pay (BDT)','number']]},payments:{table:'payments',title:'Payment',fields:[['member_id','Member ID','text',true],['project_id','Project ID'],['payment_date','Payment date','date',true],['payment_type','Payment type','select',true,['Task Payment','Monthly Salary','Bonus','Manager']],['amount','Amount','number',true],['currency','Currency','select',true,['BDT','USD']],['method','Payment method','select',true,['Bank Transfer','bKash','Nagad','Cash']],['transaction_reference','Transaction reference'],['status','Payment status','select',true,['Pending','Paid','Partially Paid','Cancelled']],['notes','Notes','textarea']]},clients:{table:'clients',title:'Client',fields:[['client_name','Client / company name','text',true],['contact_person','Contact person'],['email','Email','email'],['phone','Phone'],['country','Country'],['platform','Platform'],['website','Website','url'],['billing_currency','Billing currency','select',true,['USD','BDT','EUR','GBP']],['payment_terms','Payment terms'],['status','Client status','select',true,['Active','Inactive','Lead']],['notes','Notes','textarea']]}};
 const columns={projects:['project_name','project_code','source_platform','status','price_usd'],members:['member_id','full_name','role','phone','email','status'],tasks:['title','project_id','owner_member_id','priority','status','due_date','progress'],assignments:['project_id','member_id','assigned_date','due_date','agreed_payment','status'],work_logs:['work_date','member_id','project_id','description','quantity','approval_status','calculated_pay'],payments:['payment_date','member_id','project_id','payment_type','amount','method','status'],clients:['client_name','contact_person','email','platform','status']};
 const labels={project_name:'Project',project_code:'Code',source_platform:'Platform',status:'Status',price_usd:'Price (USD)',member_id:'Member ID',full_name:'Name',education:'Educational Qualification',role:'Role / Occupation',phone:'Phone',whatsapp_number:'WhatsApp Number',email:'Email',facebook_link:'FB ID Link',bkash_number:'bKash Number',nagad_number:'Nagad Number',upay_number:'Upay Number',nid_birth_certificate_number:'NID / Birth Certificate Number',work_timeframe:'Work Timeframe',available_hours:'Available Hours per Day',document_link:'Document Link',join_date:'Join Date',notes:'Notes',photo_link:'Image',title:'Task',project_id:'Project ID',owner_member_id:'Owner',priority:'Priority',due_date:'Due date',progress:'Progress',assigned_date:'Assigned',agreed_payment:'Agreed pay',work_date:'Date',description:'Description',quantity:'Qty',approval_status:'Approval',calculated_pay:'Pay (BDT)',payment_date:'Date',payment_type:'Type',amount:'Amount',method:'Method',client_name:'Client',contact_person:'Contact',platform:'Platform'};
-async function query(table){let q=supabase.from(table).select('*').order('created_at',{ascending:false}).limit(300);if(profile.role!=='admin'){if(table==='members')q=q.eq('auth_user_id',session.user.id);else if(table==='tasks')q=q.eq('owner_member_id',profile.member_id);else if(['assignments','work_logs','payments'].includes(table))q=q.eq('member_id',profile.member_id);else if(table==='projects'){}else q=q.limit(0);}const {data,error}=await q;if(error)throw error;return data||[];}
+async function query(table){let q=supabase.from(table).select('*').order('created_at',{ascending:false}).limit(table==='payments'?10000:300);if(profile.role!=='admin'){if(table==='members')q=q.eq('auth_user_id',session.user.id);else if(table==='tasks')q=q.eq('owner_member_id',profile.member_id);else if(['assignments','work_logs','payments'].includes(table))q=q.eq('member_id',profile.member_id);else if(table==='projects'){}else q=q.limit(0);}const {data,error}=await q;if(error)throw error;return data||[];}
 function recordKey(table){return ({projects:'id',members:'member_id',tasks:'task_id',assignments:'assignment_id',work_logs:'work_entry_id',payments:'payment_id',clients:'client_id'})[table];}
 function deleteCell(table,row){const key=recordKey(table),value=row?.[key],view=`<button class="btn ghost" data-view-record="${esc(table)}" data-view-id="${esc(value??'')}" data-view-key="${esc(key)}">View</button>`;if(profile?.role!=='admin')return `<td>${view}</td>`;return `<td>${view} <button class="btn ghost" data-edit-record="${esc(table)}" data-edit-id="${esc(value??'')}">Edit</button> <button class="btn danger" data-delete-record="${esc(table)}" data-delete-id="${esc(value??'')}" data-delete-key="${esc(key)}">Delete</button></td>`;}
 function renderTable(rows,keys,table=page){if(!rows.length)return '<div class="empty">No records yet. Use Add new to create your first record.</div>';return `<div class="table-wrap"><table><thead><tr>${keys.map(k=>`<th>${labels[k]||k.replaceAll('_',' ')}</th>`).join('')}<th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr>${keys.map(k=>`<td>${k==='status'||k==='approval_status'?status(r[k]):esc(formatFieldValue(k,r[k]??'—'))}</td>`).join('')}${deleteCell(table,r)}</tr>`).join('')}</tbody></table></div>`;}
@@ -705,24 +705,15 @@ async function advancedProjects(){
   const allocations=projectAllocations(p),assignedRows=projectAssignments(p);
   const memberIds=[...new Set([...assignedRows.map(a=>a.member_id),...allocations.map(w=>w.member_id)].filter(Boolean).map(String))];
   if(!memberIds.length)return 'Unpaid';
-  // Aggregate all allocation rows per member. A zero-value/unassigned row must
-  // never be treated as a completed payment merely because 0 paid >= 0 assigned.
-  const byMember=new Map();
-  allocations.forEach(w=>{
-   const id=String(w.member_id||'');if(!id)return;
-   const current=byMember.get(id)||{assigned:0,paid:0};
-   current.assigned+=Number(w.assigned_amount||0);
-   current.paid+=Number(w.paid_amount||0);
-   byMember.set(id,current);
-  });
-  const hasAnyPayment=[...byMember.values()].some(v=>v.paid>0.005);
-  const everyoneFullyAssignedAndPaid=memberIds.every(id=>{
+  const byMember=new Map(allocations.map(w=>[String(w.member_id),w]));
+  const hasAnyPayment=allocations.some(w=>Number(w.paid_amount||0)>0);
+  if(!hasAnyPayment)return 'Unpaid';
+  const everyonePaid=memberIds.every(id=>{
    const row=byMember.get(id);
-   return !!row&&row.assigned>0.005&&row.paid+0.005>=row.assigned;
+   return !!row&&Number(row.paid_amount||0)+0.005>=Number(row.assigned_amount||0);
   });
-  if(everyoneFullyAssignedAndPaid)return 'Paid';
-  if(hasAnyPayment)return 'Partial Paid';
-  return 'Unpaid';
+  if(everyonePaid)return 'Paid';
+  return 'Partial Paid';
  };
  const paymentWeatherPriority={'Partial Paid':0,'Unpaid':1,'Paid':2};
   const dateYear=value=>{const raw=String(value||'').trim();if(raw.includes('/')){const p=raw.split('/');if(p.length===3&&p[2].length===4)return Number(p[2]);}const y=Number(raw.slice(0,4));return Number.isFinite(y)&&y>=1900&&y<=9999?y:new Date().getFullYear();};
@@ -2722,6 +2713,7 @@ function openTemporaryMemberDetailsEditor(member,onSaved){
 }
 async function records(){
  const cfg=configs[page];let rows=await query(cfg.table);
+
  if(page==='members'){
    const memberStatusOrder={active:0,inactive:1,'on leave':2};
    const isTemporaryMember=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase().startsWith('temporary member (');
@@ -2732,6 +2724,26 @@ async function records(){
    );
  }
  let projects=[],members=[],assignments=[],assignmentLatestSubmissions=new Map();
+ if(page==='payments'){
+  const [memberResult,projectResult]=await Promise.all([
+   supabase.from('members').select('member_id,full_name,role').order('full_name',{ascending:true}).limit(10000),
+   supabase.from('projects').select('project_id,project_code,id,project_name').limit(10000)
+  ]);
+  if(memberResult.error)throw memberResult.error;
+  if(projectResult.error)throw projectResult.error;
+  let paymentMembers=memberResult.data||[];
+  if(profile?.role!=='admin')paymentMembers=paymentMembers.filter(m=>String(m.member_id)===String(profile.member_id));
+  members=paymentMembers;
+  projects=projectResult.data||[];
+  const memberMap=new Map(paymentMembers.map(m=>[String(m.member_id),m]));
+  const projectMap=new Map();
+  projects.forEach(p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v).trim()).forEach(v=>projectMap.set(String(v),p)));
+  rows=rows.map(r=>{
+   const member=memberMap.get(String(r.member_id||''));
+   const project=projectMap.get(String(r.project_id||''));
+   return {...r,_member_name:member?.full_name||r.member_id||'Unknown member',_project_name:project?.project_name||r.project_id||'—',_project_code:project?.project_code||''};
+  }).sort((a,b)=>(Date.parse(b.payment_date||b.created_at||'')||0)-(Date.parse(a.payment_date||a.created_at||'')||0));
+ }
  let workLogProjectBoard={members:[],projects:[]};
  if(page==='work_logs'){
    const [projectResult,memberResult,assignmentResult,submissionResult]=await Promise.all([
@@ -2965,9 +2977,51 @@ async function records(){
    </table></div>`;
   };
   const memberTable=arr=>arr.length?`<div class="table-wrap"><table><thead><tr><th>Member ID</th><th>Name</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th>Overview</th><th>Action</th></tr></thead><tbody>${arr.map(m=>`<tr><td>${esc(m.member_id)}</td><td>${esc(m.full_name)}</td><td>${esc(m.role||'—')}</td><td>${esc(m.phone||'—')}</td><td>${esc(m.email||'—')}</td><td>${status(m.status)}</td><td><button class="btn primary" data-member-overview="${esc(m.member_id)}">View Overview</button></td>${deleteCell('members',m)}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">No team members yet.</div>';
- const render=arr=>page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
- const lowerRecordsCard=page==='tasks'?'':`<div class="card"><div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="search" id="search" placeholder="Search ${esc(cfg.title||page)}…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">Rows <select id="page-size" class="input" style="width:auto;min-width:76px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" type="button" id="export-pdf">Export PDF</button><button class="btn ghost" type="button" id="export-excel">Export Excel</button><span class="muted" id="records-count" style="font-size:11px"></span></div><div id="table-area"></div><div id="pagination-controls" class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px"><span id="page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`;
+ const paymentHistoryTable=arr=>arr.length?`<div class="table-wrap payment-history-table-wrap"><table class="payment-history-table"><thead><tr><th>Payment Date</th><th>Member</th><th>Project</th><th>Payment Type</th><th>Amount</th><th>Method</th><th>Transaction ID</th><th>Payment Status</th><th>Action</th></tr></thead><tbody>${arr.map(r=>`<tr><td><strong>${esc(formatDateDisplay(r.payment_date||r.created_at||''))}</strong><small class="payment-history-time">${esc(r.created_at?formatDateTimeDisplay(r.created_at):'')}</small></td><td><div class="payment-history-member"><span class="payment-history-avatar">${esc(String(r._member_name||'M').trim().slice(0,1).toUpperCase())}</span><span><strong>${esc(r._member_name||r.member_id||'—')}</strong><small>${esc(r.member_id||'')}</small></span></div></td><td><strong>${esc(r._project_name||'—')}</strong>${r._project_code?`<small class="payment-history-time">${esc(r._project_code)}</small>`:''}</td><td>${esc(r.payment_type||'—')}</td><td><strong class="payment-history-amount">${esc(`BDT ${Number(r.amount||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2})}`)}</strong><small class="payment-history-time">${esc(r.currency||'BDT')}</small></td><td>${esc(r.method||'—')}</td><td>${esc(r.transaction_reference||'—')}</td><td>${status(r.status||'—')}</td><td><button class="btn ghost" data-view-record="payments" data-view-id="${esc(r.payment_id||'')}" data-view-key="payment_id">View</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty payment-history-empty"><strong>No payment history found</strong><span>Payment transactions will appear here once recorded.</span></div>';
+ const render=arr=>page==='payments'?paymentHistoryTable(arr):page==='projects'?projectTable(arr):page==='assignments'?assignmentTable(arr):page==='members'?memberTable(arr):renderTable(arr,columns[page]);
+ const lowerRecordsCard=page==='tasks'?'':page==='payments'?`<div class="card payment-history-card"><div class="payment-history-toolbar"><div class="payment-history-filter"><label for="payment-member-filter">MEMBER FILTER</label><select id="payment-member-filter" class="input"><option value="">All Members</option>${members.map(m=>`<option value="${esc(m.member_id)}">${esc(m.full_name||m.member_id)} · ${esc(m.member_id)}</option>`).join('')}</select></div><div class="payment-history-search"><label for="search">SEARCH HISTORY</label><input class="search" id="search" placeholder="Search member, project, transaction ID…" /></div><label class="payment-history-rows">Rows<select id="page-size" class="input"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><div class="payment-history-export"><button class="btn ghost" type="button" id="export-pdf">Export PDF</button><button class="btn ghost" type="button" id="export-excel">Export Excel</button></div><span class="payment-history-record-count" id="records-count">0 records</span></div><div class="payment-history-section-head"><div><span class="payment-history-eyebrow">TRANSACTION REGISTER</span><h3>Payment History</h3><p>Complete, member-wise record of payments made.</p></div><span class="payment-history-live"><i></i> Live records</span></div><div id="table-area"></div><div class="payment-history-pagination" id="pagination-controls"><span id="page-info" class="muted"></span><div><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`:`<div class="card"><div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="search" id="search" placeholder="Search ${esc(cfg.title||page)}…" style="min-width:220px;flex:1"><label class="muted" style="font-size:12px;display:flex;align-items:center;gap:6px">Rows <select id="page-size" class="input" style="width:auto;min-width:76px"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select></label><button class="btn ghost" type="button" id="export-pdf">Export PDF</button><button class="btn ghost" type="button" id="export-excel">Export Excel</button><span class="muted" id="records-count" style="font-size:11px"></span></div><div id="table-area"></div><div id="pagination-controls" class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px"><span id="page-info" class="muted" style="font-size:12px"></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="page-prev">Previous</button><button class="btn ghost" type="button" id="page-next">Next</button></div></div></div>`;
  $('#page-content').innerHTML=`${page==='work_logs'?workLogProjectBoardHtml:''}${page==='assignments'?`<div class="notice">The first Assignment group is created using Add New and Save. When you select a Project, its members and Member IDs load from Projects and are preselected automatically. After a Project has an Assignment group, any additional members added in Projects and saved are automatically added to Assignments, Task Board and Deliveries. Existing members' delivery, revision and payment history is preserved. Completed and Cancelled projects stay hidden from active lists.</div>`:''}${page==='tasks'?`<div class="card" style="margin-bottom:14px"><div class="card-head"><h3>${profile.role==='admin'?'Project Task Board':'My Assigned Projects'}</h3><span>${memberAssignedProjects.length} projects</span></div>${memberAssignedProjects.length?`<div class="table-wrap"><table class="task-project-register"><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Assigned Members</th><th>Delivery Progress</th><th>Action</th></tr></thead><tbody>${memberAssignedProjects.map(p=>{const refs=[p.project_id,p.project_code,p.id].filter(Boolean).map(String);const group=(assignments||[]).filter(a=>refs.includes(String(a.project_id)));const ids=[...new Set(group.map(a=>String(a.member_id||'')).filter(Boolean))];const delivered=group.filter(a=>['Delivered','Approved'].includes(a.delivery_status)).length;const names=ids.map(id=>memberName(id));const pct=ids.length?Math.round(delivered/ids.length*100):0;const revisionRows=group.filter(a=>String(a.delivery_stage||'').toLowerCase()==='revision'&&!['Approved','Rejected'].includes(String(a.delivery_status||'')));const projectInRevision=revisionRows.length>0;const projectStatus=projectInRevision?'In Revision':(p.status||'—');return `<tr><td><div class="task-project-name-scroll"><strong>${esc(p.project_name||'—')}</strong></div></td><td>${esc(p.project_code||p.project_id||p.id||'—')}</td><td>${status(projectStatus)}</td><td><div class="task-project-member-names">${esc(profile.role==='admin'?names.join(', '):memberName(profile.member_id))}</div><small class="muted">${ids.length} assigned member${ids.length===1?'':'s'}</small></td><td><div class="task-project-progress"><div><strong>${delivered}/${ids.length}</strong><small>${pct}% delivered</small></div><div class="task-project-progress-track"><span style="width:${pct}%"></span></div></div></td><td><div class="task-project-actions"><button class="btn ghost" data-task-project-view="${esc(p.id||p.project_id||p.project_code)}">View</button>${profile.role==='admin'?`<button class="btn ghost" data-task-project-edit="${esc(p.id||p.project_id||p.project_code)}">Edit</button><button class="btn primary" data-task-project-manage="${esc(p.project_id||p.project_code||p.id)}">Manage Deliveries</button><button class="btn warning ${projectInRevision?'is-revision-active':''}" data-task-project-revision="${esc(p.project_id||p.project_code||p.id)}" ${projectInRevision?'disabled aria-disabled="true" title="This project is already in revision."':''}>In Revision</button><button class="btn danger" data-task-project-delete="${esc(p.id||p.project_id||p.project_code)}">Delete</button>`:''}</div></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No projects with assignments or deliveries were found.</div>'}</div>`:''}${lowerRecordsCard}`;
+ if(page==='payments'&&!document.getElementById('payment-history-premium-style')){
+  const style=document.createElement('style');style.id='payment-history-premium-style';
+  style.textContent=`
+   .payment-history-card{padding:22px;border:1px solid #e3eaf3;border-radius:18px;box-shadow:0 14px 38px rgba(22,43,77,.07);background:linear-gradient(180deg,#fff 0%,#fbfdff 100%)}
+   .payment-history-toolbar{display:grid;grid-template-columns:minmax(220px,1.15fr) minmax(240px,1.4fr) auto auto auto;gap:14px;align-items:end;padding:2px 0 20px;border-bottom:1px solid #edf1f6}
+   .payment-history-filter,.payment-history-search{display:flex;flex-direction:column;gap:7px;min-width:0}
+   .payment-history-filter label,.payment-history-search label{font-size:10px;font-weight:800;letter-spacing:.09em;color:#718096}
+   .payment-history-filter select,.payment-history-search input{height:42px;width:100%;min-width:0;border:1px solid #dce4ee;border-radius:11px;background:#fff;padding:0 13px;color:#1e293b;box-shadow:0 2px 5px rgba(15,23,42,.025)}
+   .payment-history-rows{display:flex;flex-direction:column;gap:7px;font-size:11px;color:#718096;font-weight:700;white-space:nowrap}
+   .payment-history-rows select{height:42px;min-width:76px;border:1px solid #dce4ee;border-radius:11px;background:#fff;padding:0 10px;color:#1e293b}
+   .payment-history-export{display:flex;gap:7px;align-items:center}
+   .payment-history-export .btn{height:42px;white-space:nowrap;border-radius:11px}
+   .payment-history-record-count{font-size:11px;color:#64748b;white-space:nowrap;padding-bottom:13px}
+   .payment-history-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:21px 0 15px}
+   .payment-history-eyebrow{font-size:9px;letter-spacing:.13em;font-weight:800;color:#3975d7}
+   .payment-history-section-head h3{font-size:19px;letter-spacing:-.025em;margin:5px 0;color:#172b4d}
+   .payment-history-section-head p{font-size:12px;color:#7b8798;margin:0}
+   .payment-history-live{display:inline-flex;align-items:center;gap:7px;border:1px solid #dcefe7;background:#f2fbf7;color:#16845c;border-radius:30px;padding:8px 12px;font-size:10px;font-weight:700;white-space:nowrap}
+   .payment-history-live i{width:7px;height:7px;border-radius:50%;background:#18a36f;box-shadow:0 0 0 3px #d9f4e8}
+   .payment-history-table-wrap{overflow-x:auto;border:1px solid #e8edf4;border-radius:13px;background:#fff}
+   .payment-history-table{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0}
+   .payment-history-table th{background:#f6f8fc;color:#718096;font-size:9px;letter-spacing:.07em;text-transform:uppercase;font-weight:800;padding:14px 13px;white-space:nowrap;border-bottom:1px solid #e7edf4}
+   .payment-history-table td{padding:14px 13px;border-bottom:1px solid #eef2f6;color:#34445b;font-size:12px;vertical-align:middle;white-space:nowrap}
+   .payment-history-table tbody tr:last-child td{border-bottom:0}
+   .payment-history-table tbody tr:hover{background:#f8fbff}
+   .payment-history-member{display:flex;align-items:center;gap:9px;min-width:150px}
+   .payment-history-avatar{width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(135deg,#e9f1ff,#dce8ff);color:#326bd0;font-weight:800;font-size:12px;flex:0 0 auto}
+   .payment-history-member strong,.payment-history-table td>strong{display:block;color:#24364f;font-size:11px}
+   .payment-history-member small,.payment-history-time{display:block;color:#8a97a8;font-size:10px;margin-top:3px}
+   .payment-history-amount{color:#137c5a!important;font-size:13px!important}
+   .payment-history-table .btn{border-radius:9px;padding:7px 12px}
+   .payment-history-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:16px}
+   .payment-history-pagination>div{display:flex;gap:8px}
+   .payment-history-empty{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:#7b8798}
+   .payment-history-empty strong{color:#34445b;font-size:14px}
+   .payment-history-empty span{font-size:12px}
+   @media(max-width:1050px){.payment-history-toolbar{grid-template-columns:1fr 1fr}.payment-history-export{grid-column:1/-1}.payment-history-record-count{padding:0}}
+   @media(max-width:600px){.payment-history-card{padding:14px}.payment-history-toolbar{grid-template-columns:1fr}.payment-history-export{grid-column:auto}.payment-history-section-head{align-items:flex-start;flex-direction:column}}
+  `;
+  document.head.appendChild(style);
+ }
 
 
  if(page==='work_logs'){
@@ -3151,9 +3205,9 @@ async function records(){
 
  const bindEditButtons=()=>document.querySelectorAll('[data-edit-record]').forEach(b=>b.onclick=()=>{const table=b.dataset.editRecord,key=recordKey(table),row=rows.find(r=>String(r[key])===String(b.dataset.editId));if(row)openForm(configs[table],row);});
  const bindMemberOverview=()=>document.querySelectorAll('[data-member-overview]').forEach(b=>b.onclick=()=>{location.href=`members.html?member=${encodeURIComponent(b.dataset.memberOverview)}`;});
- if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
+ if(page==='projects')bindProjectDeliveryButtons();if(page!=='payments'){bindDeleteButtons();bindEditButtons();}bindViewButtons();bindTaskProjectViews();bindTaskProjectActions();if(page==='members')bindMemberOverview();if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
  if(page!=='tasks'){
- const pageSearch=$('#search'),pageSizeSelect=$('#page-size'),tableArea=$('#table-area');
+ const pageSearch=$('#search'),pageSizeSelect=$('#page-size'),tableArea=$('#table-area'),paymentMemberFilter=page==='payments'?$('#payment-member-filter'):null;
  let currentPage=1,currentPageSize=10,currentFilteredRows=rows.slice();
  const assignmentGroupsFor=list=>{const map=new Map();list.forEach(r=>{const k=String(r.project_id||'').trim()||`__unlinked_${r.assignment_id}`;if(!map.has(k))map.set(k,[]);map.get(k).push(r);});return [...map.entries()];};
  const refreshListing=()=>{
@@ -3171,11 +3225,11 @@ async function records(){
   $('#records-count').textContent=countLabel;
   $('#page-info').textContent=`Showing ${start}–${end} of ${totalUnits} · Page ${currentPage} of ${totalPages}`;
   $('#page-prev').disabled=currentPage<=1;$('#page-next').disabled=currentPage>=totalPages;
-  if(page==='projects')bindProjectDeliveryButtons();bindDeleteButtons();bindViewButtons();bindEditButtons();bindTaskProjectViews();bindTaskProjectActions();
+  if(page==='projects')bindProjectDeliveryButtons();if(page!=='payments'){bindDeleteButtons();bindEditButtons();}bindViewButtons();bindTaskProjectViews();bindTaskProjectActions();
   if(page==='members')bindMemberOverview();
   if(page==='assignments'){bindAssignmentDeadlineButtons();bindAssignmentRevisionButtons();bindProjectAssignmentViewEdit();bindProjectAssignmentDelete();bindUnlinkedAssignmentDelete();bindMemberDeliveryButtons();startAssignmentCountdowns();}
  };
- const searchableValue=r=>Object.entries(r).filter(([k])=>!k.startsWith('_')).map(([,v])=>String(v??'')).join(' ').toLowerCase();
+ const searchableValue=r=>Object.entries(r).filter(([k])=>!k.startsWith('_')||page==='payments').map(([,v])=>String(v??'')).join(' ').toLowerCase();
  const exportRows=()=>{
   if(page==='assignments'){
    return assignmentGroupsFor(currentFilteredRows).map(([projectId,items])=>{
@@ -3183,6 +3237,20 @@ async function records(){
     return {'Project':p?.project_name||projectName(projectId),'Project Code':p?.project_code||'', 'Member Names':items.map(a=>memberName(a.member_id)).join(', '),'Member IDs':items.map(a=>a.member_id).join(', '),'Delivery Status':items.map(a=>`${memberName(a.member_id)}: ${a.delivery_status||'Pending'}`).join('; '),'Assigned Date':items.map(a=>a.assigned_date||'').filter(Boolean).join(', '),'Delivery Date':items.map(a=>a.delivered_at||'').filter(Boolean).join(', ')};
    });
   }
+  if(page==='payments')return currentFilteredRows.map(r=>({
+   'Payment Date':r.payment_date||r.created_at||'',
+   'Member Name':r._member_name||r.member_id||'',
+   'Member ID':r.member_id||'',
+   'Project':r._project_name||r.project_id||'',
+   'Project Code':r._project_code||'',
+   'Payment Type':r.payment_type||'',
+   'Amount':r.amount??'',
+   'Currency':r.currency||'BDT',
+   'Payment Method':r.method||'',
+   'Transaction ID':r.transaction_reference||'',
+   'Payment Status':r.status||'',
+   'Notes':r.notes||''
+  }));
   const keys=page==='projects'?['project_name','project_code','source_platform','status','price_usd','owner_member_id']:page==='members'?['member_id','full_name','role','phone','email','status']:columns[page]||Object.keys(currentFilteredRows[0]||{});
   return currentFilteredRows.map(r=>Object.fromEntries(keys.filter(k=>k in r).map(k=>[labels[k]||k,r[k]??''])));
  };
@@ -3201,7 +3269,17 @@ async function records(){
   w.document.write(`<!doctype html><html><head><title>${title} Export</title><style>body{font:12px Arial,sans-serif;padding:24px;color:#172033}h2{margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}th{background:#eef2f7}tr{break-inside:avoid}@media print{body{padding:0}button{display:none}}</style></head><body><h2>${title}</h2><p>Exported: ${new Date().toLocaleString()} · ${data.length} records</p><table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${data.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()<\\/script></body></html>`);
   w.document.close();
  };
- if(pageSearch)pageSearch.oninput=e=>{const s=e.target.value.trim().toLowerCase();currentFilteredRows=rows.filter(r=>!s||searchableValue(r).includes(s));currentPage=1;refreshListing();};
+ const applyListingFilters=()=>{
+  const searchText=pageSearch?.value.trim().toLowerCase()||'';
+  const selectedMember=paymentMemberFilter?.value||'';
+  currentFilteredRows=rows.filter(r=>
+   (page!=='payments'||!selectedMember||String(r.member_id)===String(selectedMember))&&
+   (!searchText||searchableValue(r).includes(searchText))
+  );
+  currentPage=1;refreshListing();
+ };
+ if(pageSearch)pageSearch.oninput=applyListingFilters;
+ if(paymentMemberFilter)paymentMemberFilter.onchange=applyListingFilters;
  if(pageSizeSelect)pageSizeSelect.onchange=e=>{currentPageSize=Number(e.target.value)||10;currentPage=1;refreshListing();};
  $('#page-prev').onclick=()=>{currentPage--;refreshListing();};
  $('#page-next').onclick=()=>{currentPage++;refreshListing();};
@@ -3209,7 +3287,7 @@ async function records(){
  refreshListing();
  }
 
- const addRecordButton=$('#add-record');if(profile.role==='admin'&&addRecordButton)addRecordButton.onclick=()=>openForm(cfg);
+ const addRecordButton=$('#add-record');if(page!=='payments'&&profile.role==='admin'&&addRecordButton)addRecordButton.onclick=()=>openForm(cfg);
 }
 async function memberOverview(memberId){
  const [{data:member,error:memberError},{data:assignments,error:assignmentError},{data:projects,error:projectError},{data:payments,error:paymentError},{data:logs,error:logError},{data:tasks,error:taskError}] = await Promise.all([
