@@ -740,7 +740,7 @@ const advProjectFields = [
  ['type_v_count','Type V Number of objects','number'],['type_v_rate_bdt','Payment For Per Type V Number of objects','number'],['type_v_total_bdt','Total Payment for Type V Number of objects','number','computed'],
  ['total_objects','Total Number of objects','number'],['fixed_payment_bdt','Fixed Payment For Fixed Price Project','number'],['bonus_payment_bdt','Bonus Payment','number'],
  ['total_payment_bdt','Total Payment (BDT)','number','computed'],['provide_percent','% Provide','number','computed'],['my_income_bdt','My Income (BDT)','number','computed'],
- ['start_date','Project Start Date','date'],['end_date','Project End Date','date'],['payment_timespan','Project Timespan Of Payment','text']
+ ['start_date','Project Start Date','date'],['end_date','Project End Date','date'],['fund_clearance_date','Fund Clearance Date','date'],['payment_timespan','Project Timespan Of Payment','text']
 ];
 const advNum=(fd,k)=>Number(fd.get(k)||0);
 function calcAdvProject(fd){
@@ -764,9 +764,9 @@ function advDateISO(value){if(!value)return null;const m=String(value).trim().ma
 function advDateMask(input){input.addEventListener('input',()=>{let v=input.value.replace(/\D/g,'').slice(0,8);if(v.length>4)v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);else if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);input.value=v;});}
 async function advancedProjects(){
  if(profile.role!=='admin'){location.href='dashboard.html';return;}
- const [pr,mr,ar,wr]=await Promise.all([supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(1000),supabase.from('members').select('member_id,full_name,status,phone,role').order('full_name'),supabase.from('assignments').select('*').limit(3000),supabase.from('project_worker_payments').select('*').limit(3000)]);
- const err=pr.error||mr.error||ar.error||wr.error;if(err)throw err;
- const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[];window.__rows=projects;
+ const [pr,mr,ar,wr,fr]=await Promise.all([supabase.from('projects').select('*').order('created_at',{ascending:false}).limit(1000),supabase.from('members').select('member_id,full_name,status,phone,role').order('full_name'),supabase.from('assignments').select('*').limit(3000),supabase.from('project_worker_payments').select('*').limit(3000),supabase.from('project_fund_withdrawals').select('*').order('withdrawal_date',{ascending:false}).limit(5000)]);
+ const err=pr.error||mr.error||ar.error||wr.error||fr.error;if(err)throw new Error(`${err.message||err}. Run sql/project-fund-clearance-withdrawal.sql in Supabase SQL Editor, then reload Projects.`);
+ const projects=pr.data||[],members=mr.data||[],assignments=ar.data||[],workerPays=wr.data||[],withdrawalRows=fr.data||[];window.__rows=projects;
  const projectKey=p=>p.project_id||p.project_code||p.id, memberName=id=>{const m=members.find(x=>String(x.member_id)===String(id));return m?memberDisplayLabel(m):id||'—';};
  const isTemporaryPlaceholder=m=>String(m?.full_name||'').trim().toLowerCase()==='temporary member';
  const isTemporaryWorker=m=>String(m?.role||'').trim().toLowerCase()==='temporary member'||String(m?.full_name||'').trim().toLowerCase().startsWith('temporary member (');
@@ -782,6 +782,12 @@ async function advancedProjects(){
  const projectRefs=p=>[p.project_id,p.project_code,p.id].filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String);
  const projectAllocations=p=>{const refs=projectRefs(p);return workerPays.filter(w=>refs.includes(String(w.project_id)));};
  const projectAssignments=p=>{const refs=projectRefs(p);return assignments.filter(a=>refs.includes(String(a.project_id)));};
+ const projectWithdrawals=p=>withdrawalRows.filter(w=>String(w.project_uuid)===String(p.id));
+ const withdrawnTotal=p=>Number(projectWithdrawals(p).reduce((sum,w)=>sum+Number(w.amount||0),0).toFixed(2));
+ const remainingFund=p=>Math.max(0,Number((Number(p.total_get_project_bdt||0)-withdrawnTotal(p)).toFixed(2)));
+ const localToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+ const fundStatus=p=>!p.fund_clearance_date?'Not Scheduled':String(p.fund_clearance_date).slice(0,10)<localToday()?'Fund Cleared':'Pending';
+ const withdrawalStatus=p=>{const total=Number(p.total_get_project_bdt||0),done=withdrawnTotal(p);if(total>0&&done>=total-0.005)return 'Fully Withdrawn';if(done>0.005)return 'Partially Withdrawn';return p.withdrawal_status||'Not Withdrawn';};
  const projectPaymentWeather=p=>{
   if(['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()))return 'Cancelled';
   const allocations=projectAllocations(p),assignedRows=projectAssignments(p);
@@ -835,7 +841,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return db-da;
    });
     const scrollCell=(content,title='')=>`<td><div class="adv-cell-scroll" title="${esc(title)}">${content}</div></td>`;
-    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
+    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project</th><th>Code</th><th>Status</th><th>Payment Weather</th><th>Fund Clearance</th><th>Fund Status</th><th>Withdrawal Status</th><th>Withdrawn / Remaining</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.fund_clearance_date?advDateDisplay(p.fund_clearance_date):'—'),p.fund_clearance_date||'—')}${scrollCell(status(fundStatus(p)),fundStatus(p))}${scrollCell(status(withdrawalStatus(p)),withdrawalStatus(p))}${scrollCell(`<strong>${advMoney(withdrawnTotal(p))}</strong><small style="display:block;color:#64748b">Remaining ${advMoney(remainingFund(p))}</small>`,`${withdrawnTotal(p)} / ${remainingFund(p)}`)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-cell-actions adv-project-action-stack" title="View / Edit / Cancel / Delete"><button class="btn ghost" data-adv-view="${esc(p.id)}">View</button><button class="btn ghost" data-adv-edit="${esc(p.id)}">Edit</button><button class="btn ghost" data-fund-manage="${esc(p.id)}">Fund / Withdrawal</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button class="btn warning" data-adv-cancellation-view="${esc(p.id)}">Cancellation</button>`:`<button class="btn warning" data-adv-cancel="${esc(p.id)}">Cancel Project</button>`}<button class="btn danger" data-adv-delete="${esc(p.id)}">Delete</button></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
  let projectPageSize=10;let projectSearchQuery='';let projectCurrentPage=1;
@@ -924,8 +930,8 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
    const overviewHtml=detailFields([
     ['Project Code','project_code'],['G Code','g_code'],['Project Type','project_type'],['Project From','source_platform'],
     ['Category','category'],['Client','client_name'],['Project Start Date','start_date','date'],['Project End Date','end_date','date'],
-    ['Payment Timespan','payment_timespan']
-   ]);
+    ['Fund Clearance Date','fund_clearance_date','date'],['Payment Timespan','payment_timespan']
+   ])+detailField('Fund Status',fundStatus(p))+detailField('Withdrawal Status',withdrawalStatus(p))+detailField('Total Withdrawn',advMoney(withdrawnTotal(p)))+detailField('Remaining Fund',advMoney(remainingFund(p)));
    const pricingHtml=detailFields([
     ['Project Price (USD)','price_usd','usd'],['Commission','commission_percent','percent'],
     ['Price After Commission (USD)','price_after_commission_usd','usd'],['Promotion Deduction','deduct_for_promote_percent','percent'],
@@ -1034,6 +1040,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      <div class="pd-worker-card"><h4>ASSIGNED WORKER IDS</h4><div class="pd-worker-list">${assignedIdsHtml}</div></div>
     </div></section>
     <section class="pd-section"><h3 class="pd-section-title">Member-wise Object Payment</h3>${memberObjectCardsHtml?`<div class="pd-member-object-list">${memberObjectCardsHtml}</div>`:'<div class="pd-empty">No assigned workers found for this project.</div>'}</section>
+    <section class="pd-section"><div class="card-head"><h3 style="margin:0">Fund & Withdrawal Tracking</h3><button type="button" class="btn primary" data-open-fund-manager>Manage Fund</button></div><div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:12px 0"><div class="card"><div class="kpi-label">FUND STATUS</div><div class="kpi-value" style="font-size:17px">${esc(fundStatus(p))}</div></div><div class="card"><div class="kpi-label">WITHDRAWAL STATUS</div><div class="kpi-value" style="font-size:17px">${esc(withdrawalStatus(p))}</div></div><div class="card"><div class="kpi-label">TOTAL WITHDRAWN</div><div class="kpi-value" style="font-size:17px">${advMoney(withdrawnTotal(p))}</div></div><div class="card"><div class="kpi-label">REMAINING FUND</div><div class="kpi-value" style="font-size:17px">${advMoney(remainingFund(p))}</div></div></div><div class="muted">Fund clearance is date-based. Withdrawal entries are recorded manually and may be split into multiple installments.</div></section>
     <section class="pd-section" style="border-top:3px solid #2563eb"><div class="card-head"><h3 style="margin:0">Project Worker Payments</h3><span>${paymentRows.length} allocations</span></div>
      <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:12px 0">
       <div class="card"><div class="kpi-label">TOTAL ASSIGNED</div><div class="kpi-value">${advMoney(totalAssigned)}</div></div>
@@ -1047,6 +1054,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     <div class="modal-actions"><button type="button" class="btn primary" data-project-view-close>Close</button></div>
    </div>`;
    overlay.querySelectorAll('[data-project-view-close]').forEach(b=>b.onclick=()=>overlay.remove());
+   overlay.querySelector('[data-open-fund-manager]')?.addEventListener('click',()=>{overlay.remove();openFundWithdrawalManager(p);});
    overlay.querySelectorAll('[data-project-paid]').forEach(b=>b.onclick=async()=>{
     const row=paymentRows.find(w=>String(w.id)===String(b.dataset.projectPaid));
     if(!row)return;
@@ -1492,9 +1500,47 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   });
  };
 
+ const openFundWithdrawalManager=p=>{
+  const layer=document.createElement('div');layer.className='modal-backdrop open';layer.style.zIndex='14000';
+  const projectLabel=`${p.project_name||'Project'} · ${p.project_code||p.project_id||''}`;
+  const fmtDate=v=>v?advDateDisplay(v):'—';
+  const close=()=>layer.remove();
+  const render=()=>{
+   const rows=projectWithdrawals(p).sort((a,b)=>String(b.withdrawal_date||'').localeCompare(String(a.withdrawal_date||'')));
+   const total=Number(p.total_get_project_bdt||0),done=withdrawnTotal(p),remaining=remainingFund(p),fStatus=fundStatus(p),wStatus=withdrawalStatus(p);
+   layer.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="width:min(980px,96vw);max-height:92vh;overflow:auto;padding:22px"><div class="modal-head"><div><h2 style="margin:0">Fund & Withdrawal Management</h2><small class="muted">${esc(projectLabel)}</small></div><button type="button" class="btn ghost" data-fund-close>✕</button></div>
+    <div class="grid kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin:14px 0"><div class="card"><div class="kpi-label">PROJECT FUND</div><div class="kpi-value" style="font-size:18px">${advMoney(total)}</div></div><div class="card"><div class="kpi-label">TOTAL WITHDRAWN</div><div class="kpi-value" style="font-size:18px">${advMoney(done)}</div></div><div class="card"><div class="kpi-label">REMAINING FUND</div><div class="kpi-value" style="font-size:18px">${advMoney(remaining)}</div></div><div class="card"><div class="kpi-label">FUND STATUS</div><div class="kpi-value" style="font-size:16px">${esc(fStatus)}</div></div></div>
+    <section class="card" style="margin:12px 0;padding:14px"><h3 style="margin:0 0 10px">Withdrawal Status</h3><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><strong>${esc(wStatus)}</strong><select class="input" id="fund-withdrawal-status" style="max-width:250px"><option ${p.withdrawal_status==='Not Withdrawn'?'selected':''}>Not Withdrawn</option><option ${p.withdrawal_status==='Withdrawal Requested'?'selected':''}>Withdrawal Requested</option><option ${p.withdrawal_status==='Processing'?'selected':''}>Processing</option></select><button class="btn ghost" type="button" data-save-withdrawal-status>Update Status</button></div><small class="muted">Partially Withdrawn / Fully Withdrawn are calculated automatically from recorded withdrawal transactions.</small></section>
+    <div class="card-head"><h3 style="margin:0">Withdrawal History</h3><button type="button" class="btn primary" data-add-withdrawal ${remaining<=0.005?'disabled':''}>+ Record Withdrawal</button></div>
+    ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Transaction Reference</th><th>Notes</th><th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fmtDate(r.withdrawal_date)}</td><td><strong>${advMoney(r.amount)}</strong></td><td>${esc(r.payment_method||'—')}</td><td>${esc(r.transaction_reference||'—')}</td><td>${esc(r.notes||'—')}</td><td><button class="btn ghost" data-view-withdrawal="${esc(r.id)}">View</button> <button class="btn ghost" data-edit-withdrawal="${esc(r.id)}">Edit</button> <button class="btn danger" data-delete-withdrawal="${esc(r.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No withdrawal records yet.</div>'}
+    <div class="modal-actions"><button type="button" class="btn ghost" data-fund-close>Close</button></div></div>`;
+   layer.querySelectorAll('[data-fund-close]').forEach(b=>b.onclick=close);
+   layer.querySelector('[data-save-withdrawal-status]')?.addEventListener('click',async()=>{
+    const next=layer.querySelector('#fund-withdrawal-status').value;
+    const {error}=await supabase.from('projects').update({withdrawal_status:next}).eq('id',p.id);
+    if(error){alert(`Could not update withdrawal status: ${error.message}`);return;}
+    p.withdrawal_status=next;renderProjectPage();render();
+   });
+   layer.querySelector('[data-add-withdrawal]')?.addEventListener('click',()=>openWithdrawalForm(null));
+   layer.querySelectorAll('[data-edit-withdrawal]').forEach(b=>b.onclick=()=>openWithdrawalForm(rows.find(r=>String(r.id)===String(b.dataset.editWithdrawal))));
+   layer.querySelectorAll('[data-view-withdrawal]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>String(x.id)===String(b.dataset.viewWithdrawal));if(!r)return;const detail=document.createElement('div');detail.className='modal-backdrop open';detail.style.zIndex='14200';detail.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="width:min(560px,94vw);padding:20px"><div class="modal-head"><h3 style="margin:0">Withdrawal Details</h3><button class="btn ghost" type="button" data-close-withdrawal-view>✕</button></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px;margin-top:12px">${[['Withdrawal Date',fmtDate(r.withdrawal_date)],['Amount',advMoney(r.amount)],['Method',r.payment_method||'—'],['Transaction Reference',r.transaction_reference||'—'],['Notes',r.notes||'—'],['Recorded At',r.created_at?new Date(r.created_at).toLocaleString():'—']].map(([label,value])=>`<div class="card"><small class="muted">${esc(label)}</small><strong style="display:block;margin-top:5px;overflow-wrap:anywhere">${esc(value)}</strong></div>`).join('')}</div><div class="modal-actions"><button class="btn primary" type="button" data-close-withdrawal-view>Close</button></div></div>`;layer.appendChild(detail);detail.querySelectorAll('[data-close-withdrawal-view]').forEach(x=>x.onclick=()=>detail.remove());detail.addEventListener('click',ev=>{if(ev.target===detail)detail.remove();});});
+   layer.querySelectorAll('[data-delete-withdrawal]').forEach(b=>b.onclick=async()=>{const r=rows.find(x=>String(x.id)===String(b.dataset.deleteWithdrawal));if(!r||!confirm(`Delete withdrawal of ${advMoney(r.amount)} dated ${fmtDate(r.withdrawal_date)}?`))return;const {error}=await supabase.from('project_fund_withdrawals').delete().eq('id',r.id);if(error){alert(error.message);return;}const i=withdrawalRows.findIndex(x=>String(x.id)===String(r.id));if(i>=0)withdrawalRows.splice(i,1);renderProjectPage();render();});
+  };
+  const openWithdrawalForm=record=>{
+   const editing=!!record,previous=Number(record?.amount||0),available=remainingFund(p)+previous;
+   const formLayer=document.createElement('div');formLayer.className='modal-backdrop open';formLayer.style.zIndex='14100';
+   const today=localToday();
+   formLayer.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="width:min(560px,94vw);max-height:90vh;overflow:auto;padding:20px"><div class="modal-head"><h3 style="margin:0">${editing?'Edit':'Record'} Withdrawal</h3><button class="btn ghost" type="button" data-w-close>✕</button></div><form id="fund-withdrawal-form"><div class="notice">Available to withdraw: <strong>${advMoney(available)}</strong></div><label>Withdrawal Date<input name="withdrawal_date" type="date" value="${esc(record?.withdrawal_date||today)}" required></label><label style="margin-top:10px">Amount (BDT)<input name="amount" type="number" min="0.01" max="${available.toFixed(2)}" step="0.01" value="${editing?Number(record.amount).toFixed(2):''}" required></label><label style="margin-top:10px">Withdrawal Method<select name="payment_method" required><option value="">Select method…</option>${['Bank','bKash','Nagad','Rocket','Upay','Cash','Other'].map(x=>`<option ${record?.payment_method===x?'selected':''}>${x}</option>`).join('')}</select></label><label style="margin-top:10px">Transaction ID / Reference (Optional)<input name="transaction_reference" maxlength="160" value="${esc(record?.transaction_reference||'')}"></label><label style="margin-top:10px">Notes (Optional)<textarea name="notes" rows="3">${esc(record?.notes||'')}</textarea></label><p class="form-message" data-w-error></p><div class="modal-actions"><button type="button" class="btn ghost" data-w-close>Cancel</button><button type="submit" class="btn primary">${editing?'Save Changes':'Save Withdrawal'}</button></div></form></div>`;
+   layer.appendChild(formLayer);formLayer.querySelectorAll('[data-w-close]').forEach(b=>b.onclick=()=>formLayer.remove());
+   formLayer.querySelector('#fund-withdrawal-form').onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(ev.currentTarget),amount=Number(fd.get('amount'));const err=formLayer.querySelector('[data-w-error]');if(!Number.isFinite(amount)||amount<=0||amount>available+0.005){err.textContent=`Amount must be between BDT 0.01 and ${advMoney(available)}.`;return;}const payload={project_uuid:p.id,project_ref:String(p.project_id||p.project_code||p.id),withdrawal_date:fd.get('withdrawal_date'),amount,payment_method:fd.get('payment_method'),transaction_reference:String(fd.get('transaction_reference')||'').trim()||null,notes:String(fd.get('notes')||'').trim()||null,recorded_by:session.user.id};const submit=ev.currentTarget.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Saving…';const result=editing?await supabase.from('project_fund_withdrawals').update(payload).eq('id',record.id).select().single():await supabase.from('project_fund_withdrawals').insert(payload).select().single();if(result.error){err.textContent=result.error.message;submit.disabled=false;submit.textContent=editing?'Save Changes':'Save Withdrawal';return;}if(editing){const i=withdrawalRows.findIndex(x=>String(x.id)===String(record.id));if(i>=0)withdrawalRows[i]=result.data;}else withdrawalRows.unshift(result.data);formLayer.remove();renderProjectPage();render();};
+  };
+  document.body.appendChild(layer);render();
+ };
+
  const bindProjectActions=()=>{
    document.querySelectorAll('[data-adv-view]').forEach(b=>{b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advView));if(p)showProjectDetails(p);};});
    document.querySelectorAll('[data-adv-edit]').forEach(b=>b.onclick=()=>showForm(projects.find(p=>String(p.id)===String(b.dataset.advEdit))||null));
+   document.querySelectorAll('[data-fund-manage]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.fundManage));if(p)openFundWithdrawalManager(p);});
    document.querySelectorAll('[data-adv-delete]').forEach(b=>b.onclick=()=>deleteRecord('projects','id',b.dataset.advDelete));
    document.querySelectorAll('[data-adv-cancel]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancel));if(p)openProjectCancellation(p);});
    document.querySelectorAll('[data-adv-cancellation-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advCancellationView));if(p)openProjectCancellationRecord(p);});
@@ -1514,7 +1560,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   ['USD Price',p=>p.price_usd],['Net Get (BDT)',p=>p.status==='Cancelled'?0:p.total_get_project_bdt],
   ['Worker Cost (BDT)',p=>p.status==='Cancelled'?0:p.total_payment_bdt],
   ['My Income (BDT)',p=>p.status==='Cancelled'?0:p.my_income_bdt],
-  ['Start Date',p=>p.start_date],['End Date',p=>p.end_date],['Created At',p=>p.created_at],['Updated At',p=>p.updated_at]
+  ['Start Date',p=>p.start_date],['End Date',p=>p.end_date],['Fund Clearance Date',p=>p.fund_clearance_date],['Fund Status',p=>fundStatus(p)],['Withdrawal Status',p=>withdrawalStatus(p)],['Total Withdrawn (BDT)',p=>withdrawnTotal(p)],['Remaining Fund (BDT)',p=>remainingFund(p)],['Created At',p=>p.created_at],['Updated At',p=>p.updated_at]
  ];
  const rowsForObjects=(rows,columns)=>[columns.map(c=>c[0]),...rows.map(row=>columns.map(c=>c[1](row)??''))];
  const xmlEscape=value=>String(value&&typeof value==='object'?JSON.stringify(value):value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
@@ -1560,6 +1606,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   const relatedMembers=members.filter(m=>memberIds.includes(String(m.member_id)));
   const projectSheets=[
    {name:'Projects',rows:rowsForObjects(projects,projectExportColumns)},
+   {name:'Fund Withdrawals',rows:rowsForObjects(withdrawalRows,Object.keys(withdrawalRows[0]||{}).map(k=>[k,r=>r[k]]))},
    {name:'Members',rows:rowsForObjects(relatedMembers,Object.keys(relatedMembers[0]||{}).map(k=>[k,m=>m[k]]))},
    {name:'Assignments',rows:rowsForObjects(assignments,Object.keys(assignments[0]||{}).map(k=>[k,r=>r[k]]))},
    {name:'Worker Payments',rows:rowsForObjects(workerPays,Object.keys(workerPays[0]||{}).map(k=>[k,r=>r[k]]))},
@@ -1609,7 +1656,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
   const key=edit?(edit.project_id||edit.project_code||edit.id):null, oldA=edit?assignments.filter(a=>projectRefs.includes(String(a.project_id))):[],oldW=edit?workerPays.filter(w=>projectRefs.includes(String(w.project_id))):[];
   const selected=[...new Set([...oldA.map(a=>a.member_id),...oldW.map(w=>w.member_id)].filter(Boolean).map(String))], val=k=>edit?.[k]??'';
   const groups=[
-   {title:'Project Information',className:'adv-section-info',fields:['project_name','project_code','g_code','project_type','source_platform','category','project_link','related_links','start_date','end_date','payment_timespan']},
+   {title:'Project Information',className:'adv-section-info',fields:['project_name','project_code','g_code','project_type','source_platform','category','project_link','related_links','start_date','end_date','fund_clearance_date','payment_timespan']},
    {title:'Price, Commission & Promotion',className:'adv-section-pricing',subgroups:[
     {title:'Project Price & Bonus',fields:['price_usd','price_after_commission_usd','bonus_usd','bonus_after_commission_usd']},
     {title:'Commission & Promotion',fields:['commission_percent','deduct_for_promote_percent','promote_deduct_price_usd','promote_deduct_bonus_usd','usd_to_bdt_rate','total_get_project_bdt']}
@@ -2053,7 +2100,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      }
     }
     const payload={};advProjectFields.forEach(f=>{const k=f[0];if(f[3]==='computed')payload[k]=c[k];else if(f[2]==='number')payload[k]=Number(fd.get(k)||0);else if(f[2]==='date'){const raw=fd.get(k);payload[k]=raw?advDateISO(raw):null;}else payload[k]=fd.get(k)||null;});
-   for(const k of ['start_date','end_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':'Project End Date'} must be a valid DD/MM/YYYY date.`;return;}}
+   for(const k of ['start_date','end_date','fund_clearance_date']){const raw=fd.get(k);if(raw&&!payload[k]){msg.textContent=`${k==='start_date'?'Project Start Date':k==='end_date'?'Project End Date':'Fund Clearance Date'} must be a valid DD/MM/YYYY date.`;return;}}
    const selectedYear=Number(fd.get('serial_year')||2027);
    const currentSerial=String(edit?.project_id||'').match(/^(\d{4})-\d+$/);
    const yearChanged=!!edit&&selectedYear!==projectYear(edit);
