@@ -222,7 +222,7 @@ async function openRecordView(title,row,extra={}){
      <div class="payment-detail-hero-card"><span>Transaction Reference</span><strong>${text(record.transaction_id||record.transaction_reference)}</strong></div>
     </div>
     ${section('01','Transaction Information','Unique identifiers and recorded transaction details.',[
-     field('Transaction ID',text(record.id)),field('Worker Payment Allocation ID',text(record.worker_payment_id)),field('Payment Date',date(record.payment_date)),field('Created At',date(record.created_at,true)),field('Payment Gateway',text(record.payment_gateway||record.payment_method)),field('Gateway Transaction ID',text(record.transaction_id||record.transaction_reference))
+     field('Payment Date',date(record.payment_date)),field('Created At',date(record.created_at,true)),field('Payment Gateway',text(record.payment_gateway||record.payment_method)),field('Gateway Transaction ID',text(record.transaction_id||record.transaction_reference))
     ].join(''))}
     ${section('02','Member Information','The recipient associated with this payment.',[
      field('Member Name',text(memberName)),field('Member ID',text(record.member_id)),field('Member Role',text(member?.role)),field('Phone Number',text(member?.phone)),field('WhatsApp Number',text(member?.whatsapp_number)),field('Email Address',text(member?.email))
