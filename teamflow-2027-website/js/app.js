@@ -5330,7 +5330,6 @@ async function memberFinancials(){
   const project=entry.project_id?projectMap().get(String(entry.project_id)):null;
   const adjusted=deductions.filter(d=>String(d.entry_id)===String(entry.entry_id)).reduce((n,d)=>n+Number(d.amount||0),0);
   const fields=[
-   ['Entry ID',entry.entry_id],
    ['Member Name',member?.full_name||'—'],
    ['Member ID',entry.member_id],
    ['Entry Type',entry.entry_type==='fine'?'Fine':'Advance'],
@@ -5345,8 +5344,7 @@ async function memberFinancials(){
    ['Transaction Reference',entry.transaction_reference||'—'],
    ['Automatic Deduction',entry.auto_deduct?'Enabled':'Disabled'],
    ['Status',entry.status||'Open'],
-   ['Notes',entry.notes||'—'],
-   ['Created At',entry.created_at?formatDateTimeDisplay(entry.created_at):'—']
+   ['Notes',entry.notes||'—']
   ];
   const wrap=document.createElement('div');wrap.className='mf-modal';
   wrap.innerHTML=`<div class="mf-modal-card mf-view-card" role="dialog" aria-modal="true"><div class="mf-section-head"><div><h3>Financial Entry Details</h3><div class="mf-muted">${esc(member?.full_name||entry.member_id)} · ${entry.entry_type==='fine'?'Fine':'Advance'}</div></div><button class="btn ghost" type="button" data-mf-close>✕</button></div><div class="mf-view-grid">${fields.map(([label,value])=>`<div class="mf-view-field"><small>${esc(label)}</small><strong>${esc(value??'—')}</strong></div>`).join('')}</div><div class="mf-modal-actions"><button class="btn primary" type="button" data-mf-close>Close</button></div></div>`;
