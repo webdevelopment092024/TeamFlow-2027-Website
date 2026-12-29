@@ -1,4 +1,21 @@
 
+/* Rootlet Square IT — Soft Ice Blue workspace background */
+(function applyRootletWorkspaceBackground(){
+  if (document.getElementById('rootlet-soft-ice-blue-background')) return;
+  const style = document.createElement('style');
+  style.id = 'rootlet-soft-ice-blue-background';
+  style.textContent = `
+    html, body, body .shell, body .main, body .content, body .topbar {
+      background-color: #EAF2FF !important;
+    }
+    body #page-content {
+      background-color: transparent !important;
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+
 function ensureTeamFlowTableLayoutFixes(){
  if(document.getElementById('teamflow-table-layout-fixes'))return;
  const style=document.createElement('style');
