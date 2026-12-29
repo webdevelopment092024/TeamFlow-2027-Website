@@ -841,7 +841,7 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
     return db-da;
    });
     const scrollCell=(content,title='')=>`<td><div class="adv-cell-scroll" title="${esc(title)}">${content}</div></td>`;
-    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project Name</th><th>Project Code</th><th>G Code</th><th>Project Status</th><th>Payment Weather</th><th>Fund Clearance</th><th>Fund Status</th><th>Withdrawal Status</th><th>Withdrawn / Remaining</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(esc(p.g_code||'—'),String(p.g_code||'—'))}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.fund_clearance_date?advDateDisplay(p.fund_clearance_date):'—'),p.fund_clearance_date||'—')}${scrollCell(status(fundStatus(p)),fundStatus(p))}${scrollCell(status(withdrawalStatus(p)),withdrawalStatus(p))}${scrollCell(`<strong>${advMoney(withdrawnTotal(p))}</strong><small style="display:block;color:#64748b">Remaining ${advMoney(remainingFund(p))}</small>`,`${withdrawnTotal(p)} / ${remainingFund(p)}`)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-project-action-menu-wrap"><button type="button" class="btn ghost adv-project-actions-trigger" data-project-actions-trigger="adv-project-actions-${esc(p.id)}" aria-label="Open project actions" title="More actions"><span aria-hidden="true">⋯</span></button><div id="adv-project-actions-${esc(p.id)}" popover class="adv-project-actions-popover"><button type="button" class="adv-project-menu-item" data-adv-view="${esc(p.id)}"><span>◉</span> View</button><button type="button" class="adv-project-menu-item" data-adv-edit="${esc(p.id)}"><span>✎</span> Edit</button><button type="button" class="adv-project-menu-item" data-fund-manage="${esc(p.id)}"><span>⇄</span> Fund &amp; Withdrawal</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button type="button" class="adv-project-menu-item warning" data-adv-cancellation-view="${esc(p.id)}"><span>ⓘ</span> Cancellation Details</button>`:`<button type="button" class="adv-project-menu-item warning" data-adv-cancel="${esc(p.id)}"><span>⊘</span> Cancel Project</button>`}<div class="adv-project-menu-divider"></div><button type="button" class="adv-project-menu-item danger" data-adv-delete="${esc(p.id)}"><span>⌫</span> Delete</button></div></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
+    return ordered.length?`<div class="table-wrap adv-project-table-wrap"><table class="adv-project-register-table"><thead><tr><th>S/N</th><th>Project Name</th><th>Project Code</th><th>G Code</th><th>Project Status</th><th>Payment Weather</th><th>Fund Clearance</th><th>Fund Status</th><th>Withdrawal Status</th><th>Withdrawn / Remaining</th><th>Type</th><th>USD Price</th><th>Net Get (BDT)</th><th>Worker Cost</th><th>My Income</th><th>Assigned Workers</th><th>Worker IDs</th><th>Action</th></tr></thead><tbody>${ordered.map((p,index)=>{const key=projectKey(p),aa=projectAssignments(p),allocationRows=projectAllocations(p),assignedMemberIds=[...new Set([...aa.map(a=>a.member_id),...allocationRows.map(w=>w.member_id)].filter(Boolean).map(String))],weather=projectPaymentWeather(p),serial=serialLabels.get(String(p.id))||`${projectYear(p)}-01`,projectName=String(p.project_name||''),projectCode=String(p.project_code||key||''),workerNames=assignedMemberIds.map(memberName).join(', ')||'—',workerIds=assignedMemberIds.join(', ')||'—';return `<tr><td>${esc(serial)}</td>${scrollCell(esc(projectName),projectName)}${scrollCell(esc(projectCode),projectCode)}${scrollCell(esc(p.g_code||'—'),String(p.g_code||'—'))}${scrollCell(status(p.status||'—'),String(p.status||'—'))}${scrollCell(status(weather),weather)}${scrollCell(esc(p.fund_clearance_date?advDateDisplay(p.fund_clearance_date):'—'),p.fund_clearance_date||'—')}${scrollCell(status(fundStatus(p)),fundStatus(p))}${scrollCell(status(withdrawalStatus(p)),withdrawalStatus(p))}${scrollCell(`<strong>${advMoney(withdrawnTotal(p))}</strong><small style="display:block;color:#64748b">Remaining ${advMoney(remainingFund(p))}</small>`,`${withdrawnTotal(p)} / ${remainingFund(p)}`)}${scrollCell(esc(p.project_type||'—'),String(p.project_type||'—'))}${scrollCell(esc(p.price_usd||0),String(p.price_usd||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_get_project_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_get_project_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.total_payment_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.total_payment_bdt||0))}${scrollCell(advMoney(String(p.status||'').toLowerCase()==='cancelled'?0:p.my_income_bdt),String(p.status||'').toLowerCase()==='cancelled'?0:(p.my_income_bdt||0))}${scrollCell(esc(workerNames),workerNames)}${scrollCell(esc(workerIds),workerIds)}${`<td><div class="adv-project-action-menu-wrap"><button type="button" class="btn ghost adv-project-actions-trigger" data-project-actions-trigger="adv-project-actions-${esc(p.id)}" aria-label="Open project actions" title="More actions"><span aria-hidden="true">⋯</span></button><div id="adv-project-actions-${esc(p.id)}" popover="manual" class="adv-project-actions-popover"><button type="button" class="adv-project-menu-item" data-adv-view="${esc(p.id)}"><span>◉</span> View</button><button type="button" class="adv-project-menu-item" data-adv-edit="${esc(p.id)}"><span>✎</span> Edit</button><button type="button" class="adv-project-menu-item" data-fund-manage="${esc(p.id)}"><span>⇄</span> Fund &amp; Withdrawal</button>${String(p.status||'').toLowerCase()==='cancelled'?`<button type="button" class="adv-project-menu-item warning" data-adv-cancellation-view="${esc(p.id)}"><span>ⓘ</span> Cancellation Details</button>`:`<button type="button" class="adv-project-menu-item warning" data-adv-cancel="${esc(p.id)}"><span>⊘</span> Cancel Project</button>`}<div class="adv-project-menu-divider"></div><button type="button" class="adv-project-menu-item danger" data-adv-delete="${esc(p.id)}"><span>⌫</span> Delete</button></div></div></td>`}</tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No projects yet. Select Add new to create the first advanced project.</div>';
   };
  const activeFinancialProjects=projects.filter(p=>!['cancelled','canceled'].includes(String(p.status||'').trim().toLowerCase()));
  let projectPageSize=10;let projectSearchQuery='';let projectCurrentPage=1;
@@ -1538,19 +1538,40 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
  };
 
  const bindProjectActions=()=>{
-   // Position each native popover beside its own trigger. Without an explicit
-   // anchor, browsers place fixed popovers at the viewport's top-left corner.
+   // Dismiss on outside click, Escape, and viewport movement. Manual popovers
+   // prevent the browser's automatic light-dismiss from racing the toggle click.
+   const closeProjectActionMenus=()=>{
+    document.querySelectorAll('.adv-project-actions-popover:popover-open').forEach(menu=>{
+     menu.hidePopover();
+     const trigger=[...document.querySelectorAll('[data-project-actions-trigger]')].find(x=>x.dataset.projectActionsTrigger===menu.id);
+     if(trigger)trigger.setAttribute('aria-expanded','false');
+    });
+   };
+   if(!window.__teamflowProjectActionDismissBound){
+    document.addEventListener('pointerdown',ev=>{
+     const openMenu=document.querySelector('.adv-project-actions-popover:popover-open');
+     if(!openMenu)return;
+     const trigger=[...document.querySelectorAll('[data-project-actions-trigger]')].find(x=>x.dataset.projectActionsTrigger===openMenu.id);
+     if(openMenu.contains(ev.target)||trigger?.contains(ev.target))return;
+     closeProjectActionMenus();
+    },true);
+    document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeProjectActionMenus();});
+    window.addEventListener('resize',closeProjectActionMenus,{passive:true});
+    window.addEventListener('scroll',closeProjectActionMenus,{passive:true,capture:true});
+    window.__teamflowProjectActionDismissBound=true;
+   }
    document.querySelectorAll('[data-project-actions-trigger]').forEach(trigger=>{
+    trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');
     trigger.onclick=ev=>{
      ev.preventDefault();ev.stopPropagation();
      const menu=document.getElementById(trigger.dataset.projectActionsTrigger);
      if(!menu)return;
-     if(menu.matches(':popover-open')){menu.hidePopover();return;}
-     document.querySelectorAll('.adv-project-actions-popover:popover-open').forEach(open=>{if(open!==menu)open.hidePopover();});
-     menu.showPopover();
+     if(menu.matches(':popover-open')){menu.hidePopover();trigger.setAttribute('aria-expanded','false');return;}
+     closeProjectActionMenus();
+     menu.showPopover();trigger.setAttribute('aria-expanded','true');
      const rect=trigger.getBoundingClientRect();
      const menuRect=menu.getBoundingClientRect();
-     const gap=7,edge=10;
+     const gap=9,edge=12;
      let left=rect.right-menuRect.width;
      left=Math.max(edge,Math.min(left,window.innerWidth-menuRect.width-edge));
      let top=rect.bottom+gap;
@@ -1559,6 +1580,14 @@ const projectStatusPriority={'Planned':0,'On Hold':1,'Ongoing':2,'Completed':3,'
      menu.style.left=`${Math.round(left)}px`;
      menu.style.top=`${Math.round(top)}px`;
     };
+   });
+   document.querySelectorAll('.adv-project-actions-popover').forEach(menu=>{
+    menu.querySelectorAll('.adv-project-menu-item').forEach(item=>item.setAttribute('role','menuitem'));
+    menu.onclick=ev=>{if(ev.target.closest('.adv-project-menu-item')){
+     menu.hidePopover();
+     const trigger=[...document.querySelectorAll('[data-project-actions-trigger]')].find(x=>x.dataset.projectActionsTrigger===menu.id);
+     if(trigger)trigger.setAttribute('aria-expanded','false');
+    }};
    });
    document.querySelectorAll('[data-adv-view]').forEach(b=>{b.onclick=()=>{const p=projects.find(x=>String(x.id)===String(b.dataset.advView));if(p)showProjectDetails(p);};});
    document.querySelectorAll('[data-adv-edit]').forEach(b=>b.onclick=()=>showForm(projects.find(p=>String(p.id)===String(b.dataset.advEdit))||null));
@@ -5632,22 +5661,30 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-actions-trigger:hover{background:#e8f0ff;border-color:#9db8eb;color:#2457a6;transform:translateY(-1px)}
 #page-content:has(#adv-project-toolbar) .adv-project-actions-trigger:focus-visible{outline:3px solid rgba(59,130,246,.22);outline-offset:2px}
 .adv-project-actions-popover{
- position:fixed;inset:auto; margin:0; padding:7px; width:206px;max-width:calc(100vw - 24px);
- border:1px solid #e2e8f0;border-radius:12px;background:#fff;color:#26364d;
- box-shadow:0 16px 42px rgba(15,23,42,.18);z-index:99999;
+ position:fixed;inset:auto;margin:0;padding:8px;width:224px;max-width:calc(100vw - 24px);
+ border:1px solid rgba(203,213,225,.9);border-radius:16px;
+ background:linear-gradient(155deg,rgba(255,255,255,.99),rgba(247,250,255,.98));
+ color:#26364d;box-shadow:0 22px 55px rgba(15,23,42,.20),0 4px 12px rgba(30,64,120,.08);
+ z-index:99999;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+ transform-origin:top right;animation:advProjectMenuIn .14s ease-out;
 }
-.adv-project-actions-popover:popover-open{display:flex;flex-direction:column;gap:3px}
+@keyframes advProjectMenuIn{from{opacity:0;transform:translateY(-5px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.adv-project-actions-popover:popover-open{display:flex;flex-direction:column;gap:4px}
 .adv-project-actions-popover .adv-project-menu-item{
- width:100%;min-height:35px;padding:8px 10px;border:0;border-radius:8px;background:transparent;
- color:#334155;text-align:left;font:600 12px/1.25 inherit;cursor:pointer;display:flex;align-items:center;gap:10px;
+ width:100%;min-height:40px;padding:10px 12px;border:1px solid transparent;border-radius:10px;
+ background:transparent;color:#334155;text-align:left;font:600 12px/1.25 inherit;cursor:pointer;
+ display:flex;align-items:center;gap:11px;transition:background .15s ease,border-color .15s ease,transform .15s ease;
 }
-.adv-project-actions-popover .adv-project-menu-item span{width:16px;text-align:center;color:#64748b;font-size:14px}
-.adv-project-actions-popover .adv-project-menu-item:hover{background:#f1f5f9}
+.adv-project-actions-popover .adv-project-menu-item span{
+ width:27px;height:27px;flex:0 0 27px;display:inline-flex;align-items:center;justify-content:center;
+ border-radius:8px;background:#eef3fb;color:#48658e;font-size:14px;
+}
+.adv-project-actions-popover .adv-project-menu-item:hover{background:#f1f6ff;border-color:#e1eafe;transform:translateX(2px)}
 .adv-project-actions-popover .adv-project-menu-item.warning{color:#9a6700}
-.adv-project-actions-popover .adv-project-menu-item.warning span{color:#b7791f}
+.adv-project-actions-popover .adv-project-menu-item.warning span{color:#a66a12;background:#fff4dc}
 .adv-project-actions-popover .adv-project-menu-item.danger{color:#c2414b}
-.adv-project-actions-popover .adv-project-menu-item.danger span{color:#dc5964}
-.adv-project-menu-divider{height:1px;background:#edf1f6;margin:3px 2px}
+.adv-project-actions-popover .adv-project-menu-item.danger span{color:#dc5964;background:#fff0f1}
+.adv-project-menu-divider{height:1px;background:linear-gradient(90deg,transparent,#e5eaf2,transparent);margin:4px 3px}
 @media(max-width:700px){
  #page-content:has(#adv-project-toolbar) .adv-project-register-table thead th:last-child,
  #page-content:has(#adv-project-toolbar) .adv-project-register-table tbody td:last-child{width:58px;min-width:58px;max-width:58px}
