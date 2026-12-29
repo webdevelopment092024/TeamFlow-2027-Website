@@ -5610,19 +5610,19 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-project-actions-trigger:hover{background:#eef4ff;border-color:#cbd9f4;color:#2457a6}
 /* Always-visible compact Soft Color Premium action buttons */
 #page-content:has(#adv-project-toolbar) .adv-project-action-cell{
- width:166px;min-width:166px;max-width:166px;padding:8px 7px!important;vertical-align:middle;
+ width:144px;min-width:144px;max-width:144px;padding:9px 6px!important;vertical-align:middle;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-grid{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-btn{
- min-width:0;width:100%;min-height:34px;padding:5px 4px;border:1px solid transparent;border-radius:8px;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
- font:650 10px/1.15 inherit;text-align:center;white-space:normal;overflow-wrap:anywhere;
+ min-width:0;width:100%;min-height:52px;padding:7px 3px;border:1px solid transparent;border-radius:9px;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+ font:650 10px/1.2 inherit;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;
  cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-btn>span:first-child{
- font-size:13px;line-height:1;
+ font-size:14px;line-height:1;
 }
 #page-content:has(#adv-project-toolbar) .adv-project-action-btn:hover{
  transform:translateY(-1px);filter:saturate(1.08);box-shadow:0 3px 8px rgba(15,23,42,.10)
@@ -5632,14 +5632,14 @@ ensureTeamFlowTableLayoutFixes();
 #page-content:has(#adv-project-toolbar) .adv-action-fund{background:#e0f7fa;border-color:#c9f0f4;color:#0e7490}
 #page-content:has(#adv-project-toolbar) .adv-action-cancel{background:#fff4e5;border-color:#ffebc7;color:#b45309}
 #page-content:has(#adv-project-toolbar) .adv-action-delete{
- grid-column:1/-1;min-height:31px;flex-direction:row;gap:6px;
+ grid-column:1/-1;min-height:38px;flex-direction:row;gap:7px;
  background:#fdebec;border-color:#fbd8dc;color:#b91c1c;
 }
 @media(max-width:700px){
  #page-content:has(#adv-project-toolbar) .adv-project-action-cell{
-  width:150px;min-width:150px;max-width:150px;
+  width:136px;min-width:136px;max-width:136px;
  }
- #page-content:has(#adv-project-toolbar) .adv-project-action-btn{font-size:9px;min-height:32px}
+ #page-content:has(#adv-project-toolbar) .adv-project-action-btn{font-size:9px;min-height:48px}
 }
 #page-content:has(#adv-project-toolbar) #adv-project-count{
  padding:5px 9px;border:1px solid #e4eaf3;border-radius:999px;background:#f7f9fc;color:#64748b;font-size:10px;font-weight:700
