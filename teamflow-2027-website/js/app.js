@@ -5220,7 +5220,7 @@ async function memberFinancials(){
  if(profile?.role!=='admin'){location.href='dashboard.html';return;}
  const root=$('#page-content');
  let members=[],entries=[],deductions=[],allocations=[],projects=[],settings={auto_deduct_enabled:true,auto_advance:true,auto_fine:true};
- let memberFilter='all',entryFilter='all',searchText='';
+ let memberFilter='all',entryFilter='all',searchText='',dashboardMember='all';
  const fmt=n=>money(Number(n||0));
  const dateNow=()=>new Date().toISOString().slice(0,10);
  const memberMap=()=>new Map(members.map(m=>[String(m.member_id),m]));
@@ -5251,6 +5251,13 @@ async function memberFinancials(){
    .mf-page{display:grid;gap:16px}.mf-hero{border-radius:18px;padding:22px 24px;background:linear-gradient(115deg,#111e39,#1d4778 70%,#2563a8);color:#fff;box-shadow:0 12px 28px rgba(20,40,80,.15)}
    .mf-hero h2{margin:6px 0;color:#fff;font-size:22px}.mf-hero p{margin:0;color:#d9e7f8;font-size:13px}.mf-eyebrow{font-size:10px;letter-spacing:1.3px;font-weight:800;color:#bdd6f7;text-transform:uppercase}
    .mf-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.mf-kpi{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:17px;box-shadow:0 5px 18px rgba(20,40,80,.045);min-width:0}.mf-kpi small{display:block;color:#718096;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}.mf-kpi strong{display:block;font-size:22px;margin-top:8px;color:#172b4d;overflow-wrap:anywhere}.mf-kpi.advance{border-left:4px solid #3b82f6}.mf-kpi.fine{border-left:4px solid #ef4444}.mf-kpi.adjusted{border-left:4px solid #10b981}.mf-kpi.count{border-left:4px solid #8b5cf6}
+   .mf-dashboard{padding:18px}
+   .mf-dashboard-head{align-items:flex-end}
+   .mf-dashboard-filter{display:grid;gap:5px;min-width:230px;color:#738096;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+   .mf-dashboard-filter select{width:100%;min-height:40px;padding:9px 12px;border:1px solid #dce3ed;border-radius:10px;background:#fff;color:#24334b;font:inherit;font-size:13px;letter-spacing:normal;text-transform:none}
+   .mf-dashboard-member{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px;padding:11px 13px;border:1px solid #e7edf5;border-radius:11px;background:#f8faff}
+   .mf-dashboard-member strong{color:#1e2d45;font-size:13px}
+   .mf-dashboard-member>span:not(.mf-pill){color:#8290a3;font-size:11px}
    .mf-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mf-toolbar input,.mf-toolbar select,.mf-form input,.mf-form select,.mf-form textarea{border:1px solid #dce3ed;border-radius:10px;padding:10px 12px;background:#fff;color:#24334b;min-height:40px;font:inherit;max-width:100%;box-sizing:border-box}.mf-toolbar input{flex:1;min-width:200px}.mf-table-wrap{width:100%;overflow:auto}.mf-table{width:100%;border-collapse:collapse;min-width:820px}.mf-table th{background:#f6f8fb;color:#738096;font-size:10px;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:12px 11px;white-space:nowrap}.mf-table td{padding:12px 11px;border-top:1px solid #edf0f5;font-size:12px;vertical-align:middle}.mf-pill{display:inline-flex;padding:4px 9px;border-radius:99px;font-size:10px;font-weight:800;background:#eff6ff;color:#1d4ed8}.mf-pill.fine{background:#fff1f2;color:#be123c}.mf-pill.settled{background:#ecfdf5;color:#047857}.mf-pill.void{background:#f1f5f9;color:#64748b}.mf-section{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:17px;box-shadow:0 6px 20px rgba(20,40,80,.04)}.mf-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.mf-section-head h3{margin:0;font-size:15px}.mf-muted{font-size:11px;color:#7b8798}.mf-modal{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:16000;display:grid;place-items:center;padding:16px}.mf-modal-card{width:min(650px,96vw);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 25px 70px rgba(0,0,0,.22)}.mf-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mf-form label{display:grid;gap:6px;font-size:11px;font-weight:700;color:#526176}.mf-form .wide{grid-column:1/-1}.mf-form textarea{min-height:76px;resize:vertical}.mf-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}.mf-settings{display:flex;flex-wrap:wrap;align-items:center;gap:14px}.mf-toggle{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}.mf-toggle input{width:17px;height:17px}
 
    .mf-member-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:-2px}
@@ -5368,13 +5375,29 @@ async function memberFinancials(){
   member.onchange=update;
  };
  const render=()=>{
-  const advance=totalFor('advance'),fine=totalFor('fine'),deducted=deductions.reduce((n,d)=>n+Number(d.amount||0),0),count=activeEntries().length;
+  const allSelected=dashboardMember==='all';
+  const selectedMember=allSelected?null:members.find(m=>String(m.member_id)===String(dashboardMember));
+  const advance=allSelected?totalFor('advance'):balanceFor(dashboardMember,'advance');
+  const fine=allSelected?totalFor('fine'):balanceFor(dashboardMember,'fine');
+  const deducted=allSelected
+    ? deductions.reduce((n,d)=>n+Number(d.amount||0),0)
+    : memberAdjusted(dashboardMember);
+  const count=allSelected?activeEntries().length:memberEntryCount(dashboardMember);
   const mem=memberMap(),projectsBy=projectMap();
   root.innerHTML=`<div class="mf-page">
    <section class="mf-hero"><div class="mf-eyebrow">Finance & Admin · Member Ledger</div><h2>Member Advance & Fine Management</h2><p>Record member advances and fines, track outstanding balances and recover them through future project payments.</p></section>
-   <div class="mf-kpis"><div class="mf-kpi advance"><small>Outstanding Advances</small><strong>${fmt(advance)}</strong></div><div class="mf-kpi fine"><small>Outstanding Fines</small><strong>${fmt(fine)}</strong></div><div class="mf-kpi adjusted"><small>Total Adjusted</small><strong>${fmt(deducted)}</strong></div><div class="mf-kpi count"><small>Open Ledger Entries</small><strong>${count}</strong></div></div>
-   <section class="mf-section"><div class="mf-section-head"><div><h3>Member-wise Financial Summary</h3><div class="mf-muted">Each member's outstanding advance, fine and total recovered amount.</div></div><span class="mf-pill">${members.length} members</span></div>
-    <div class="mf-member-summary">${members.map(m=>{const a=balanceFor(m.member_id,'advance'),f=balanceFor(m.member_id,'fine'),adj=memberAdjusted(m.member_id),open=memberEntryCount(m.member_id);return `<article class="mf-member-card"><div class="mf-member-card-head"><div><strong>${esc(m.full_name||'Member')}</strong><small>${esc(m.member_id)}${m.status?` · ${esc(m.status)}`:''}</small></div><span class="mf-member-card-total">Due ${fmt(a+f)}</span></div><div class="mf-member-card-stats"><div><span>Advance Due</span><strong>${fmt(a)}</strong></div><div><span>Fine Due</span><strong>${fmt(f)}</strong></div><div><span>Total Adjusted</span><strong>${fmt(adj)}</strong></div><div><span>Open Entries</span><strong>${open}</strong></div></div></article>`;}).join('')}</div>
+   <section class="mf-section mf-dashboard">
+    <div class="mf-section-head mf-dashboard-head">
+     <div><h3>Financial Dashboard</h3><div class="mf-muted">${allSelected?'Combined financial position of all members.':`Financial position for ${esc(selectedMember?.full_name||dashboardMember)}.`}</div></div>
+     <label class="mf-dashboard-filter"><span>Dashboard Member</span><select id="mf-dashboard-member"><option value="all">All Members</option>${memberOptions()}</select></label>
+    </div>
+    <div class="mf-kpis">
+     <div class="mf-kpi advance"><small>Outstanding Advances</small><strong>${fmt(advance)}</strong></div>
+     <div class="mf-kpi fine"><small>Outstanding Fines</small><strong>${fmt(fine)}</strong></div>
+     <div class="mf-kpi adjusted"><small>Total Adjusted</small><strong>${fmt(deducted)}</strong></div>
+     <div class="mf-kpi count"><small>Open Ledger Entries</small><strong>${count}</strong></div>
+    </div>
+    ${!allSelected&&selectedMember?`<div class="mf-dashboard-member"><strong>${esc(selectedMember.full_name||'Member')}</strong><span>${esc(selectedMember.member_id)}${selectedMember.status?` · ${esc(selectedMember.status)}`:''}</span><span class="mf-pill">Total Due ${fmt(advance+fine)}</span></div>`:''}
    </section>
    <section class="mf-section"><div class="mf-section-head"><div><h3>Deduction Settings</h3><div class="mf-muted">Automatic deductions run when a new project installment is recorded. Manual deductions remain available to Admin.</div></div><span class="mf-pill ${settings.auto_deduct_enabled?'settled':''}">${settings.auto_deduct_enabled?'Automatic ON':'Automatic OFF'}</span></div>
     <div class="mf-settings"><label class="mf-toggle"><input id="mf-auto-enabled" type="checkbox" ${settings.auto_deduct_enabled?'checked':''}> Enable automatic deduction</label><label class="mf-toggle"><input id="mf-auto-advance" type="checkbox" ${settings.auto_advance?'checked':''}> Deduct advances</label><label class="mf-toggle"><input id="mf-auto-fine" type="checkbox" ${settings.auto_fine?'checked':''}> Deduct fines</label><span class="mf-muted">Priority: Advance first, then Fine</span></div>
@@ -5387,6 +5410,8 @@ async function memberFinancials(){
     <div class="mf-table-wrap"><table class="mf-table"><thead><tr><th>Date</th><th>Member</th><th>Project</th><th>Type</th><th>Mode</th><th>Amount</th><th>Notes</th></tr></thead><tbody>${deductions.map(d=>{const m=mem.get(String(d.member_id)),p=projectsBy.get(String(d.project_id));return `<tr><td>${esc(formatDateTimeDisplay(d.created_at))}</td><td>${esc(m?.full_name||d.member_id)}<div class="mf-muted">${esc(d.member_id)}</div></td><td>${esc(p?.project_name||d.project_id||'—')}<div class="mf-muted">${esc(p?.project_code||'')}</div></td><td><span class="mf-pill ${d.entry_type==='fine'?'fine':''}">${esc(d.entry_type)}</span></td><td>${esc(d.deduction_mode||'—')}</td><td><strong>${fmt(d.amount)}</strong></td><td>${esc(d.notes||'—')}</td></tr>`;}).join('')||'<tr><td colspan="7" style="text-align:center;padding:24px;color:#8792a2">No deductions recorded yet.</td></tr>'}</tbody></table></div>
    </section>
   </div>`;
+  $('#mf-dashboard-member').value=dashboardMember;
+  $('#mf-dashboard-member').onchange=e=>{dashboardMember=e.target.value;render();};
   $('#mf-add-advance').onclick=()=>addEntry('advance');$('#mf-add-fine').onclick=()=>addEntry('fine');$('#mf-manual-deduct').onclick=openManualDeduction;$('#mf-export').onclick=exportCsv;
   root.querySelectorAll('[data-mf-edit]').forEach(btn=>btn.onclick=()=>editEntry(btn.dataset.mfEdit));
   root.querySelectorAll('[data-mf-delete]').forEach(btn=>btn.onclick=()=>voidEntry(btn.dataset.mfDelete));
