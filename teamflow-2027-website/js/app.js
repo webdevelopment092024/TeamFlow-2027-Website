@@ -3781,50 +3781,65 @@ async function paymentCredits(){
  const memberName=id=>memberById.get(String(id))?.full_name||id||'Unknown member';
  const projectName=id=>projectById.get(String(id))?.project_name||id||'Unknown project';
  const fmt=n=>money(n);
- const available=credits.reduce((s,c)=>s+Number(c.available_amount||0),0);
- const applied=credits.reduce((s,c)=>s+Number(c.applied_amount||0),0);
- const total=credits.reduce((s,c)=>s+Number(c.original_amount||0),0);
- $('#page-content').innerHTML=`
- <div class="grid kpis">
-  <div class="card"><div class="kpi-label">TOTAL CREDIT CREATED</div><div class="kpi-value">${fmt(total)}</div></div>
-  <div class="card"><div class="kpi-label">AVAILABLE CREDIT</div><div class="kpi-value">${fmt(available)}</div></div>
-  <div class="card"><div class="kpi-label">TRANSFERRED TO PROJECTS</div><div class="kpi-value">${fmt(applied)}</div></div>
-  <div class="card"><div class="kpi-label">CREDIT RECORDS</div><div class="kpi-value">${credits.length}</div></div>
- </div>
- <div class="card" style="margin-top:14px">
-  <div class="card-head"><h3>Available Payment Credits</h3><span>${credits.filter(c=>Number(c.available_amount||0)>0.005).length} open credits</span></div>
-  <p class="muted" style="font-size:12px">Money already paid to a member for a cancelled project. Applying credit to another project reduces its outstanding amount without creating a second cash payment.</p>
-  <div class="table-wrap"><table><thead><tr><th>Member</th><th>Source Project</th><th>Paid Before Cancellation</th><th>Credit Created</th><th>Already Applied</th><th>Available</th><th>Action</th></tr></thead><tbody>
-  ${credits.map(c=>`<tr><td><strong>${esc(memberName(c.member_id))}</strong><small class="muted" style="display:block">${esc(c.member_id)}</small></td><td>${esc(projectName(c.source_project_id))}<small class="muted" style="display:block">${esc(c.source_project_id)}</small></td><td>${fmt(c.paid_before_cancellation)}</td><td>${fmt(c.original_amount)}</td><td>${fmt(c.applied_amount)}</td><td><strong>${fmt(c.available_amount)}</strong></td><td>${Number(c.available_amount||0)>0.005?`<button class="btn primary" type="button" data-credit-apply="${esc(c.credit_id)}">Apply Credit</button>`:'<span class="muted">Fully used</span>'}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">No cancelled-project credits have been created yet.</td></tr>'}
-  </tbody></table></div>
- </div>
- <div class="card" style="margin-top:14px"><div class="card-head"><h3>Credit Transfer History</h3><span>${transactions.length} entries</span></div>
-  <div class="table-wrap"><table><thead><tr><th>Date</th><th>Member</th><th>From Cancelled Project</th><th>Applied To Project</th><th>Amount</th><th>Notes</th></tr></thead><tbody>
-  ${transactions.map(t=>`<tr><td>${esc(t.created_at?formatDateTimeDisplay(t.created_at):'—')}</td><td>${esc(memberName(t.member_id))}<small class="muted" style="display:block">${esc(t.member_id)}</small></td><td>${esc(projectName(t.source_project_id))}</td><td>${esc(projectName(t.target_project_id))}</td><td><strong>${fmt(t.amount)}</strong></td><td>${esc(t.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No credit transfers have been made.</td></tr>'}
-  </tbody></table></div>
- </div>`;
- document.querySelectorAll('[data-credit-apply]').forEach(button=>button.onclick=()=>{
-  const credit=credits.find(c=>String(c.credit_id)===String(button.dataset.creditApply));if(!credit)return;
-  const memberAllocations=allocations.filter(a=>String(a.member_id)===String(credit.member_id)&&Number(a.assigned_amount||0)-Number(a.paid_amount||0)>0.005&&!['cancelled','canceled'].includes(String(projectById.get(String(a.project_id))?.status||'').toLowerCase()));
-  const modal=document.createElement('div');modal.className='modal-backdrop open';modal.style.zIndex='14000';
-  modal.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="width:min(560px,94vw);max-height:90vh;overflow:auto"><div class="modal-head"><div><h2>Apply Existing Credit</h2><small class="muted">${esc(memberName(credit.member_id))} · Available ${fmt(credit.available_amount)}</small></div><button class="btn ghost" type="button" data-credit-close>✕</button></div>
-   <form id="credit-apply-form"><label>Target Project & Member Allocation<select name="target_worker_payment_id" class="input" required><option value="">Select an active project allocation…</option>${memberAllocations.map(a=>{const p=projectById.get(String(a.project_id));return `<option value="${esc(a.id)}" data-due="${Math.max(0,Number(a.assigned_amount||0)-Number(a.paid_amount||0))}">${esc(p?.project_name||a.project_id)} · ${esc(p?.project_code||a.project_id)} · Due ${fmt(Math.max(0,Number(a.assigned_amount||0)-Number(a.paid_amount||0)))}</option>`}).join('')}</select></label>
-   <label style="margin-top:12px">Credit Amount to Apply (BDT)<input name="amount" type="number" min="0.01" max="${Number(credit.available_amount||0).toFixed(2)}" step="0.01" required></label>
-   <label style="margin-top:12px">Note (Optional)<textarea name="notes" rows="2" placeholder="e.g. Transfer from cancelled project"></textarea></label>
-   <div class="notice" style="margin-top:12px">This is an internal credit transfer, not a new cash payment. The target project's outstanding amount will decrease.</div><p class="form-message" data-credit-error></p>
-   <div class="modal-actions"><button type="button" class="btn ghost" data-credit-close>Cancel</button><button type="submit" class="btn primary">Confirm Credit Transfer</button></div></form></div>`;
-  document.body.appendChild(modal);const close=()=>modal.remove();modal.querySelectorAll('[data-credit-close]').forEach(b=>b.onclick=close);modal.addEventListener('click',e=>{if(e.target===modal)close();});
-  const form=modal.querySelector('#credit-apply-form');const select=form.elements.target_worker_payment_id;const amountInput=form.elements.amount;const error=modal.querySelector('[data-credit-error]');
-  select.onchange=()=>{const due=Number(select.selectedOptions[0]?.dataset.due||0);amountInput.max=Math.min(due,Number(credit.available_amount||0)).toFixed(2);amountInput.placeholder=`Maximum ${fmt(amountInput.max)}`;};
-  form.onsubmit=async e=>{e.preventDefault();error.textContent='';const allocationId=select.value,amount=Number(amountInput.value);const allocation=allocationById.get(String(allocationId));const due=allocation?Number(allocation.assigned_amount||0)-Number(allocation.paid_amount||0):0;
-   if(!allocation){error.textContent='Select a valid target allocation.';return;}if(!Number.isFinite(amount)||amount<=0||amount>Number(credit.available_amount||0)+0.005||amount>due+0.005){error.textContent='Amount must not exceed the available credit or the target project due amount.';return;}
-   const save=form.querySelector('[type="submit"]');save.disabled=true;save.textContent='Applying…';
-   const {error:rpcError}=await supabase.rpc('apply_project_payment_credit',{p_credit_id:credit.credit_id,p_target_worker_payment_id:allocation.id,p_amount:amount,p_notes:form.elements.notes.value.trim()||null});
-   if(rpcError){error.textContent=rpcError.message;save.disabled=false;save.textContent='Confirm Credit Transfer';return;}close();await paymentCredits();
-  };
- });
+ let selectedMember='all';
+ const styleId='teamflow-payment-credits-premium-style';
+ if(!document.getElementById(styleId)){const style=document.createElement('style');style.id=styleId;style.textContent=`
+  .pc-page{display:grid;gap:16px}.pc-hero{position:relative;overflow:hidden;border-radius:20px;padding:24px 26px;color:#fff;background:linear-gradient(115deg,#101d3a 0%,#173b70 58%,#2563a9 100%);box-shadow:0 14px 34px rgba(18,42,80,.18)}.pc-hero:after{content:"";position:absolute;width:260px;height:260px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:5%;top:-150px;box-shadow:0 0 0 34px rgba(255,255,255,.035),0 0 0 72px rgba(255,255,255,.025)}.pc-eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#c8ddff;text-transform:uppercase}.pc-hero h2{margin:8px 0 5px;font-size:23px;color:#fff}.pc-hero p{margin:0;color:#d8e6fa;font-size:12px;max-width:650px}.pc-hero-count{position:absolute;right:24px;top:22px;z-index:1;padding:10px 14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);border-radius:13px;font-size:12px;color:#e7f0ff}.pc-filter-card{display:flex;align-items:end;gap:16px;justify-content:space-between;padding:17px 19px;border:1px solid #e3e9f2;border-radius:16px;background:linear-gradient(135deg,#fff,#f7faff);box-shadow:0 7px 22px rgba(25,48,83,.055)}.pc-filter-main{flex:1;min-width:220px}.pc-filter-label{display:block;margin:0 0 7px;color:#68768c;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase}.pc-filter-select{width:100%;min-height:42px;border:1px solid #dce4ef;border-radius:11px;background:#fff;color:#1e293b;padding:0 13px;font:inherit;font-size:13px;outline:none}.pc-filter-select:focus{border-color:#5685e8;box-shadow:0 0 0 3px rgba(59,130,246,.12)}.pc-filter-hint{font-size:11px;color:#7b8799;white-space:nowrap;padding-bottom:12px}.pc-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.pc-kpi{position:relative;overflow:hidden;padding:17px 18px;border:1px solid #e4eaf2;border-radius:15px;background:linear-gradient(145deg,#fff,#f8faff);box-shadow:0 7px 20px rgba(20,40,75,.055)}.pc-kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--pc-accent,#3976e8)}.pc-kpi-label{font-size:10px;font-weight:800;letter-spacing:.8px;color:#78869a;text-transform:uppercase}.pc-kpi-value{font-size:23px;font-weight:800;color:#15243b;margin-top:8px;letter-spacing:-.5px}.pc-kpi-foot{font-size:10px;color:#8a96a8;margin-top:4px}.pc-panel{border:1px solid #e4eaf2;border-radius:17px;background:#fff;padding:18px 19px;box-shadow:0 8px 24px rgba(20,40,75,.05)}.pc-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.pc-panel-head h3{font-size:15px;margin:0;color:#1d2b43}.pc-pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 10px;background:#eef4ff;color:#3567c5;font-size:10px;font-weight:800}.pc-desc{font-size:11px;line-height:1.6;color:#78869a;margin:0 0 13px}.pc-table-wrap{border:1px solid #e8edf4;border-radius:12px;overflow:auto}.pc-table-wrap table{min-width:820px;margin:0}.pc-table-wrap thead th{background:#f5f8fc;color:#718096;font-size:9px;letter-spacing:.7px;text-transform:uppercase;white-space:nowrap}.pc-table-wrap tbody td{font-size:11px;vertical-align:middle}.pc-amount{font-weight:800;color:#172b49}.pc-available{color:#07875d;font-weight:800}.pc-empty{padding:28px 12px;text-align:center;color:#8491a3;font-size:12px}.pc-member-name{font-weight:750;color:#24344d}.pc-member-id{display:block;color:#8b97a8;font-size:10px;margin-top:3px}.pc-action{white-space:nowrap}.pc-action .btn{border-radius:9px;box-shadow:0 4px 10px rgba(37,99,235,.12)}@media(max-width:900px){.pc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-hero-count{position:static;display:inline-block;margin-top:14px}.pc-hero{padding:20px}.pc-filter-card{align-items:stretch;flex-direction:column;gap:8px}.pc-filter-hint{padding:0;white-space:normal}}@media(max-width:520px){.pc-kpis{grid-template-columns:1fr 1fr;gap:9px}.pc-kpi{padding:14px 12px}.pc-kpi-value{font-size:18px}.pc-hero h2{font-size:20px}.pc-panel{padding:14px 12px}}
+ `;document.head.appendChild(style);}
+ const root=$('#page-content');
+ function render(){
+  const visibleCredits=selectedMember==='all'?credits:credits.filter(c=>String(c.member_id)===selectedMember);
+  const visibleTransactions=selectedMember==='all'?transactions:transactions.filter(t=>String(t.member_id)===selectedMember);
+  const available=visibleCredits.reduce((s,c)=>s+Number(c.available_amount||0),0);
+  const applied=visibleCredits.reduce((s,c)=>s+Number(c.applied_amount||0),0);
+  const total=visibleCredits.reduce((s,c)=>s+Number(c.original_amount||0),0);
+  const openCount=visibleCredits.filter(c=>Number(c.available_amount||0)>0.005).length;
+  const selectedLabel=selectedMember==='all'?'All Members':memberName(selectedMember);
+  root.innerHTML=`<div class="pc-page">
+   <section class="pc-hero"><div class="pc-eyebrow">✦ Finance workspace · Member-wise tracking</div><h2>Payment Credit Ledger</h2><p>Track paid amounts retained from cancelled projects and safely transfer available credit to another project for the same member.</p><div class="pc-hero-count"><strong>${visibleCredits.length}</strong> credit records · <strong>${visibleTransactions.length}</strong> transfers</div></section>
+   <section class="pc-filter-card"><div class="pc-filter-main"><label class="pc-filter-label" for="pc-member-filter">Filter by team member</label><select id="pc-member-filter" class="pc-filter-select"><option value="all" ${selectedMember==='all'?'selected':''}>All Members — show everyone</option>${members.map(m=>`<option value="${esc(m.member_id)}" ${selectedMember===String(m.member_id)?'selected':''}>${esc(m.full_name||m.member_id)} — ${esc(m.member_id)}</option>`).join('')}</select></div><div class="pc-filter-hint">Currently showing: <strong>${esc(selectedLabel)}</strong></div></section>
+   <section class="pc-kpis">
+    <div class="pc-kpi" style="--pc-accent:#3976e8"><div class="pc-kpi-label">Total Credit Created</div><div class="pc-kpi-value">${fmt(total)}</div><div class="pc-kpi-foot">Cancelled-project paid amount</div></div>
+    <div class="pc-kpi" style="--pc-accent:#07966b"><div class="pc-kpi-label">Available Credit</div><div class="pc-kpi-value">${fmt(available)}</div><div class="pc-kpi-foot">Ready to apply to a new project</div></div>
+    <div class="pc-kpi" style="--pc-accent:#d99118"><div class="pc-kpi-label">Transferred to Projects</div><div class="pc-kpi-value">${fmt(applied)}</div><div class="pc-kpi-foot">Already used credit</div></div>
+    <div class="pc-kpi" style="--pc-accent:#7658d6"><div class="pc-kpi-label">Open Credit Records</div><div class="pc-kpi-value">${openCount}</div><div class="pc-kpi-foot">${visibleCredits.length} total records for this filter</div></div>
+   </section>
+   <section class="pc-panel"><div class="pc-panel-head"><h3>Available Payment Credits</h3><span class="pc-pill">${openCount} open credits</span></div><p class="pc-desc">Money already paid to a member for a cancelled project. Applying credit reduces the selected member’s outstanding amount without creating a second cash payment.</p>
+    <div class="pc-table-wrap"><table><thead><tr><th>Member</th><th>Source Project</th><th>Paid Before Cancellation</th><th>Credit Created</th><th>Already Applied</th><th>Available</th><th>Action</th></tr></thead><tbody>
+    ${visibleCredits.map(c=>`<tr><td><span class="pc-member-name">${esc(memberName(c.member_id))}</span><small class="pc-member-id">${esc(c.member_id)}</small></td><td>${esc(projectName(c.source_project_id))}<small class="pc-member-id">${esc(c.source_project_id)}</small></td><td>${fmt(c.paid_before_cancellation)}</td><td>${fmt(c.original_amount)}</td><td>${fmt(c.applied_amount)}</td><td><strong class="pc-available">${fmt(c.available_amount)}</strong></td><td class="pc-action">${Number(c.available_amount||0)>0.005?`<button class="btn primary" type="button" data-credit-apply="${esc(c.credit_id)}">Apply Credit</button>`:'<span class="pc-pill">Fully used</span>'}</td></tr>`).join('')||'<tr><td colspan="7"><div class="pc-empty">No payment credits found for this member.</div></td></tr>'}
+    </tbody></table></div>
+   </section>
+   <section class="pc-panel"><div class="pc-panel-head"><h3>Credit Transfer History</h3><span class="pc-pill">${visibleTransactions.length} entries</span></div><p class="pc-desc">A permanent audit trail of credit moved from a cancelled project to another project.</p>
+    <div class="pc-table-wrap"><table><thead><tr><th>Date</th><th>Member</th><th>From Cancelled Project</th><th>Applied To Project</th><th>Amount</th><th>Notes</th></tr></thead><tbody>
+    ${visibleTransactions.map(t=>`<tr><td>${esc(t.created_at?formatDateTimeDisplay(t.created_at):'—')}</td><td><span class="pc-member-name">${esc(memberName(t.member_id))}</span><small class="pc-member-id">${esc(t.member_id)}</small></td><td>${esc(projectName(t.source_project_id))}</td><td>${esc(projectName(t.target_project_id))}</td><td><strong class="pc-amount">${fmt(t.amount)}</strong></td><td>${esc(t.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="6"><div class="pc-empty">No credit transfers for this member yet.</div></td></tr>'}
+    </tbody></table></div>
+   </section>
+  </div>`;
+  const filter=root.querySelector('#pc-member-filter');
+  filter.onchange=()=>{selectedMember=filter.value;render();};
+  root.querySelectorAll('[data-credit-apply]').forEach(button=>button.onclick=()=>{
+   const credit=visibleCredits.find(c=>String(c.credit_id)===String(button.dataset.creditApply));if(!credit)return;
+   const memberAllocations=allocations.filter(a=>String(a.member_id)===String(credit.member_id)&&Number(a.assigned_amount||0)-Number(a.paid_amount||0)>0.005&&!['cancelled','canceled'].includes(String(projectById.get(String(a.project_id))?.status||'').toLowerCase()));
+   const modal=document.createElement('div');modal.className='modal-backdrop open';modal.style.zIndex='14000';
+   modal.innerHTML=`<div class="modal" role="dialog" aria-modal="true" style="width:min(560px,94vw);max-height:90vh;overflow:auto"><div class="modal-head"><div><h2>Apply Existing Credit</h2><small class="muted">${esc(memberName(credit.member_id))} · Available ${fmt(credit.available_amount)}</small></div><button class="btn ghost" type="button" data-credit-close>✕</button></div>
+    <form id="credit-apply-form"><label>Target Project & Member Allocation<select name="target_worker_payment_id" class="input" required><option value="">Select an active project allocation…</option>${memberAllocations.map(a=>{const p=projectById.get(String(a.project_id));return `<option value="${esc(a.id)}" data-due="${Math.max(0,Number(a.assigned_amount||0)-Number(a.paid_amount||0))}">${esc(p?.project_name||a.project_id)} · ${esc(p?.project_code||a.project_id)} · Due ${fmt(Math.max(0,Number(a.assigned_amount||0)-Number(a.paid_amount||0)))}</option>`}).join('')}</select></label>
+    <label style="margin-top:12px">Credit Amount to Apply (BDT)<input name="amount" type="number" min="0.01" max="${Number(credit.available_amount||0).toFixed(2)}" step="0.01" required></label>
+    <label style="margin-top:12px">Note (Optional)<textarea name="notes" rows="2" placeholder="e.g. Transfer from cancelled project"></textarea></label>
+    <div class="notice" style="margin-top:12px">This is an internal credit transfer, not a new cash payment. The target project's outstanding amount will decrease.</div><p class="form-message" data-credit-error></p>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-credit-close>Cancel</button><button type="submit" class="btn primary">Confirm Credit Transfer</button></div></form></div>`;
+   document.body.appendChild(modal);const close=()=>modal.remove();modal.querySelectorAll('[data-credit-close]').forEach(b=>b.onclick=close);modal.addEventListener('click',e=>{if(e.target===modal)close();});
+   const form=modal.querySelector('#credit-apply-form');const select=form.elements.target_worker_payment_id;const amountInput=form.elements.amount;const error=modal.querySelector('[data-credit-error]');
+   select.onchange=()=>{const due=Number(select.selectedOptions[0]?.dataset.due||0);amountInput.max=Math.min(due,Number(credit.available_amount||0)).toFixed(2);amountInput.placeholder=`Maximum ${fmt(amountInput.max)}`;};
+   form.onsubmit=async e=>{e.preventDefault();error.textContent='';const allocationId=select.value,amount=Number(amountInput.value);const allocation=allocationById.get(String(allocationId));const due=allocation?Number(allocation.assigned_amount||0)-Number(allocation.paid_amount||0):0;
+    if(!allocation){error.textContent='Select a valid target allocation.';return;}if(!Number.isFinite(amount)||amount<=0||amount>Number(credit.available_amount||0)+0.005||amount>due+0.005){error.textContent='Amount must not exceed the available credit or the target project due amount.';return;}
+    const save=form.querySelector('[type="submit"]');save.disabled=true;save.textContent='Applying…';
+    const {error:rpcError}=await supabase.rpc('apply_project_payment_credit',{p_credit_id:credit.credit_id,p_target_worker_payment_id:allocation.id,p_amount:amount,p_notes:form.elements.notes.value.trim()||null});
+    if(rpcError){error.textContent=rpcError.message;save.disabled=false;save.textContent='Confirm Credit Transfer';return;}close();await paymentCredits();
+   };
+  });
+ }
+ render();
 }
-
 async function projectMemberPayments(){
  if(profile.role!=='admin'){location.href='dashboard.html';return;}
  const [{data:projects,error:pe},{data:members,error:me},{data:assignments,error:ae},{data:records,error:re}] = await Promise.all([
