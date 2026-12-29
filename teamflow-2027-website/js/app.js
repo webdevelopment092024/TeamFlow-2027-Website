@@ -2956,7 +2956,7 @@ async function records(){
     <td>${esc(r.submitted_at?formatDateTimeDisplay(r.submitted_at):'—')}</td>
     <td><a class="btn ghost" href="deliveries.html?project=${encodeURIComponent(r.project_id)}">View Delivery</a></td>
    </tr>`).join('');
-   return `<div class="worklog-project-section"><div class="worklog-project-section-head"><strong>${title}</strong><span class="pill ${badgeColor}">${rows.length}</span></div><div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
+   return `<div class="worklog-project-section"><div class="worklog-project-section-head"><strong>${title}</strong><span class="pill ${badgeColor}">${rows.length}</span></div><div class="table-wrap"><table><thead><tr><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Payment Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
   };
   const drawWorkLogMembers=()=>{
    const pages=Math.max(1,Math.ceil(filtered.length/pageSize));pageNo=Math.min(Math.max(1,pageNo),pages);
@@ -4346,9 +4346,19 @@ async function memberProjects(){
 document.head.appendChild(premiumStyle);
  let selectedFilter='__all__',activeTab='details',searchTerm='',pageSize=10,currentPage=1;
  const categories=[['ongoing','Ongoing Projects','blue'],['completed','Completed Projects','green'],['delivery','Delivery Projects','amber'],['cancelled','Cancelled Projects','red']];
+ const paymentStatusForMemberProject=r=>{
+  const allocations=paymentRows.filter(p=>String(p.member_id)===String(r.member_id)&&(
+   String(p.project_id)===String(r.project_id)||String(p.project_code)===String(r.project_code)
+  ));
+  if(!allocations.length)return 'Not Assigned';
+  const assigned=allocations.reduce((sum,p)=>sum+Number(p.assigned||0),0);
+  const paid=allocations.reduce((sum,p)=>sum+Number(p.paid||0),0);
+  const due=Math.max(0,Number((assigned-paid).toFixed(2)));
+  return assigned<=0.005?'Not Assigned':due<=0.005?'Paid':paid>0.005?'Partially Paid':'Unpaid';
+ };
  const currentRows=()=>{
   let base=selectedFilter==='__all__'?rows.slice():selectedFilter==='__owner__'?ownerRows.slice():rows.filter(r=>r.member_id===selectedFilter);
-  if(searchTerm){const q=searchTerm.toLowerCase();base=base.filter(r=>`${r.member_name} ${r.member_id} ${r.project_name} ${r.project_code} ${r.project_status} ${r.delivery_status} ${r.category}`.toLowerCase().includes(q));}
+  if(searchTerm){const q=searchTerm.toLowerCase();base=base.filter(r=>`${r.member_name} ${r.member_id} ${r.project_name} ${r.project_code} ${r.project_status} ${r.delivery_status} ${paymentStatusForMemberProject(r)} ${r.category}`.toLowerCase().includes(q));}
   return base;
  };
  const statCard=(label,value)=>`<div class="member-project-stat"><small>${label}</small><strong>${value}</strong></div>`;
@@ -4363,7 +4373,7 @@ document.head.appendChild(premiumStyle);
   $('#member-project-category-tables').innerHTML=categories.map(([key,label,color])=>{
    const items=visible.filter(r=>r.category===key);
    if(!items.length)return '';
-   return `<div class="member-project-category"><h3>${label} <span class="pill ${color}">${items.length}</span></h3><div class="table-wrap"><table><thead><tr><th>Member</th><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${items.map(r=>`<tr><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td class="member-project-name-cell"><div class="member-project-name-scroll" title="${esc(r.project_name)}"><strong>${esc(r.project_name)}</strong></div></td><td>${esc(r.project_code)}</td><td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateDisplay(r.deadline):'—')}</td><td>${esc(r.latest_submission?formatDateTimeDisplay(r.latest_submission):'—')}</td><td><button class="btn ghost member-project-view-btn" type="button" data-member-project-view="${esc(r.member_id)}" data-project-id="${esc(r.project_id)}">View</button></td></tr>`).join('')}</tbody></table></div></div>`;
+   return `<div class="member-project-category"><h3>${label} <span class="pill ${color}">${items.length}</span></h3><div class="table-wrap"><table><thead><tr><th>Member</th><th>Project</th><th>Project Code</th><th>Project Status</th><th>Delivery Status</th><th>Assigned Date</th><th>Deadline</th><th>Latest Submission</th><th>Action</th></tr></thead><tbody>${items.map(r=>`<tr><td>${esc(r.member_name)}<small class="muted" style="display:block">${esc(r.member_id)}</small></td><td class="member-project-name-cell"><div class="member-project-name-scroll" title="${esc(r.project_name)}"><strong>${esc(r.project_name)}</strong></div></td><td>${esc(r.project_code)}</td><td>${status(r.project_status)}</td><td>${status(r.delivery_status)}</td><td>${status(paymentStatusForMemberProject(r))}</td><td>${esc(r.assigned_date?formatDateDisplay(r.assigned_date):'—')}</td><td>${esc(r.deadline?formatDateDisplay(r.deadline):'—')}</td><td>${esc(r.latest_submission?formatDateTimeDisplay(r.latest_submission):'—')}</td><td><button class="btn ghost member-project-view-btn" type="button" data-member-project-view="${esc(r.member_id)}" data-project-id="${esc(r.project_id)}">View</button></td></tr>`).join('')}</tbody></table></div></div>`;
   }).join('')||'<div class="empty">No projects found for this filter.</div>';
   $('#member-project-page-info').textContent=`Showing ${base.length?(currentPage-1)*pageSize+1:0}–${Math.min(currentPage*pageSize,base.length)} of ${base.length} projects · Page ${currentPage} of ${pages}`;
   $('#member-project-prev').disabled=currentPage<=1;$('#member-project-next').disabled=currentPage>=pages;
