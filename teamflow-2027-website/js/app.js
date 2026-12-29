@@ -171,6 +171,88 @@ async function openRecordView(title,row,extra={}){
  overlay.className='modal-backdrop open';
  overlay.style.zIndex='12400';
 
+ if(title==='Payment Details'&&record.worker_payment_id){
+  const unavailable='<span class="payment-detail-na">Not available</span>';
+  const has=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&String(v).trim()!=='—'&&String(v).trim()!=='-';
+  const text=(v)=>has(v)?esc(String(v)):'Not available';
+  const amount=(v)=>`BDT ${Number(v||0).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const date=(v,withTime=false)=>has(v)?esc(withTime?formatDateTimeDisplay(v):formatDateDisplay(v)):'Not available';
+  const cancelled=record.is_cancelled===true||String(record.is_cancelled).toLowerCase()==='true';
+  let allocation=null,member=null,project=null,relatedError='';
+  try{
+   const [allocationResult,memberResult,projectResult]=await Promise.all([
+    supabase.from('project_worker_payments').select('*').eq('id',record.worker_payment_id).maybeSingle(),
+    record.member_id?supabase.from('members').select('*').eq('member_id',record.member_id).maybeSingle():Promise.resolve({data:null,error:null}),
+    supabase.from('projects').select('*').eq('project_id',record.project_id).maybeSingle()
+   ]);
+   if(allocationResult.error)throw allocationResult.error;
+   if(memberResult.error)throw memberResult.error;
+   allocation=allocationResult.data||null;member=memberResult.data||null;project=projectResult.data||null;
+   if(!project&&has(record.project_id)){
+    const fallback=await supabase.from('projects').select('*').or(`project_code.eq.${String(record.project_id).replace(/[(),]/g,'')},id.eq.${String(record.project_id).replace(/[(),]/g,'')}`).limit(1).maybeSingle();
+    if(!fallback.error)project=fallback.data||null;
+   }
+  }catch(err){relatedError=err?.message||'Related information could not be loaded.';console.warn('Payment details related data:',err);}
+  const assigned=Number(allocation?.assigned_amount||0);
+  const totalPaid=Number(allocation?.paid_amount||0);
+  const due=Math.max(0,Number((assigned-totalPaid).toFixed(2)));
+  const txAmount=Number(record.amount||0);
+  const memberName=member?.full_name||record._member_name||record.member_id||'Unknown member';
+  const projectName=project?.project_name||record._project_name||record.project_id||'Unknown project';
+  const projectCode=project?.project_code||record._project_code||'';
+  const field=(label,value,opts={})=>`<div class="payment-detail-field ${opts.wide?'is-wide':''}"><span>${esc(label)}</span><strong>${value===null||value===undefined||value===''?unavailable:value}</strong></div>`;
+  const section=(number,title,subtitle,content)=>`<section class="payment-detail-section"><div class="payment-detail-section-head"><span>${number}</span><div><h3>${title}</h3><p>${subtitle}</p></div></div><div class="payment-detail-grid">${content}</div></section>`;
+  overlay.innerHTML=`<section class="modal payment-detail-modal" role="dialog" aria-modal="true" aria-labelledby="payment-detail-title">
+   <style>
+    .payment-detail-modal{width:min(1040px,96vw);max-height:92vh;overflow:auto;padding:0;border:1px solid #e3eaf3;border-radius:20px;background:#f8faff;box-shadow:0 28px 90px rgba(15,32,58,.28)}
+    .payment-detail-top{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 26px;background:rgba(255,255,255,.96);border-bottom:1px solid #e8edf4;backdrop-filter:blur(12px)}
+    .payment-detail-eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;color:#4777c9}.payment-detail-top h2{margin:5px 0 3px;font-size:22px;color:#172b4d}.payment-detail-top p{margin:0;color:#748197;font-size:12px}
+    .payment-detail-content{padding:20px 24px 24px}.payment-detail-hero{display:grid;grid-template-columns:1.3fr repeat(3,minmax(130px,.7fr));gap:11px;margin-bottom:17px}
+    .payment-detail-hero-card{padding:15px 16px;border:1px solid #e4eaf3;border-radius:14px;background:#fff;min-width:0}.payment-detail-hero-card.primary{background:linear-gradient(135deg,#eff5ff,#fff);border-color:#d9e6fb}.payment-detail-hero-card span{display:block;color:#7a8799;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}.payment-detail-hero-card strong{display:block;margin-top:8px;color:#1d3150;font-size:19px;overflow-wrap:anywhere}.payment-detail-hero-card.primary strong{font-size:25px;color:#176b50}.payment-detail-status{display:inline-flex;margin-top:8px}
+    .payment-detail-section{padding:17px 18px;margin-top:13px;border:1px solid #e5ebf3;border-radius:15px;background:#fff}.payment-detail-section-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}.payment-detail-section-head>span{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#edf3ff;color:#3971c9;font-size:11px;font-weight:900}.payment-detail-section-head h3{margin:0;color:#233650;font-size:14px}.payment-detail-section-head p{margin:3px 0 0;color:#8792a2;font-size:11px}.payment-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.payment-detail-field{padding:11px 12px;min-width:0;border:1px solid #edf1f6;border-radius:10px;background:#fbfcfe}.payment-detail-field.is-wide{grid-column:1/-1}.payment-detail-field span{display:block;margin-bottom:6px;color:#8490a0;font-size:10px;font-weight:700}.payment-detail-field strong{display:block;color:#34445b;font-size:12px;font-weight:650;line-height:1.55;overflow-wrap:anywhere}.payment-detail-na{color:#a3adba;font-weight:500}.payment-detail-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.payment-detail-breakdown>div{padding:12px;border-radius:11px;background:#f7f9fc;border:1px solid #edf1f6}.payment-detail-breakdown span{display:block;color:#7d899a;font-size:10px}.payment-detail-breakdown strong{display:block;margin-top:5px;color:#243752;font-size:15px}.payment-detail-note{padding:12px 13px;border:1px dashed #d8e1ec;border-radius:10px;background:#fafcff;color:#526176;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.payment-detail-alert{padding:12px 14px;margin-top:13px;border:1px solid #f3d6d6;border-radius:12px;background:#fff7f7;color:#9f4141;font-size:12px;line-height:1.6}.payment-detail-footer{display:flex;justify-content:flex-end;padding-top:17px}.payment-detail-footer .btn{min-width:110px}
+    @media(max-width:760px){.payment-detail-modal{width:96vw;max-height:94vh}.payment-detail-top{padding:17px}.payment-detail-content{padding:13px}.payment-detail-hero{grid-template-columns:repeat(2,minmax(0,1fr))}.payment-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.payment-detail-breakdown{grid-template-columns:1fr 1fr}}
+    @media(max-width:430px){.payment-detail-grid,.payment-detail-breakdown{grid-template-columns:1fr}.payment-detail-field.is-wide{grid-column:auto}.payment-detail-hero-card.primary{grid-column:1/-1}}
+   </style>
+   <header class="payment-detail-top"><div><div class="payment-detail-eyebrow">FINANCE · TRANSACTION RECORD</div><h2 id="payment-detail-title">Payment Details</h2><p>${esc(memberName)} · ${esc(projectName)}</p></div><div style="display:flex;align-items:center;gap:10px">${status(cancelled?'Cancelled':'Paid')}<button type="button" class="btn ghost" data-view-close aria-label="Close">✕</button></div></header>
+   <div class="payment-detail-content">
+    <div class="payment-detail-hero">
+     <div class="payment-detail-hero-card primary"><span>Transaction Amount</span><strong>${amount(txAmount)}</strong><div class="payment-detail-status">${status(cancelled?'Cancelled':'Paid')}</div></div>
+     <div class="payment-detail-hero-card"><span>Payment Date</span><strong>${date(record.payment_date)}</strong></div>
+     <div class="payment-detail-hero-card"><span>Payment Method</span><strong>${text(record.payment_gateway||record.payment_method)}</strong></div>
+     <div class="payment-detail-hero-card"><span>Transaction Reference</span><strong>${text(record.transaction_id||record.transaction_reference)}</strong></div>
+    </div>
+    ${section('01','Transaction Information','Unique identifiers and recorded transaction details.',[
+     field('Transaction ID',text(record.id)),field('Worker Payment Allocation ID',text(record.worker_payment_id)),field('Payment Date',date(record.payment_date)),field('Created At',date(record.created_at,true)),field('Payment Gateway',text(record.payment_gateway||record.payment_method)),field('Gateway Transaction ID',text(record.transaction_id||record.transaction_reference))
+    ].join(''))}
+    ${section('02','Member Information','The recipient associated with this payment.',[
+     field('Member Name',text(memberName)),field('Member ID',text(record.member_id)),field('Member Role',text(member?.role)),field('Phone Number',text(member?.phone)),field('WhatsApp Number',text(member?.whatsapp_number)),field('Email Address',text(member?.email))
+    ].join(''))}
+    ${section('03','Project Information','Project linked to this payment transaction.',[
+     field('Project Name',text(projectName),{wide:true}),field('Project ID',text(record.project_id)),field('Project Code',text(projectCode)),field('Project Status',text(project?.status)),field('Project Type',text(project?.project_type)),field('Platform',text(project?.source_platform||project?.project_from))
+    ].join(''))}
+    ${section('04','Payment Allocation & Balance','Allocation totals at the time this detail is viewed.',[
+     `<div class="payment-detail-field is-wide"><div class="payment-detail-breakdown"><div><span>Assigned Amount</span><strong>${allocation?amount(assigned):'Not available'}</strong></div><div><span>Total Paid (current)</span><strong>${allocation?amount(totalPaid):'Not available'}</strong></div><div><span>Remaining Due</span><strong>${allocation?amount(due):'Not available'}</strong></div></div></div>`,
+     field('This Transaction',amount(txAmount)),field('Distribution Mode',text(allocation?.distribution_mode)),field('Allocation Status',allocation?status(assigned<=0?'Unassigned':due<=0?'Paid':totalPaid>0?'Partial Paid':'Unpaid'):unavailable)
+    ].join(''))}
+    ${section('05','Payment Notes & Reference','Additional information entered when the payment was recorded.',[
+     field('Payment Notes',has(record.notes)?`<div class="payment-detail-note">${esc(record.notes)}</div>`:unavailable,{wide:true}),field('Currency','BDT'),field('Payment Type','Worker Payment'),field('Payment Status',status(cancelled?'Cancelled':'Paid'))
+    ].join(''))}
+    ${cancelled?section('06','Cancellation Information','Audit information for this cancelled transaction.',[
+     field('Cancelled At',date(record.cancelled_at||record.cancellation_date,true)),field('Cancelled By',text(record.cancelled_by)),field('Cancellation Reason',has(record.cancellation_reason)?`<div class="payment-detail-note">${esc(record.cancellation_reason)}</div>`:unavailable,{wide:true})
+    ].join('')):''}
+    ${relatedError?`<div class="payment-detail-alert">Some related member, project or allocation information could not be loaded: ${esc(relatedError)}</div>`:''}
+    <div class="payment-detail-footer"><button type="button" class="btn primary" data-view-close>Close</button></div>
+   </div>
+  </section>`;
+  document.body.appendChild(overlay);
+  const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  overlay.querySelectorAll('[data-view-close]').forEach(b=>b.addEventListener('click',close));
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',onKey);
+  return;
+ }
+
  if(page==='members'&&record.member_id&&record.full_name){
   const groupDefs=[
    {title:'Personal Information',icon:'👤',keys:['education','district','join_date']},
