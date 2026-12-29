@@ -6146,7 +6146,7 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
     }
     html body #sidebar .nav-label,
     html body #sidebar .side-bottom {
-      color: #526783 !important;
+      color: #172B4D !important;
     }
     html body #sidebar .nav a {
       color: #263B5B !important;
