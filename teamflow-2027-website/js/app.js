@@ -43,10 +43,10 @@ function ensureTeamFlowTableLayoutFixes(){
  .delivery-cell-scroll::-webkit-scrollbar,.delivery-member-scroll::-webkit-scrollbar{height:7px}
  .delivery-cell-scroll::-webkit-scrollbar-track,.delivery-member-scroll::-webkit-scrollbar-track{background:#edf1f5;border-radius:8px}
  .delivery-cell-scroll::-webkit-scrollbar-thumb,.delivery-member-scroll::-webkit-scrollbar-thumb{background:#9aa8b8;border-radius:8px}
- /* Premium application canvas: soft cool gradient with restrained depth. */
- :root{--bg:#edf2f9;--panel:#ffffff;--ink:#17243a;--muted:#718096;--line:#e1e8f2;--shadow:0 14px 38px rgba(27,45,78,.075)}
- html{background:#edf2f9}
- body{background:radial-gradient(ellipse at 12% 0%,rgba(104,145,220,.13) 0%,transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(137,160,205,.12) 0%,transparent 30%),linear-gradient(135deg,#f4f7fc 0%,#edf2f9 48%,#f2f5fa 100%);background-attachment:fixed}
+ /* Red application canvas; keep cards and content panels white for readability. */
+ :root{--bg:#dc2626;--panel:#ffffff;--ink:#17243a;--muted:#718096;--line:#e1e8f2;--shadow:0 14px 38px rgba(27,45,78,.075)}
+ html{background:#dc2626}
+ body{background:linear-gradient(135deg,#ef4444 0%,#dc2626 48%,#b91c1c 100%);background-attachment:fixed}
  .main{background:transparent}
  .content{position:relative}
  .card{background:rgba(255,255,255,.94);border-color:rgba(218,227,240,.95);box-shadow:0 12px 34px rgba(25,43,75,.065),0 2px 7px rgba(25,43,75,.025);backdrop-filter:blur(8px)}
