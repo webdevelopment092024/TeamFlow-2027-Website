@@ -1664,3 +1664,22 @@ body {
 .main {
   background: transparent !important;
 }
+
+
+/* FINAL OVERRIDE: premium cool silver-blue workspace canvas */
+:root {
+  --bg: #edf2f8 !important;
+}
+html,
+body,
+body[data-page] {
+  background: linear-gradient(135deg, #f7f9fc 0%, #edf2f8 52%, #e5ebf4 100%) !important;
+  background-color: #edf2f8 !important;
+  background-attachment: fixed !important;
+}
+.shell,
+.main,
+.content,
+#page-content {
+  background: transparent !important;
+}
