@@ -1650,20 +1650,6 @@ button.is-deadline-locked:disabled,
 .assignment-countdown-cell::-webkit-scrollbar-track{background:transparent}
 
 
-/* Premium cool-neutral workspace background */
-:root {
-  --bg: #edf2f8;
-}
-/* html, body {
-  min-height: 100%;
-}
-body {
-  background: linear-gradient(135deg, #f5f7fb 0%, #e9eff7 48%, #e5eaf3 100%) !important;
-  background-attachment: fixed !important;
-}
-.main {
-  background: transparent !important;
-} */
 
 /* Premium Silver-Blue page background */
 html,body{min-height:100%;}
