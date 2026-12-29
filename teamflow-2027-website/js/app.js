@@ -5988,133 +5988,114 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
 })();
 
 
+
 /* ============================================================
-   TEAMFLOW 2027 · ACTION-ONLY DARK PREMIUM MENUS
-   Scope: table Action/Actions cells only. Existing action buttons,
-   data attributes and handlers are preserved by moving the nodes.
+   TEAMFLOW 2027 · ACTION-ONLY DARK PREMIUM MENUS (V2)
+   Scope: Action/Actions table cells only.
+   Existing buttons and their original event listeners are moved,
+   not recreated, so existing View/Edit/Manage/Revision/Delete logic stays intact.
    ============================================================ */
-(function installTeamFlowActionOnlyMenus(){
-  if (window.__teamFlowActionOnlyMenusInstalled) return;
-  window.__teamFlowActionOnlyMenusInstalled = true;
+(function installTeamFlowActionOnlyMenusV2(){
+  if (window.__teamFlowActionOnlyMenusV2Installed) return;
+  window.__teamFlowActionOnlyMenusV2Installed = true;
 
   const style = document.createElement('style');
-  style.id = 'teamflow-action-only-dark-premium';
+  style.id = 'teamflow-action-only-dark-premium-v2';
   style.textContent = `
-    #page-content .tf-action-menu-cell{position:relative!important;min-width:66px!important;width:66px!important;text-align:center!important;vertical-align:middle!important}
-    #page-content .tf-action-menu{position:fixed;z-index:15000;display:none;box-sizing:border-box;width:204px;max-width:min(204px,calc(100vw - 24px));padding:9px;border:1px solid rgba(125,159,211,.24);border-radius:15px;background:linear-gradient(155deg,#172641 0%,#101b30 72%,#0c1729 100%);box-shadow:0 20px 55px rgba(4,12,26,.38),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-    #page-content .tf-action-menu.is-open{display:flex;flex-direction:column;gap:4px}
-    #page-content .tf-action-menu-trigger{display:inline-grid!important;place-items:center!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;border:1px solid #d7e1f0!important;border-radius:50%!important;background:linear-gradient(145deg,#fff,#edf3fc)!important;color:#24446f!important;font-size:23px!important;font-weight:800!important;line-height:1!important;box-shadow:0 4px 12px rgba(19,42,77,.10),inset 0 1px 0 #fff!important;cursor:pointer!important;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease!important}
-    #page-content .tf-action-menu-trigger:hover{transform:translateY(-1px)!important;border-color:#8eaddb!important;box-shadow:0 7px 17px rgba(28,66,122,.17)!important}
-    #page-content .tf-action-menu>*{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;min-width:0!important;min-height:38px!important;margin:0!important;padding:9px 11px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:#e7eefb!important;font-family:inherit!important;font-size:11px!important;font-weight:650!important;line-height:1.35!important;text-align:left!important;text-decoration:none!important;white-space:normal!important;overflow-wrap:anywhere!important;box-shadow:none!important;cursor:pointer!important;transition:background .15s ease,border-color .15s ease,color .15s ease!important}
-    #page-content .tf-action-menu>*:hover{background:rgba(91,145,225,.17)!important;border-color:rgba(122,166,229,.18)!important;color:#fff!important}
-    #page-content .tf-action-menu .danger,#page-content .tf-action-menu [class*="danger"],#page-content .tf-action-menu [data-delete-record],#page-content .tf-action-menu [data-pmp-delete],#page-content .tf-action-menu [data-mf-delete]{color:#ff9da8!important}
-    #page-content .tf-action-menu .danger:hover,#page-content .tf-action-menu [class*="danger"]:hover,#page-content .tf-action-menu [data-delete-record]:hover,#page-content .tf-action-menu [data-pmp-delete]:hover,#page-content .tf-action-menu [data-mf-delete]:hover{background:rgba(225,76,99,.15)!important;border-color:rgba(225,102,121,.2)!important;color:#ffc0c7!important}
-    #page-content .tf-action-menu .warning,#page-content .tf-action-menu [data-adv-cancel]{color:#f4cf79!important}
-    #page-content .tf-action-menu .warning:hover,#page-content .tf-action-menu [data-adv-cancel]:hover{background:rgba(215,164,61,.13)!important;color:#ffe2a0!important}
-    #page-content .tf-action-menu .mf-row-actions{display:flex!important;flex-direction:column!important;gap:4px!important;width:100%!important}
-    #page-content .tf-action-menu .mf-row-actions>*{width:100%!important;justify-content:flex-start!important}
-    @media(max-width:600px){#page-content .tf-action-menu{width:190px;padding:8px;border-radius:13px}#page-content .tf-action-menu-trigger{width:35px!important;height:35px!important;min-width:35px!important;min-height:35px!important}}
+    .tf-action-menu-cell{position:relative!important;min-width:66px!important;width:66px!important;text-align:center!important;vertical-align:middle!important}
+    .tf-action-menu{position:fixed;z-index:15000;display:none;box-sizing:border-box;width:204px;max-width:calc(100vw - 24px);padding:9px;border:1px solid rgba(125,159,211,.24);border-radius:15px;background:linear-gradient(155deg,#172641 0%,#101b30 72%,#0c1729 100%);box-shadow:0 20px 55px rgba(4,12,26,.38),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+    .tf-action-menu.is-open{display:flex;flex-direction:column;gap:5px}
+    .tf-action-menu-trigger{display:inline-grid!important;place-items:center!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;border:1px solid #d7e1f0!important;border-radius:50%!important;background:linear-gradient(145deg,#fff,#edf3fc)!important;color:#24446f!important;font-size:23px!important;font-weight:800!important;line-height:1!important;box-shadow:0 4px 12px rgba(19,42,77,.10),inset 0 1px 0 #fff!important;cursor:pointer!important}
+    .tf-action-menu>button,.tf-action-menu>a,.tf-action-menu>[role="button"]{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;width:100%!important;min-width:0!important;min-height:39px!important;margin:0!important;padding:9px 12px!important;border:1px solid transparent!important;border-radius:9px!important;background:rgba(255,255,255,.045)!important;color:#e7eefb!important;font-family:inherit!important;font-size:11px!important;font-weight:650!important;line-height:1.35!important;text-align:left!important;text-decoration:none!important;white-space:normal!important;overflow-wrap:anywhere!important;box-shadow:none!important;cursor:pointer!important}
+    .tf-action-menu>button:hover,.tf-action-menu>a:hover,.tf-action-menu>[role="button"]:hover{background:rgba(91,145,225,.19)!important;border-color:rgba(122,166,229,.2)!important;color:#fff!important}
+    .tf-action-menu>.danger,.tf-action-menu>[class*="danger"]{color:#ff9da8!important;background:rgba(225,76,99,.07)!important}
+    .tf-action-menu>.danger:hover,.tf-action-menu>[class*="danger"]:hover{background:rgba(225,76,99,.17)!important;color:#ffc0c7!important}
+    .tf-action-menu>.warning,.tf-action-menu>[class*="warning"]{color:#f4cf79!important;background:rgba(215,164,61,.07)!important}
+    .tf-action-menu>.warning:hover,.tf-action-menu>[class*="warning"]:hover{background:rgba(215,164,61,.16)!important;color:#ffe2a0!important}
+    @media(max-width:600px){.tf-action-menu{width:190px;padding:8px;border-radius:13px}.tf-action-menu-trigger{width:35px!important;height:35px!important;min-width:35px!important;min-height:35px!important}}
   `;
   document.head.appendChild(style);
 
-  const actionHeader = text => /^(actions?|more actions)$/i.test(String(text||'').replace(/\s+/g,' ').trim());
+  const isActionHeader = value => /^(actions?|more actions)$/i.test(String(value||'').replace(/\s+/g,' ').trim());
 
-  function positionMenu(trigger, menu){
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(204, window.innerWidth - 24);
-    const height = menu.scrollHeight || 220;
-    let left = rect.right - width;
-    left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
-    let top = rect.bottom + 8;
-    if (top + height > window.innerHeight - 12) top = Math.max(12, rect.top - height - 8);
-    menu.style.left = `${left}px`;
-    menu.style.top = `${top}px`;
+  function closeMenus(){
+    document.querySelectorAll('.tf-action-menu.is-open').forEach(menu=>{
+      menu.classList.remove('is-open');
+      menu.parentElement?.querySelector('.tf-action-menu-trigger')?.setAttribute('aria-expanded','false');
+    });
   }
 
-  function enhanceActionTables(root){
-    const tables = (root || document).querySelectorAll ? (root || document).querySelectorAll('#page-content table') : [];
-    tables.forEach(table => {
-      const headers = [...table.querySelectorAll('thead tr:last-child th')];
-      if (!headers.length) return;
-      const actionIndex = headers.findIndex(th => actionHeader(th.textContent));
-      if (actionIndex < 0) return;
+  function positionMenu(trigger,menu){
+    const r=trigger.getBoundingClientRect(),w=Math.min(204,window.innerWidth-24),h=menu.scrollHeight||220;
+    const left=Math.max(12,Math.min(r.right-w,window.innerWidth-w-12));
+    let top=r.bottom+8;
+    if(top+h>window.innerHeight-12)top=Math.max(12,r.top-h-8);
+    menu.style.left=`${left}px`;menu.style.top=`${top}px`;
+  }
 
-      table.querySelectorAll('tbody tr').forEach((row, rowIndex) => {
-        const cell = row.children[actionIndex];
-        if (!cell || cell.classList.contains('tf-action-menu-cell')) return;
-        // Keep the existing custom Project action popover exactly as it is.
-        if (cell.querySelector('.adv-project-action-menu-wrap')) return;
-        const existing = [...cell.childNodes].filter(node =>
-          node.nodeType === Node.ELEMENT_NODE ||
-          (node.nodeType === Node.TEXT_NODE && node.textContent.trim())
-        );
-        if (!existing.length) return;
+  function enhance(){
+    document.querySelectorAll('table').forEach(table=>{
+      const headers=[...table.querySelectorAll('thead tr:last-child th')];
+      if(!headers.length)return;
+      const index=headers.findIndex(th=>isActionHeader(th.textContent));
+      if(index<0)return;
+      table.querySelectorAll('tbody tr').forEach((row,i)=>{
+        const cell=row.children[index];
+        if(!cell||cell.classList.contains('tf-action-menu-cell'))return;
+        if(cell.querySelector('.adv-project-action-menu-wrap'))return;
+
+        // Task Board has a wrapper around its five existing action buttons.
+        // Move the actual buttons into the menu to display one compact trigger.
+        let nodes=[];
+        const taskActions=cell.querySelector('.task-project-actions');
+        if(taskActions){
+          nodes=[...taskActions.childNodes].filter(n=>n.nodeType===Node.ELEMENT_NODE);
+        }else{
+          nodes=[...cell.childNodes].filter(n=>n.nodeType===Node.ELEMENT_NODE||(n.nodeType===Node.TEXT_NODE&&n.textContent.trim()));
+        }
+        if(!nodes.length)return;
+
+        const menu=document.createElement('div');
+        menu.className='tf-action-menu';
+        menu.id=`tf-action-menu-v2-${i}-${Math.random().toString(36).slice(2,8)}`;
+        menu.setAttribute('role','menu');
+        nodes.forEach(node=>menu.appendChild(node));
+        if(taskActions)taskActions.remove();
+
+        const trigger=document.createElement('button');
+        trigger.type='button';trigger.className='tf-action-menu-trigger';trigger.textContent='⋯';
+        trigger.setAttribute('aria-label','Open actions');trigger.setAttribute('aria-haspopup','true');
+        trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',menu.id);
 
         cell.classList.add('tf-action-menu-cell');
-        const menu = document.createElement('div');
-        menu.className = 'tf-action-menu';
-        menu.id = `tf-action-menu-${Math.random().toString(36).slice(2)}-${rowIndex}`;
-        menu.setAttribute('role','menu');
-        existing.forEach(node => menu.appendChild(node));
-
-        const trigger = document.createElement('button');
-        trigger.type = 'button';
-        trigger.className = 'tf-action-menu-trigger';
-        trigger.textContent = '⋯';
-        trigger.setAttribute('aria-label','Open actions');
-        trigger.setAttribute('aria-haspopup','true');
-        trigger.setAttribute('aria-expanded','false');
-        trigger.setAttribute('aria-controls',menu.id);
-
-        cell.append(trigger, menu);
-        trigger.addEventListener('click', event => {
-          event.preventDefault();
-          event.stopPropagation();
-          const wasOpen = menu.classList.contains('is-open');
-          closeAll();
-          if (!wasOpen) {
-            menu.classList.add('is-open');
-            trigger.setAttribute('aria-expanded','true');
-            positionMenu(trigger, menu);
-          }
+        cell.replaceChildren(trigger,menu);
+        trigger.addEventListener('click',e=>{
+          e.preventDefault();e.stopPropagation();
+          const opening=!menu.classList.contains('is-open');
+          closeMenus();
+          if(opening){menu.classList.add('is-open');trigger.setAttribute('aria-expanded','true');positionMenu(trigger,menu);}
         });
       });
     });
   }
 
-  function closeAll(){
-    document.querySelectorAll('#page-content .tf-action-menu.is-open').forEach(menu => {
-      menu.classList.remove('is-open');
-      const trigger = menu.parentElement?.querySelector('.tf-action-menu-trigger');
-      trigger?.setAttribute('aria-expanded','false');
-    });
+  document.addEventListener('click',e=>{
+    if(e.target.closest?.('.tf-action-menu-trigger'))return;
+    if(e.target.closest?.('.tf-action-menu')){closeMenus();return;}
+    closeMenus();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
+  window.addEventListener('resize',closeMenus);
+  document.addEventListener('scroll',closeMenus,true);
+
+  function boot(){
+    enhance();
+    if(!document.body.__tfActionMenuObserver){
+      const observer=new MutationObserver(()=>enhance());
+      observer.observe(document.body,{childList:true,subtree:true});
+      document.body.__tfActionMenuObserver=observer;
+    }
   }
-
-  document.addEventListener('click', event => {
-    if (event.target.closest?.('.tf-action-menu,.tf-action-menu-trigger')) {
-      if (event.target.closest('.tf-action-menu')) {
-        const item = event.target.closest('button,a,[role="button"]');
-        if (item) closeAll();
-      }
-      return;
-    }
-    closeAll();
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeAll();
-  });
-  window.addEventListener('resize', closeAll);
-  document.addEventListener('scroll', closeAll, true);
-
-  const start = () => {
-    enhanceActionTables(document);
-    const host = document.getElementById('page-content');
-    if (host && !host.__tfActionObserver) {
-      const observer = new MutationObserver(() => enhanceActionTables(host));
-      observer.observe(host, {childList:true,subtree:true});
-      host.__tfActionObserver = observer;
-    }
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});
-  else start();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
+  else boot();
 })();
