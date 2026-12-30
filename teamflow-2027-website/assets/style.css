@@ -1730,95 +1730,236 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 
 
 /* ==========================================================
-   TEAMFLOW 2027 — GLOBAL MOBILE RESPONSIVE LAYER
-   Keeps desktop layout intact; applies only at tablet/mobile.
-   Sidebar brand color remains #014AEE.
+   TARGETED MOBILE RESPONSIVE FIX
+   Scope: Dashboard, Payment Credits, Member Financials only.
+   Desktop layout and all other pages remain unchanged.
    ========================================================== */
-html{max-width:100%;overflow-x:hidden}
-body{width:100%;max-width:100%;overflow-x:hidden}
-.shell,.main,.content,#page-content{min-width:0;max-width:100%}
-#page-content>*{min-width:0;max-width:100%}
-#page-content .card{min-width:0}
-#page-content img,#page-content video,#page-content canvas,#page-content svg{max-width:100%;height:auto}
-#page-content .table-wrap,
-#page-content .adv-project-table-wrap,
-#page-content .assignment-project-table-wrap,
-#page-content .project-cancellation-table-wrap,
-#page-content [class*="table-wrap"]{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
-#page-content table{max-width:none}
-#page-content input,#page-content select,#page-content textarea{min-width:0;max-width:100%}
-#page-content .toolbar>*{min-width:0}
-#page-content .form-grid>*{min-width:0}
-@media(max-width:900px){
- .shell{grid-template-columns:minmax(0,1fr)}
- .main{width:100%;min-width:0}
- .content{width:100%;padding:22px 18px}
- .topbar{padding:0 18px;gap:10px}
- .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
- .two-col{grid-template-columns:minmax(0,1fr)}
- .grid{min-width:0}
- .page-head{flex-wrap:wrap}
- .page-head>div{min-width:0;flex:1 1 220px}
- .page-head>#add-record{flex:0 0 auto}
+@media (max-width: 720px) {
+  body[data-page="dashboard"] .shell,
+  body[data-page="payment_credits"] .shell,
+  body[data-page="member_financials"] .shell {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body[data-page="dashboard"] .main,
+  body[data-page="payment_credits"] .main,
+  body[data-page="member_financials"] .main,
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content {
+    padding: 16px 12px;
+  }
+
+  body[data-page="dashboard"] #page-content,
+  body[data-page="payment_credits"] #page-content,
+  body[data-page="member_financials"] #page-content {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Dashboard: make KPI and content grids use the full viewport width. */
+  body[data-page="dashboard"] #page-content > .grid,
+  body[data-page="dashboard"] #page-content .grid.kpis,
+  body[data-page="dashboard"] #page-content .grid.two-col {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="dashboard"] #page-content .grid.kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+  body[data-page="dashboard"] #page-content .card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="dashboard"] #page-content .card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  body[data-page="dashboard"] #page-content .table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body[data-page="dashboard"] #page-content .table-wrap table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  /* Payment Credits: prevent hero/filter/KPI panels from shrinking or overflowing. */
+  body[data-page="payment_credits"] #page-content .pc-page,
+  body[data-page="payment_credits"] #page-content .pc-panel,
+  body[data-page="payment_credits"] #page-content .pc-hero,
+  body[data-page="payment_credits"] #page-content .pc-filter-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="payment_credits"] #page-content .pc-kpis {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px;
+  }
+  body[data-page="payment_credits"] #page-content .pc-kpi {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 13px 11px;
+  }
+  body[data-page="payment_credits"] #page-content .pc-kpi-value {
+    font-size: clamp(16px, 5vw, 21px);
+    overflow-wrap: anywhere;
+  }
+  body[data-page="payment_credits"] #page-content .pc-hero {
+    padding: 17px 15px;
+  }
+  body[data-page="payment_credits"] #page-content .pc-hero-count {
+    position: static;
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 12px;
+    white-space: normal;
+  }
+  body[data-page="payment_credits"] #page-content .pc-filter-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 14px;
+  }
+  body[data-page="payment_credits"] #page-content .pc-filter-main,
+  body[data-page="payment_credits"] #page-content .pc-filter-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="payment_credits"] #page-content .pc-filter-hint {
+    white-space: normal;
+    padding: 0;
+  }
+  body[data-page="payment_credits"] #page-content .pc-panel-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  body[data-page="payment_credits"] #page-content .pc-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Member Financials: fit summaries, filters, forms and cards to phone width. */
+  body[data-page="member_financials"] #page-content .mf-page,
+  body[data-page="member_financials"] #page-content .mf-section,
+  body[data-page="member_financials"] #page-content .mf-dashboard {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="member_financials"] #page-content .mf-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px;
+  }
+  body[data-page="member_financials"] #page-content .mf-kpi,
+  body[data-page="member_financials"] #page-content .mf-member-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  body[data-page="member_financials"] #page-content .mf-member-summary {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body[data-page="member_financials"] #page-content .mf-dashboard-head,
+  body[data-page="member_financials"] #page-content .mf-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 9px;
+  }
+  body[data-page="member_financials"] #page-content .mf-dashboard-filter {
+    width: 100%;
+    min-width: 0;
+  }
+  body[data-page="member_financials"] #page-content .mf-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    min-width: 0;
+  }
+  body[data-page="member_financials"] #page-content .mf-toolbar input,
+  body[data-page="member_financials"] #page-content .mf-toolbar select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-page="member_financials"] #page-content .mf-table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body[data-page="member_financials"] #page-content .mf-table {
+    min-width: 820px;
+    width: max-content;
+  }
+  body[data-page="member_financials"] #page-content .mf-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body[data-page="member_financials"] #page-content .mf-form .wide {
+    grid-column: auto;
+  }
+  body[data-page="member_financials"] #page-content .mf-modal {
+    padding: 10px;
+  }
+  body[data-page="member_financials"] #page-content .mf-modal-card {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 20px);
+    box-sizing: border-box;
+    padding: 15px;
+  }
 }
-@media(max-width:720px){
- html,body{width:100%;overflow-x:hidden}
- .shell{display:block;min-height:100vh}
- .sidebar{position:fixed;z-index:1000;top:0;bottom:0;left:0;right:auto;width:min(286px,86vw);height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;padding:20px 14px 18px;transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 32px rgba(10,25,55,.22);overscroll-behavior:contain}
- .sidebar.open{transform:translateX(0)}
- .main{width:100%;margin:0}
- .topbar{height:62px;min-height:62px;padding:0 12px;gap:8px}
- .topbar>.top-right{gap:8px;min-width:0}
- .topbar .crumb{display:block;min-width:0;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
- .topbar #user-name{display:none!important}
- .topbar #logout{padding:8px 10px;font-size:11px;white-space:nowrap}
- .mobile-menu{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:36px;padding:7px 10px;flex:0 0 auto}
- .content{padding:18px 12px 28px}
- .page-head{gap:12px;margin-bottom:16px;align-items:flex-start}
- .page-head h1{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
- .page-head p{font-size:12px;line-height:1.5}
- .page-head>#add-record{width:100%;justify-content:center}
- .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .kpis .card{padding:12px;min-width:0}
- .kpi-label{font-size:9px;line-height:1.35;overflow-wrap:anywhere}
- .kpi-value{font-size:clamp(17px,5vw,23px);line-height:1.2;overflow-wrap:anywhere;word-break:break-word}
- .kpi-foot{font-size:10px}
- .card{padding:13px;border-radius:12px}
- .card-head{align-items:flex-start;gap:9px;flex-wrap:wrap;margin-bottom:12px}
- .card-head h3{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
- .card-head>span{font-size:10px}
- .toolbar{gap:8px;align-items:stretch}
- .toolbar .search{flex:1 1 100%;width:100%;min-width:0;max-width:none}
- .toolbar .btn,.toolbar button{flex:0 0 auto}
- .form-grid{grid-template-columns:minmax(0,1fr);gap:11px}
- .form-grid .wide{grid-column:auto}
- .modal-backdrop{padding:8px;align-items:center}
- .modal{width:100%;max-width:100%;max-height:94dvh;padding:16px;border-radius:13px;overflow:auto}
- .modal-head h2{font-size:16px}
- .modal-actions{flex-wrap:wrap}
- .modal-actions .btn{flex:1 1 auto}
- #page-content .table-wrap,
- #page-content .adv-project-table-wrap,
- #page-content .assignment-project-table-wrap,
- #page-content .project-cancellation-table-wrap,
- #page-content [class*="table-wrap"]{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
- #page-content table{white-space:nowrap}
- #page-content th,#page-content td{padding:9px 10px;font-size:11px}
- #page-content .btn{max-width:100%;white-space:normal;line-height:1.35}
- #page-content .pill{white-space:nowrap}
- #page-content .chart-container,#page-content [class*="chart"]{max-width:100%;min-width:0}
-}
-@media(max-width:420px){
- .content{padding-left:10px;padding-right:10px}
- .topbar{padding-left:9px;padding-right:9px}
- .topbar .crumb{max-width:42vw}
- .topbar #logout{padding:7px 8px}
- .kpis{gap:7px}
- .kpis .card{padding:10px}
- .kpi-value{font-size:18px}
- .card{padding:11px}
- .page-head h1{font-size:19px}
-}
-@media(min-width:721px){
- .sidebar{transform:none!important}
+
+@media (max-width: 420px) {
+  body[data-page="dashboard"] #page-content .grid.kpis,
+  body[data-page="payment_credits"] #page-content .pc-kpis,
+  body[data-page="member_financials"] #page-content .mf-kpis {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
 }
