@@ -1,0 +1,9 @@
+/assets/style.css
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-cache
+/js/app.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-cache
+/assets/rootlet-square-it-logo.webp
+  Cache-Control: no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-cache
