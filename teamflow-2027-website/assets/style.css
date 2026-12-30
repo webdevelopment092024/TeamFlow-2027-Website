@@ -1673,3 +1673,27 @@ body[data-page] {
 #page-content {
   background: transparent !important;
 }
+
+
+/* Premium light sage sidebar - all pages */
+.sidebar {
+  background: linear-gradient(180deg, #f4f8f5 0%, #e8f0eb 100%) !important;
+  color: #263b32 !important;
+  border-right: 1px solid #d5e2da !important;
+}
+.sidebar .brand strong { color: #263b32 !important; }
+.sidebar .brand small { color: #71877b !important; }
+.sidebar .nav-label { color: #788e82 !important; }
+.sidebar .nav a { color: #52685c !important; }
+.sidebar .nav a:hover,
+.sidebar .nav a.active {
+  background: #dce9e1 !important;
+  color: #245b43 !important;
+}
+.sidebar .nav a.active {
+  box-shadow: inset 3px 0 #4d9270 !important;
+}
+.sidebar .side-bottom {
+  border-top: 1px solid #d5e2da !important;
+  color: #71877b !important;
+}
