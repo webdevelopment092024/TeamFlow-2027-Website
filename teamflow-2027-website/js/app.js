@@ -6166,3 +6166,110 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  `;
  document.head.appendChild(style);
 })();
+
+
+
+/* ROOTLET MOBILE RESPONSIVE PATCH — scoped to three pages only.
+   Appended after existing page renderers so it wins over their injected styles. */
+(() => {
+  const id = 'rootlet-three-page-mobile-responsive-final';
+  const css = `
+@media screen and (max-width:720px) {
+ body[data-page="dashboard"] .shell,
+ body[data-page="payment_credits"] .shell,
+ body[data-page="member_financials"] .shell {
+   display:block!important;grid-template-columns:minmax(0,1fr)!important;
+   width:100%!important;max-width:100%!important;min-width:0!important
+ }
+ body[data-page="dashboard"] .main,
+ body[data-page="payment_credits"] .main,
+ body[data-page="member_financials"] .main,
+ body[data-page="dashboard"] .content,
+ body[data-page="payment_credits"] .content,
+ body[data-page="member_financials"] .content,
+ body[data-page="dashboard"] #page-content,
+ body[data-page="payment_credits"] #page-content,
+ body[data-page="member_financials"] #page-content {
+   width:100%!important;max-width:100%!important;min-width:0!important;
+   box-sizing:border-box!important
+ }
+ body[data-page="dashboard"] .content,
+ body[data-page="payment_credits"] .content,
+ body[data-page="member_financials"] .content {
+   margin:0!important;padding:16px 12px 24px!important
+ }
+ body[data-page="dashboard"] #page-content > .grid.kpis {
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+   width:100%!important;gap:10px!important
+ }
+ body[data-page="dashboard"] #page-content > .grid.two-col {
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+   width:100%!important;gap:12px!important
+ }
+ body[data-page="dashboard"] #page-content .card {
+   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
+ }
+ body[data-page="dashboard"] #page-content .table-wrap,
+ body[data-page="payment_credits"] .pc-table-wrap,
+ body[data-page="member_financials"] .mf-table-wrap {
+   display:block!important;width:100%!important;max-width:100%!important;
+   overflow-x:auto!important;-webkit-overflow-scrolling:touch!important
+ }
+ body[data-page="payment_credits"] .pc-page,
+ body[data-page="payment_credits"] .pc-hero,
+ body[data-page="payment_credits"] .pc-filter-card,
+ body[data-page="payment_credits"] .pc-panel,
+ body[data-page="member_financials"] .mf-page,
+ body[data-page="member_financials"] .mf-hero,
+ body[data-page="member_financials"] .mf-dashboard,
+ body[data-page="member_financials"] .mf-section {
+   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
+ }
+ body[data-page="payment_credits"] .pc-kpis,
+ body[data-page="member_financials"] .mf-kpis {
+   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+   width:100%!important;max-width:100%!important;gap:9px!important
+ }
+ body[data-page="payment_credits"] .pc-kpi,
+ body[data-page="member_financials"] .mf-kpi,
+ body[data-page="member_financials"] .mf-member-card {
+   min-width:0!important;overflow-wrap:anywhere!important;box-sizing:border-box!important
+ }
+ body[data-page="payment_credits"] .pc-filter-card {
+   display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important
+ }
+ body[data-page="payment_credits"] .pc-filter-main,
+ body[data-page="payment_credits"] .pc-filter-select,
+ body[data-page="member_financials"] .mf-toolbar input,
+ body[data-page="member_financials"] .mf-toolbar select {
+   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
+ }
+ body[data-page="member_financials"] .mf-toolbar {
+   display:flex!important;flex-wrap:wrap!important;width:100%!important;min-width:0!important
+ }
+}
+@media screen and (max-width:420px) {
+ body[data-page="dashboard"] #page-content > .grid.kpis,
+ body[data-page="payment_credits"] .pc-kpis,
+ body[data-page="member_financials"] .mf-kpis {
+   grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important
+ }
+}`;
+  const install = () => {
+    let style = document.getElementById(id);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = id;
+      style.textContent = css;
+      document.head.appendChild(style);
+    } else if (style.textContent !== css) {
+      style.textContent = css;
+    }
+  };
+  install();
+  // Re-install if a page-specific renderer replaces style elements later.
+  const observer = new MutationObserver(() => {
+    if (!document.getElementById(id)) install();
+  });
+  observer.observe(document.head, { childList: true });
+})();
