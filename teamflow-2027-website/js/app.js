@@ -651,7 +651,7 @@ function layout(){
  const financeNav=visibleNav.filter(n=>['payments','members','member_projects','payment_credits','member_financials','personal_notes','receipts'].includes(n[0]));
  document.body.innerHTML=`<style>
 /* Rootlet Square IT sidebar — exact requested Add New blue */
-.sidebar{background:#366CF0!important;color:#fff!important;border-right:1px solid #2D5FD8!important}
+.sidebar{background:#014AEE!important;color:#fff!important;border-right:1px solid #003FCB!important}
 .sidebar .brand{padding:0 8px!important}
 .sidebar .brand img{display:block;width:100%;max-width:205px;height:auto;object-fit:contain}
 .sidebar .nav-label{color:#EAF0FF!important}
