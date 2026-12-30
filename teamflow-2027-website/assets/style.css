@@ -1728,11 +1728,87 @@ html body .sidebar .side-bottom {
 }
 html body .sidebar .side-bottom b { color: #fff !important; }
 
-/* ROOTLET MOBILE RESPONSIVE FALLBACK — scoped to the three requested pages */
-@media(max-width:720px){
- body[data-page="dashboard"] #page-content>.grid.kpis{width:100%!important;max-width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
- body[data-page="dashboard"] #page-content>.grid.two-col{width:100%!important;max-width:100%!important;grid-template-columns:minmax(0,1fr)!important}
- body[data-page="dashboard"] #page-content>.card[style*="margin-top"]{width:100%!important;max-width:100%!important}
- body[data-page="payment_credits"] .pc-kpis,body[data-page="member_financials"] .mf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
- body[data-page="payment_credits"] .pc-table-wrap,body[data-page="member_financials"] .mf-table-wrap,body[data-page="dashboard"] .table-wrap{max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+
+/* ROOTLET MOBILE RESPONSIVE PATCH V4 — appended to the ORIGINAL stylesheet.
+   Scope: Dashboard, Payment Credits, Member Financials only. */
+@media (max-width: 720px) {
+  html, body { width:100%; max-width:100%; overflow-x:hidden; }
+  body[data-page="dashboard"] .shell,
+  body[data-page="payment_credits"] .shell,
+  body[data-page="member_financials"] .shell {
+    display:grid !important; grid-template-columns:minmax(0,1fr) !important;
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+  }
+  body[data-page="dashboard"] .main,
+  body[data-page="payment_credits"] .main,
+  body[data-page="member_financials"] .main,
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content,
+  body[data-page="dashboard"] #page-content,
+  body[data-page="payment_credits"] #page-content,
+  body[data-page="member_financials"] #page-content {
+    display:block; width:100% !important; max-width:none !important;
+    min-width:0 !important; margin-left:0 !important; margin-right:0 !important;
+  }
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content { padding:16px 12px 28px !important; }
+
+  /* Dashboard KPI grid was rendering at intrinsic/half width on some mobile browsers. */
+  body[data-page="dashboard"] #page-content > .grid.kpis {
+    display:grid !important; box-sizing:border-box !important;
+    width:100% !important; max-width:none !important; min-width:0 !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-auto-flow:row !important; justify-content:stretch !important;
+    justify-items:stretch !important; align-items:stretch !important;
+    gap:10px !important;
+  }
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card {
+    display:block !important; width:100% !important; max-width:none !important;
+    min-width:0 !important; margin:0 !important; padding:13px 11px !important;
+  }
+  body[data-page="dashboard"] #page-content > .card[style*="margin-top"] {
+    width:100% !important; max-width:none !important; min-width:0 !important;
+  }
+  body[data-page="dashboard"] #page-content > .grid.two-col {
+    display:grid !important; width:100% !important; max-width:none !important;
+    min-width:0 !important; grid-template-columns:minmax(0,1fr) !important;
+    justify-content:stretch !important; gap:12px !important;
+  }
+  body[data-page="dashboard"] #page-content > .grid.two-col > .card {
+    width:100% !important; max-width:none !important; min-width:0 !important;
+  }
+  body[data-page="dashboard"] .table-wrap,
+  body[data-page="payment_credits"] .pc-table-wrap,
+  body[data-page="member_financials"] .mf-table-wrap {
+    display:block !important; width:100% !important; max-width:100% !important;
+    min-width:0 !important; overflow-x:auto !important;
+    -webkit-overflow-scrolling:touch !important;
+  }
+  body[data-page="dashboard"] .table-wrap table { min-width:620px; }
+  body[data-page="payment_credits"] .pc-page { display:grid !important; width:100% !important; max-width:none !important; min-width:0 !important; gap:12px !important; }
+  body[data-page="payment_credits"] .pc-hero,
+  body[data-page="payment_credits"] .pc-filter-card,
+  body[data-page="payment_credits"] .pc-panel { width:100% !important; max-width:none !important; min-width:0 !important; }
+  body[data-page="payment_credits"] .pc-kpis { display:grid !important; width:100% !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
+  body[data-page="payment_credits"] .pc-kpi { min-width:0 !important; }
+  body[data-page="payment_credits"] .pc-table-wrap table { min-width:760px; }
+  body[data-page="member_financials"] .mf-page { display:grid !important; width:100% !important; max-width:none !important; min-width:0 !important; gap:12px !important; }
+  body[data-page="member_financials"] .mf-kpis { display:grid !important; width:100% !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
+  body[data-page="member_financials"] .mf-kpi { min-width:0 !important; }
+  body[data-page="member_financials"] .mf-dashboard,
+  body[data-page="member_financials"] .mf-section { width:100% !important; max-width:none !important; min-width:0 !important; }
+  body[data-page="member_financials"] .mf-dashboard-head,
+  body[data-page="member_financials"] .mf-section-head { align-items:flex-start !important; flex-wrap:wrap !important; }
+  body[data-page="member_financials"] .mf-toolbar { display:flex !important; flex-wrap:wrap !important; width:100% !important; min-width:0 !important; gap:8px !important; }
+  body[data-page="member_financials"] .mf-toolbar input,
+  body[data-page="member_financials"] .mf-toolbar select { flex:1 1 100% !important; min-width:0 !important; width:100% !important; }
+  body[data-page="member_financials"] .mf-table { min-width:900px !important; }
+}
+@media (max-width:420px) {
+  body[data-page="dashboard"] #page-content > .grid.kpis { gap:8px !important; }
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card { padding:11px 9px !important; }
+  body[data-page="payment_credits"] .pc-kpi { padding:12px 10px !important; }
+  body[data-page="member_financials"] .mf-kpi { padding:12px 10px !important; }
 }
