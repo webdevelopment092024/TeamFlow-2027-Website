@@ -6167,109 +6167,85 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  document.head.appendChild(style);
 })();
 
+/* ROOTLET MOBILE RESPONSIVE FIX — Dashboard, Payment Credits, Member Financials only.
+   Scoped to the three page routes; desktop and all other pages remain unchanged. */
+(()=>{
+ const id='rootlet-three-pages-mobile-layout-v3';
+ const css=`
+ @media (max-width:720px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body[data-page="dashboard"] .shell,
+  body[data-page="payment_credits"] .shell,
+  body[data-page="member_financials"] .shell{width:100%;max-width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
+  body[data-page="dashboard"] .main,
+  body[data-page="payment_credits"] .main,
+  body[data-page="member_financials"] .main{width:100%;min-width:0;max-width:100%}
+  body[data-page="dashboard"] .content,
+  body[data-page="payment_credits"] .content,
+  body[data-page="member_financials"] .content{width:100%;max-width:none;min-width:0;margin:0;padding:16px 12px 28px}
+  body[data-page="dashboard"] #page-content,
+  body[data-page="payment_credits"] #page-content,
+  body[data-page="member_financials"] #page-content{width:100%;max-width:100%;min-width:0}
+  body[data-page="dashboard"] #page-content>.grid.kpis{display:grid!important;width:100%!important;max-width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  body[data-page="dashboard"] #page-content>.grid.kpis>.card{width:100%;min-width:0;padding:14px 12px}
+  body[data-page="dashboard"] #page-content>.card[style*="margin-top"]{width:100%!important;max-width:100%!important;min-width:0}
+  body[data-page="dashboard"] #page-content>.grid.two-col{display:grid!important;width:100%!important;max-width:100%!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  body[data-page="dashboard"] #page-content>.grid.two-col>.card{width:100%;min-width:0}
+  body[data-page="dashboard"] .kpi-value{font-size:22px;overflow-wrap:anywhere}
+  body[data-page="dashboard"] .table-wrap{width:100%;max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  body[data-page="dashboard"] .table-wrap table{min-width:620px}
 
+  body[data-page="payment_credits"] .pc-page{width:100%;min-width:0;gap:12px}
+  body[data-page="payment_credits"] .pc-hero{width:100%;padding:18px 16px;border-radius:15px}
+  body[data-page="payment_credits"] .pc-hero h2{font-size:20px;line-height:1.25}
+  body[data-page="payment_credits"] .pc-hero p{font-size:13px;line-height:1.5}
+  body[data-page="payment_credits"] .pc-filter-card{width:100%;padding:14px;gap:8px}
+  body[data-page="payment_credits"] .pc-filter-main{width:100%;min-width:0}
+  body[data-page="payment_credits"] .pc-kpis{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px}
+  body[data-page="payment_credits"] .pc-kpi{min-width:0;padding:13px 11px}
+  body[data-page="payment_credits"] .pc-kpi-label{font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+  body[data-page="payment_credits"] .pc-kpi-value{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+  body[data-page="payment_credits"] .pc-kpi-foot{font-size:10px;line-height:1.4}
+  body[data-page="payment_credits"] .pc-panel{width:100%;min-width:0;padding:14px 12px}
+  body[data-page="payment_credits"] .pc-panel-head{align-items:flex-start;flex-wrap:wrap}
+  body[data-page="payment_credits"] .pc-panel-head h3{font-size:14px}
+  body[data-page="payment_credits"] .pc-desc{font-size:12px;line-height:1.5}
+  body[data-page="payment_credits"] .pc-table-wrap{width:100%;max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  body[data-page="payment_credits"] .pc-table-wrap table{min-width:760px}
 
-/* ROOTLET MOBILE RESPONSIVE PATCH — scoped to three pages only.
-   Appended after existing page renderers so it wins over their injected styles. */
-(() => {
-  const id = 'rootlet-three-page-mobile-responsive-final';
-  const css = `
-@media screen and (max-width:720px) {
- body[data-page="dashboard"] .shell,
- body[data-page="payment_credits"] .shell,
- body[data-page="member_financials"] .shell {
-   display:block!important;grid-template-columns:minmax(0,1fr)!important;
-   width:100%!important;max-width:100%!important;min-width:0!important
+  body[data-page="member_financials"] .mf-page{width:100%;min-width:0;gap:12px}
+  body[data-page="member_financials"] .mf-hero{width:100%;padding:17px 15px;border-radius:15px}
+  body[data-page="member_financials"] .mf-hero h2{font-size:20px;line-height:1.25}
+  body[data-page="member_financials"] .mf-hero p{font-size:12px;line-height:1.5}
+  body[data-page="member_financials"] .mf-kpis{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px}
+  body[data-page="member_financials"] .mf-kpi{min-width:0;padding:13px 11px}
+  body[data-page="member_financials"] .mf-kpi small{font-size:9px;line-height:1.4}
+  body[data-page="member_financials"] .mf-kpi strong{font-size:18px;overflow-wrap:anywhere}
+  body[data-page="member_financials"] .mf-dashboard,
+  body[data-page="member_financials"] .mf-section{width:100%;min-width:0;padding:14px 12px}
+  body[data-page="member_financials"] .mf-dashboard-head{align-items:stretch;flex-direction:column;gap:10px}
+  body[data-page="member_financials"] .mf-dashboard-filter{width:100%;min-width:0}
+  body[data-page="member_financials"] .mf-section-head{align-items:flex-start;flex-direction:column}
+  body[data-page="member_financials"] .mf-toolbar{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+  body[data-page="member_financials"] .mf-toolbar input,
+  body[data-page="member_financials"] .mf-toolbar select{flex:1 1 100%;width:100%;min-width:0}
+  body[data-page="member_financials"] .mf-toolbar button{min-height:38px}
+  body[data-page="member_financials"] .mf-table-wrap{width:100%;max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  body[data-page="member_financials"] .mf-table{min-width:900px}
+  body[data-page="member_financials"] .mf-row-actions{white-space:nowrap}
+  body[data-page="member_financials"] .mf-member-summary{grid-template-columns:1fr!important}
+  body[data-page="member_financials"] .mf-form{grid-template-columns:1fr}
+  body[data-page="member_financials"] .mf-form .wide{grid-column:auto}
  }
- body[data-page="dashboard"] .main,
- body[data-page="payment_credits"] .main,
- body[data-page="member_financials"] .main,
- body[data-page="dashboard"] .content,
- body[data-page="payment_credits"] .content,
- body[data-page="member_financials"] .content,
- body[data-page="dashboard"] #page-content,
- body[data-page="payment_credits"] #page-content,
- body[data-page="member_financials"] #page-content {
-   width:100%!important;max-width:100%!important;min-width:0!important;
-   box-sizing:border-box!important
+ @media(max-width:420px){
+  body[data-page="dashboard"] #page-content>.grid.kpis{gap:8px!important}
+  body[data-page="dashboard"] #page-content>.grid.kpis>.card{padding:12px 10px}
+  body[data-page="dashboard"] .kpi-label{font-size:10px;line-height:1.35}
+  body[data-page="payment_credits"] .pc-kpis,
+  body[data-page="member_financials"] .mf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  }
- body[data-page="dashboard"] .content,
- body[data-page="payment_credits"] .content,
- body[data-page="member_financials"] .content {
-   margin:0!important;padding:16px 12px 24px!important
- }
- body[data-page="dashboard"] #page-content > .grid.kpis {
-   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-   width:100%!important;gap:10px!important
- }
- body[data-page="dashboard"] #page-content > .grid.two-col {
-   display:grid!important;grid-template-columns:minmax(0,1fr)!important;
-   width:100%!important;gap:12px!important
- }
- body[data-page="dashboard"] #page-content .card {
-   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
- }
- body[data-page="dashboard"] #page-content .table-wrap,
- body[data-page="payment_credits"] .pc-table-wrap,
- body[data-page="member_financials"] .mf-table-wrap {
-   display:block!important;width:100%!important;max-width:100%!important;
-   overflow-x:auto!important;-webkit-overflow-scrolling:touch!important
- }
- body[data-page="payment_credits"] .pc-page,
- body[data-page="payment_credits"] .pc-hero,
- body[data-page="payment_credits"] .pc-filter-card,
- body[data-page="payment_credits"] .pc-panel,
- body[data-page="member_financials"] .mf-page,
- body[data-page="member_financials"] .mf-hero,
- body[data-page="member_financials"] .mf-dashboard,
- body[data-page="member_financials"] .mf-section {
-   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
- }
- body[data-page="payment_credits"] .pc-kpis,
- body[data-page="member_financials"] .mf-kpis {
-   display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-   width:100%!important;max-width:100%!important;gap:9px!important
- }
- body[data-page="payment_credits"] .pc-kpi,
- body[data-page="member_financials"] .mf-kpi,
- body[data-page="member_financials"] .mf-member-card {
-   min-width:0!important;overflow-wrap:anywhere!important;box-sizing:border-box!important
- }
- body[data-page="payment_credits"] .pc-filter-card {
-   display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important
- }
- body[data-page="payment_credits"] .pc-filter-main,
- body[data-page="payment_credits"] .pc-filter-select,
- body[data-page="member_financials"] .mf-toolbar input,
- body[data-page="member_financials"] .mf-toolbar select {
-   width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important
- }
- body[data-page="member_financials"] .mf-toolbar {
-   display:flex!important;flex-wrap:wrap!important;width:100%!important;min-width:0!important
- }
-}
-@media screen and (max-width:420px) {
- body[data-page="dashboard"] #page-content > .grid.kpis,
- body[data-page="payment_credits"] .pc-kpis,
- body[data-page="member_financials"] .mf-kpis {
-   grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important
- }
-}`;
-  const install = () => {
-    let style = document.getElementById(id);
-    if (!style) {
-      style = document.createElement('style');
-      style.id = id;
-      style.textContent = css;
-      document.head.appendChild(style);
-    } else if (style.textContent !== css) {
-      style.textContent = css;
-    }
-  };
-  install();
-  // Re-install if a page-specific renderer replaces style elements later.
-  const observer = new MutationObserver(() => {
-    if (!document.getElementById(id)) install();
-  });
-  observer.observe(document.head, { childList: true });
+ `;
+ const install=()=>{if(!document.getElementById(id)){const s=document.createElement('style');s.id=id;s.textContent=css;document.head.appendChild(s);}};
+ install();
+ if(document.head)new MutationObserver(install).observe(document.head,{childList:true});
 })();
