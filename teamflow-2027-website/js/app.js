@@ -5664,32 +5664,6 @@ async function memberFinancials(){
 }
 
 
-
-/* Dashboard mobile: Recent Projects table scrolls inside its own card. */
-;(()=>{
- if(document.getElementById('rootlet-dashboard-mobile-two-fixes')) return;
- const style=document.createElement('style');
- style.id='rootlet-dashboard-mobile-two-fixes';
- style.textContent=`
- @media (max-width: 700px){
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child{min-width:0!important;max-width:100%!important;overflow:hidden!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#8d9bad #e9eef5;padding-bottom:7px!important;box-sizing:border-box!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar{height:7px}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-thumb{background:#8d9bad;border-radius:8px}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-track{background:#e9eef5;border-radius:8px}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap table{width:max-content!important;min-width:650px!important;table-layout:auto!important}
-   /* Compact Payment Snapshot on mobile only. */
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2){min-width:0!important;padding:13px 14px!important;gap:6px!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .card-head{margin-bottom:7px!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-label{font-size:9px!important;line-height:1.3!important;margin:3px 0!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-value{font-size:20px!important;line-height:1.2!important;margin:2px 0!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-foot{font-size:10px!important;line-height:1.4!important;margin-top:3px!important}
-   body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) hr{margin:10px 0!important}
- }
- `;
- document.head.appendChild(style);
-})();
-
 ensureTeamFlowTableLayoutFixes();
 (async()=>{if(!configured){location.href='setup.html';return;}session=await requireSession();if(!session)return;try{profile=await getProfile(session.user.id);}catch(e){document.body.innerHTML=`<main class="auth-card"><h2>Profile not configured</h2><p>Create your profile row in Supabase using the SQL instructions in README.md.</p><button id="out" class="btn primary">Sign out</button></main>`;document.querySelector('#out').onclick=async()=>{await supabase.auth.signOut();location.href='index.html';};return;}const memberAllowedPages=['dashboard','tasks','deliveries','personal_notes','receipts'];if(profile.role!=='admin'&&!memberAllowedPages.includes(page)){location.href='dashboard.html';return;}layout();
 // Keep the requested sidebar color even if another script changes inline styles.
@@ -6274,4 +6248,96 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  const install=()=>{if(!document.getElementById(id)){const s=document.createElement('style');s.id=id;s.textContent=css;document.head.appendChild(s);}};
  install();
  if(document.head)new MutationObserver(install).observe(document.head,{childList:true});
+})();
+
+
+/* Dashboard mobile: targeted fixes for Recent Projects and Payment Snapshot only.
+   Added after all existing page styles so these rules win on small screens. */
+;(()=>{
+  if (document.getElementById('rootlet-dashboard-two-mobile-fixes')) return;
+  const style = document.createElement('style');
+  style.id = 'rootlet-dashboard-two-mobile-fixes';
+  style.textContent = `
+  @media screen and (max-width: 640px) {
+    body[data-page="dashboard"] #page-content > .grid.two-col {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      gap: 10px !important;
+    }
+    /* Recent Projects: keep the card fixed to the viewport and scroll only its table. */
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      overflow: hidden !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap {
+      display: block !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      overflow-x: scroll !important;
+      overflow-y: hidden !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior-x: contain !important;
+      scrollbar-width: thin !important;
+      scrollbar-color: #8293a8 #e7edf4 !important;
+      padding-bottom: 7px !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap table {
+      width: max-content !important;
+      min-width: 660px !important;
+      max-width: none !important;
+      table-layout: auto !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar {
+      height: 8px !important;
+      display: block !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-track {
+      background: #e7edf4 !important;
+      border-radius: 8px !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-thumb {
+      background: #8293a8 !important;
+      border-radius: 8px !important;
+      border: 1px solid #e7edf4 !important;
+    }
+    /* Payment Snapshot: compact mobile-only card typography and spacing. */
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+      padding: 12px !important;
+      overflow: hidden !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .card-head {
+      margin-bottom: 10px !important;
+      gap: 8px !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-label {
+      font-size: 9px !important;
+      line-height: 1.35 !important;
+      margin-bottom: 3px !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-value {
+      font-size: 21px !important;
+      line-height: 1.2 !important;
+      margin: 3px 0 !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-foot {
+      font-size: 10px !important;
+      line-height: 1.4 !important;
+      margin-top: 3px !important;
+    }
+    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) hr {
+      margin: 11px 0 !important;
+    }
+  }
+  `;
+  document.head.appendChild(style);
 })();
