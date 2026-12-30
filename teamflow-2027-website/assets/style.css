@@ -1727,3 +1727,14 @@ html body .sidebar .side-bottom {
   color: #EAF0FF !important;
 }
 html body .sidebar .side-bottom b { color: #fff !important; }
+
+
+/* FINAL ROOTLET SIDEBAR COLOR ENFORCEMENT — keep solid blue on every page */
+html body aside.sidebar,
+html body .shell aside.sidebar,
+html body #sidebar.sidebar,
+html body aside#sidebar {
+  background: #014AEE !important;
+  background-color: #014AEE !important;
+  background-image: none !important;
+}
