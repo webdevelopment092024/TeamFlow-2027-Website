@@ -1650,23 +1650,33 @@ button.is-deadline-locked:disabled,
 .assignment-countdown-cell::-webkit-scrollbar-track{background:transparent}
 
 
-
-/* FINAL OVERRIDE: Luxury Sage Green workspace background */
+/* Premium cool-neutral workspace background */
 :root {
-  --bg: #e1e9e6 !important;
+  --bg: #edf2f8;
+}
+html, body {
+  min-height: 100%;
+}
+body {
+  background: linear-gradient(135deg, #f5f7fb 0%, #e9eff7 48%, #e5eaf3 100%) !important;
+  background-attachment: fixed !important;
+}
+.main {
+  background: transparent !important;
 }
 
-/* Apply the same premium background across every website page. */
+
+/* FINAL OVERRIDE: premium cool silver-blue workspace canvas */
+:root {
+  --bg: #edf2f8 !important;
+}
 html,
 body,
 body[data-page] {
-  min-height: 100%;
-  background-color: #e1e9e6 !important;
-  background-image: linear-gradient(135deg, #f4f8f5 0%, #e1e9e6 52%, #c9dad1 100%) !important;
+  background: linear-gradient(135deg, #f7f9fc 0%, #edf2f8 52%, #e5ebf4 100%) !important;
+  background-color: #edf2f8 !important;
   background-attachment: fixed !important;
 }
-
-/* Keep the existing layout and white cards unchanged. */
 .shell,
 .main,
 .content,
@@ -1675,81 +1685,21 @@ body[data-page] {
 }
 
 
-/* Premium light sage sidebar - all pages */
-.sidebar {
-  background: linear-gradient(180deg, #f4f8f5 0%, #e8f0eb 100%) !important;
-  color: #263b32 !important;
-  border-right: 1px solid #d5e2da !important;
+/* TEAMFLOW PREMIUM WORKSPACE BACKGROUND — FINAL OVERRIDE */
+:root {
+  --bg: #edf2f8 !important;
 }
-.sidebar .brand strong { color: #263b32 !important; }
-.sidebar .brand small { color: #71877b !important; }
-.sidebar .nav-label { color: #788e82 !important; }
-.sidebar .nav a { color: #52685c !important; }
-.sidebar .nav a:hover,
-.sidebar .nav a.active {
-  background: #dce9e1 !important;
-  color: #245b43 !important;
+html,
+body,
+body[style],
+body[data-page] {
+  min-height: 100%;
+  background-color: #edf2f8 !important;
+  background-image: linear-gradient(135deg, #f7f9fc 0%, #edf2f8 52%, #e5ebf4 100%) !important;
+  background-attachment: fixed !important;
 }
-.sidebar .nav a.active {
-  box-shadow: inset 3px 0 #4d9270 !important;
-}
-.sidebar .side-bottom {
-  border-top: 1px solid #d5e2da !important;
-  color: #71877b !important;
-}
-
-
-/* Rootlet Square IT — premium blue sidebar */
-.sidebar {
-  background: linear-gradient(180deg, #173f78 0%, #102f5d 55%, #0b2448 100%) !important;
-  color: #ffffff !important;
-  border-right: 1px solid #0a2142 !important;
-}
-.sidebar .brand { padding: 0 8px !important; }
-.sidebar .nav-label { color: #a9c3e7 !important; }
-.sidebar .nav a { color: #e5efff !important; }
-.sidebar .nav a:hover,
-.sidebar .nav a.active {
-  background: rgba(255,255,255,.14) !important;
-  color: #ffffff !important;
-}
-.sidebar .nav a.active {
-  box-shadow: inset 3px 0 #8fc0ff !important;
-}
-.sidebar .side-bottom {
-  border-top: 1px solid rgba(210,229,255,.22) !important;
-  color: #b9cdec !important;
-}
-.sidebar .side-bottom b { color: #ffffff !important; }
-
-/* Final override: Rootlet Square IT solid sidebar color */
-html body .shell > aside.sidebar,
-html body aside#sidebar.sidebar,
-html body .sidebar {
-  background: #014AEE !important;
-  background-color: #014AEE !important;
-  background-image: none !important;
-  color: #FFFFFF !important;
-  border-right: 1px solid #003BC8 !important;
-}
-html body .sidebar .nav-label {
-  color: #DCE8FF !important;
-}
-html body .sidebar .nav a {
-  color: #FFFFFF !important;
-}
-html body .sidebar .nav a:hover,
-html body .sidebar .nav a.active {
-  background: rgba(255,255,255,.18) !important;
-  color: #FFFFFF !important;
-}
-html body .sidebar .nav a.active {
-  box-shadow: inset 3px 0 #FFFFFF !important;
-}
-html body .sidebar .side-bottom {
-  border-top: 1px solid rgba(255,255,255,.25) !important;
-  color: #EAF1FF !important;
-}
-html body .sidebar .side-bottom b {
-  color: #FFFFFF !important;
+#page-content,
+.main,
+.content {
+  background: transparent !important;
 }
