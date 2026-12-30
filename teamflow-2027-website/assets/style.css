@@ -1814,40 +1814,37 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 }
 
 
-/* ROOTLET DASHBOARD — MOBILE-ONLY FINAL TARGETED OVERRIDE
-   Desktop/tablet layouts are intentionally untouched. */
+/* TEAMFLOW DASHBOARD MOBILE TARGETED FIX 2026-12-31 */
 @media screen and (max-width: 600px) {
+  /* Keep only the dashboard's Recent Projects / Payment Snapshot row in one column. */
   body[data-page="dashboard"] #page-content .grid.two-col {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-width: 0 !important;
     gap: 12px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card {
-    box-sizing: border-box !important;
     width: 100% !important;
-    max-width: 100% !important;
     min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
   }
-  /* Recent Projects: retain full table width and expose a visible horizontal scrollbar. */
+  /* Recent Projects: scroll the table itself, not the whole dashboard card. */
   body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap {
     display: block !important;
-    box-sizing: border-box !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: scroll !important;
+    overflow-x: auto !important;
     overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-x: contain !important;
     scrollbar-width: auto !important;
     scrollbar-color: #8793a5 #e8edf4 !important;
-    padding-bottom: 5px !important;
+    padding-bottom: 7px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar {
     height: 8px !important;
-    display: block !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-track {
     background: #e8edf4 !important;
@@ -1856,37 +1853,33 @@ html body .sidebar .side-bottom b { color: #fff !important; }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-thumb {
     background: #8793a5 !important;
     border-radius: 8px !important;
-    border: 1px solid #e8edf4 !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap table {
     width: max-content !important;
-    min-width: 714px !important;
-    table-layout: auto !important;
+    min-width: 620px !important;
+    white-space: nowrap !important;
   }
-  /* Payment Snapshot: reduce card height and typography on phones only. */
+  /* Payment Snapshot: compact spacing and typography on phones only. */
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) {
-    padding: 10px 12px !important;
-    border-radius: 12px !important;
+    padding: 12px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .card-head {
     margin-bottom: 9px !important;
   }
-  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .card-head h3 {
-    font-size: 12px !important;
-  }
-  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .card-head span,
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-label {
-    font-size: 9px !important;
+    font-size: 10px !important;
     line-height: 1.25 !important;
+    margin-bottom: 3px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-value {
-    font-size: 19px !important;
-    line-height: 1.15 !important;
+    font-size: 20px !important;
+    line-height: 1.2 !important;
     margin: 5px 0 3px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-foot {
-    font-size: 9px !important;
+    font-size: 10px !important;
     line-height: 1.35 !important;
+    margin-top: 2px !important;
   }
   body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) hr {
     margin: 10px 0 !important;
