@@ -1703,3 +1703,27 @@ body[data-page] {
 .content {
   background: transparent !important;
 }
+
+
+/* ROOTLET SIDEBAR COLOR LOCK — #014AEE */
+html body .shell > aside.sidebar,
+html body aside#sidebar.sidebar,
+html body .sidebar {
+  background: #014AEE !important;
+  background-color: #014AEE !important;
+  background-image: none !important;
+  color: #fff !important;
+}
+html body .sidebar .nav-label { color: #EAF0FF !important; }
+html body .sidebar .nav a { color: #fff !important; }
+html body .sidebar .nav a:hover,
+html body .sidebar .nav a.active {
+  background: rgba(255,255,255,.18) !important;
+  color: #fff !important;
+}
+html body .sidebar .nav a.active { box-shadow: inset 3px 0 #fff !important; }
+html body .sidebar .side-bottom {
+  border-top: 1px solid rgba(255,255,255,.24) !important;
+  color: #EAF0FF !important;
+}
+html body .sidebar .side-bottom b { color: #fff !important; }
