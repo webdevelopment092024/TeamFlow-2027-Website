@@ -1697,3 +1697,27 @@ body[data-page] {
   border-top: 1px solid #d5e2da !important;
   color: #71877b !important;
 }
+
+
+/* Rootlet Square IT — premium blue sidebar */
+.sidebar {
+  background: linear-gradient(180deg, #173f78 0%, #102f5d 55%, #0b2448 100%) !important;
+  color: #ffffff !important;
+  border-right: 1px solid #0a2142 !important;
+}
+.sidebar .brand { padding: 0 8px !important; }
+.sidebar .nav-label { color: #a9c3e7 !important; }
+.sidebar .nav a { color: #e5efff !important; }
+.sidebar .nav a:hover,
+.sidebar .nav a.active {
+  background: rgba(255,255,255,.14) !important;
+  color: #ffffff !important;
+}
+.sidebar .nav a.active {
+  box-shadow: inset 3px 0 #8fc0ff !important;
+}
+.sidebar .side-bottom {
+  border-top: 1px solid rgba(210,229,255,.22) !important;
+  color: #b9cdec !important;
+}
+.sidebar .side-bottom b { color: #ffffff !important; }
