@@ -6249,3 +6249,23 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  install();
  if(document.head)new MutationObserver(install).observe(document.head,{childList:true});
 })();
+
+/* ROOTLET RESPONSIVE OVERRIDE V6 — installed last to win over page-injected styles. */
+(()=>{
+ const styleId='rootlet-responsive-override-v6';
+ const css=`@media screen and (max-width:1100px){
+ html body[data-page="dashboard"] .shell,html body[data-page="payment_credits"] .shell,html body[data-page="member_financials"] .shell{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important}
+ html body[data-page="dashboard"] .shell>.main,html body[data-page="payment_credits"] .shell>.main,html body[data-page="member_financials"] .shell>.main{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+ html body[data-page="dashboard"] .main>.content,html body[data-page="payment_credits"] .main>.content,html body[data-page="member_financials"] .main>.content{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:16px 12px 28px!important;box-sizing:border-box!important}
+ html body[data-page="dashboard"] #page-content,html body[data-page="payment_credits"] #page-content,html body[data-page="member_financials"] #page-content{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important}
+ html body[data-page="dashboard"] #page-content>.grid.kpis{display:grid!important;width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body[data-page="dashboard"] #page-content>.card[style*="margin-top"]{width:100%!important;max-width:none!important;min-width:0!important}
+ html body[data-page="dashboard"] #page-content>.grid.two-col{display:grid!important;width:100%!important;grid-template-columns:minmax(0,1fr)!important}
+ html body[data-page="payment_credits"] .pc-page,html body[data-page="member_financials"] .mf-page{display:grid!important;width:100%!important;max-width:none!important;min-width:0!important;grid-template-columns:minmax(0,1fr)!important}
+ html body[data-page="payment_credits"] .pc-kpis,html body[data-page="member_financials"] .mf-kpis{display:grid!important;width:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html body[data-page="dashboard"] .table-wrap,html body[data-page="payment_credits"] .pc-table-wrap,html body[data-page="member_financials"] .mf-table-wrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch!important}
+ html body[data-page="dashboard"] .table-wrap table{min-width:620px!important}html body[data-page="payment_credits"] .pc-table-wrap table{min-width:760px!important}html body[data-page="member_financials"] .mf-table{min-width:900px!important}
+ }`;
+ const install=()=>{if(!document.head||document.getElementById(styleId))return;const s=document.createElement('style');s.id=styleId;s.textContent=css;document.head.appendChild(s)};
+ install();if(document.head)new MutationObserver(install).observe(document.head,{childList:true});
+})();
