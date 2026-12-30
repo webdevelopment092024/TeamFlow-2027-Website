@@ -1812,3 +1812,36 @@ html body .sidebar .side-bottom b { color: #fff !important; }
   body[data-page="payment_credits"] .pc-kpi { padding:12px 10px !important; }
   body[data-page="member_financials"] .mf-kpi { padding:12px 10px !important; }
 }
+
+/* ROOTLET RESPONSIVE OVERRIDE V6
+   Fixes narrow/mobile and desktop-site viewport layouts on the three requested pages. */
+@media screen and (max-width: 1100px) {
+  html body[data-page="dashboard"], html body[data-page="payment_credits"], html body[data-page="member_financials"] { width:100%!important;max-width:100%!important;overflow-x:hidden!important; }
+  html body[data-page="dashboard"] .shell, html body[data-page="payment_credits"] .shell, html body[data-page="member_financials"] .shell { display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important; }
+  html body[data-page="dashboard"] .shell>.main, html body[data-page="payment_credits"] .shell>.main, html body[data-page="member_financials"] .shell>.main { display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;grid-column:1/-1!important; }
+  html body[data-page="dashboard"] .shell>.sidebar, html body[data-page="payment_credits"] .shell>.sidebar, html body[data-page="member_financials"] .shell>.sidebar { position:fixed!important;inset:0 auto 0 0!important;z-index:10000!important;width:min(280px,86vw)!important;max-width:86vw!important;height:100dvh!important;overflow-y:auto!important;transform:translateX(-110%)!important;transition:transform .22s ease!important; }
+  html body[data-page="dashboard"] .shell>.sidebar.open, html body[data-page="payment_credits"] .shell>.sidebar.open, html body[data-page="member_financials"] .shell>.sidebar.open { transform:translateX(0)!important; }
+  html body[data-page="dashboard"] .main>.topbar, html body[data-page="payment_credits"] .main>.topbar, html body[data-page="member_financials"] .main>.topbar { display:flex!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding-left:14px!important;padding-right:14px!important; }
+  html body[data-page="dashboard"] .main>.content, html body[data-page="payment_credits"] .main>.content, html body[data-page="member_financials"] .main>.content { display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:16px 12px 28px!important; }
+  html body[data-page="dashboard"] #page-content, html body[data-page="payment_credits"] #page-content, html body[data-page="member_financials"] #page-content { display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important; }
+  html body[data-page="dashboard"] #page-content>.grid.kpis { display:grid!important;width:100%!important;max-width:none!important;min-width:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch!important;align-items:stretch!important; }
+  html body[data-page="dashboard"] #page-content>.grid.kpis>.card, html body[data-page="dashboard"] #page-content>.card[style*="margin-top"] { width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important; }
+  html body[data-page="dashboard"] #page-content>.grid.two-col { display:grid!important;width:100%!important;max-width:none!important;min-width:0!important;grid-template-columns:minmax(0,1fr)!important; }
+  html body[data-page="dashboard"] #page-content>.grid.two-col>.card { width:100%!important;max-width:none!important;min-width:0!important; }
+  html body[data-page="payment_credits"] .pc-page, html body[data-page="member_financials"] .mf-page { display:grid!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;grid-template-columns:minmax(0,1fr)!important; }
+  html body[data-page="payment_credits"] .pc-hero, html body[data-page="payment_credits"] .pc-filter-card, html body[data-page="payment_credits"] .pc-panel, html body[data-page="member_financials"] .mf-hero, html body[data-page="member_financials"] .mf-dashboard, html body[data-page="member_financials"] .mf-section { width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important; }
+  html body[data-page="payment_credits"] .pc-kpis, html body[data-page="member_financials"] .mf-kpis { display:grid!important;width:100%!important;max-width:none!important;min-width:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  html body[data-page="payment_credits"] .pc-table-wrap, html body[data-page="member_financials"] .mf-table-wrap, html body[data-page="dashboard"] .table-wrap { display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch!important; }
+  html body[data-page="payment_credits"] .pc-table-wrap table { min-width:760px!important; }
+  html body[data-page="member_financials"] .mf-table { min-width:900px!important; }
+  html body[data-page="dashboard"] .table-wrap table { min-width:620px!important; }
+  html body[data-page="member_financials"] .mf-toolbar { display:flex!important;width:100%!important;min-width:0!important;flex-wrap:wrap!important; }
+  html body[data-page="member_financials"] .mf-toolbar input, html body[data-page="member_financials"] .mf-toolbar select { flex:1 1 100%!important;width:100%!important;min-width:0!important; }
+}
+@media screen and (max-width:480px) {
+  html body[data-page="dashboard"] .page-head h1 { font-size:21px!important; }
+  html body[data-page="dashboard"] #page-content>.grid.kpis { gap:9px!important; }
+  html body[data-page="dashboard"] #page-content>.grid.kpis>.card { padding:12px 10px!important; }
+  html body[data-page="payment_credits"] .pc-kpi, html body[data-page="member_financials"] .mf-kpi { padding:12px 10px!important; }
+  html body[data-page="payment_credits"] .pc-kpi-value, html body[data-page="member_financials"] .mf-kpi strong { font-size:17px!important; }
+}
