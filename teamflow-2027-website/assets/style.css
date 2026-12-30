@@ -1814,103 +1814,80 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 }
 
 
-/* ROOTLET MOBILE CONTENT WIDTH FIX — 31 Dec 2026
-   Scope: Dashboard, Payment Credits, Member Financials content only.
-   Header/navigation and desktop layout remain unchanged. */
+/* ROOTLET DASHBOARD MOBILE FIX — targeted to the two requested panels */
 @media screen and (max-width: 720px) {
-  body[data-page="dashboard"] #page-content,
-  body[data-page="payment_credits"] #page-content,
-  body[data-page="member_financials"] #page-content {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    overflow-x: clip !important;
-  }
-  body[data-page="dashboard"] #page-content *,
-  body[data-page="payment_credits"] #page-content *,
-  body[data-page="member_financials"] #page-content * {
-    box-sizing: border-box;
-  }
-  body[data-page="dashboard"] #page-content > *,
-  body[data-page="payment_credits"] #page-content > *,
-  body[data-page="member_financials"] #page-content > * {
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-  /* Dashboard cards and grids must shrink to the available content width. */
-  body[data-page="dashboard"] #page-content > .grid,
-  body[data-page="dashboard"] #page-content > .grid.kpis,
-  body[data-page="dashboard"] #page-content > .grid.two-col {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  body[data-page="dashboard"] #page-content > .grid.two-col {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-  body[data-page="dashboard"] #page-content .card,
-  body[data-page="dashboard"] #page-content .grid > .card {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-  /* Payment Credits page: constrain hero, filters, KPI and panels. */
-  body[data-page="payment_credits"] #page-content .pc-page,
-  body[data-page="payment_credits"] #page-content .pc-hero,
-  body[data-page="payment_credits"] #page-content .pc-filter-card,
-  body[data-page="payment_credits"] #page-content .pc-panel,
-  body[data-page="payment_credits"] #page-content .pc-kpis {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-  body[data-page="payment_credits"] #page-content .pc-hero,
-  body[data-page="member_financials"] #page-content .mf-hero {
-    overflow-wrap: anywhere !important;
-    word-break: normal !important;
-  }
-  body[data-page="payment_credits"] #page-content .pc-kpis,
-  body[data-page="member_financials"] #page-content .mf-kpis {
+  body[data-page="dashboard"] #page-content .grid.two-col {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  /* Member Financials: prevent the hero, dashboard and controls overflowing. */
-  body[data-page="member_financials"] #page-content .mf-page,
-  body[data-page="member_financials"] #page-content .mf-hero,
-  body[data-page="member_financials"] #page-content .mf-dashboard,
-  body[data-page="member_financials"] #page-content .mf-section,
-  body[data-page="member_financials"] #page-content .mf-toolbar,
-  body[data-page="member_financials"] #page-content .mf-dashboard-head,
-  body[data-page="member_financials"] #page-content .mf-section-head {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    gap: 10px !important;
+    align-items: stretch !important;
   }
-  body[data-page="member_financials"] #page-content .mf-dashboard-head,
-  body[data-page="member_financials"] #page-content .mf-section-head {
-    display: flex !important;
-    flex-wrap: wrap !important;
-  }
-  body[data-page="member_financials"] #page-content .mf-dashboard-filter {
+  body[data-page="dashboard"] #page-content .grid.two-col > .card {
+    box-sizing: border-box !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    overflow: hidden !important;
+    padding: 12px !important;
   }
-  /* Keep wide registers scrollable inside their own panel, not across the page. */
-  body[data-page="dashboard"] #page-content .table-wrap,
-  body[data-page="payment_credits"] #page-content .pc-table-wrap,
-  body[data-page="member_financials"] #page-content .mf-table-wrap {
+  /* Recent Projects: keep the wide table inside a touch-scroll viewport. */
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap {
     display: block !important;
+    box-sizing: border-box !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    overflow-x: auto !important;
+    overflow-x: scroll !important;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: auto !important;
+    scrollbar-color: #8494a8 #e8edf3 !important;
+    padding-bottom: 7px !important;
   }
-  body[data-page="dashboard"] #page-content .table-wrap table { min-width: 620px !important; }
-  body[data-page="payment_credits"] #page-content .pc-table-wrap table { min-width: 760px !important; }
-  body[data-page="member_financials"] #page-content .mf-table { min-width: 900px !important; max-width: none !important; }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar {
+    height: 9px !important;
+    display: block !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-track {
+    background: #e8edf3 !important;
+    border-radius: 8px !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-thumb {
+    background: #8494a8 !important;
+    border-radius: 8px !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:first-child table {
+    width: max-content !important;
+    min-width: 620px !important;
+    table-layout: auto !important;
+  }
+  /* Payment Snapshot: compact typography and spacing for phone screens. */
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) {
+    padding: 11px 12px !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .card-head {
+    margin-bottom: 10px !important;
+    gap: 8px !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-label {
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-value {
+    font-size: 21px !important;
+    line-height: 1.2 !important;
+    margin: 4px 0 !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) .kpi-foot {
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+    overflow-wrap: anywhere !important;
+  }
+  body[data-page="dashboard"] #page-content .grid.two-col > .card:nth-child(2) hr {
+    margin: 10px 0 !important;
+  }
 }
