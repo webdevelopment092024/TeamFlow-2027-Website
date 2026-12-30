@@ -714,7 +714,7 @@ async function dashboard(){
  });
  const recoveryDue=cancellationRows.reduce((n,x)=>n+x.due,0);
  const cancellationHtml=cancellationRows.length?`<div class="card" style="margin-top:14px"><div class="card-head"><h3>${profile.role==='admin'?'Cancelled Project Reconciliation':'My Cancelled Project Adjustments'}</h3><span>${cancellationRows.length} member records</span></div><div class="table-wrap"><table><thead><tr>${profile.role==='admin'?'<th>Member</th>':''}<th>Project</th><th>Paid Before Cancellation</th><th>Recovery Target</th><th>Cash Recovered</th><th>Future Offset</th><th>Waived</th><th>Recovery Due</th></tr></thead><tbody>${cancellationRows.map(x=>`<tr>${profile.role==='admin'?`<td>${esc(x.memberName)}</td>`:''}<td>${esc(x.projectName)}</td><td>${money(x.paid_amount)}</td><td>${money(x.recoverable_amount)}</td><td>${money(x.cash)}</td><td>${money(x.offset)}</td><td>${money(x.waived)}</td><td><strong class="${x.due>0?'text-danger':'text-success'}">${money(x.due)}</strong></td></tr>`).join('')}</tbody></table></div><p class="muted" style="font-size:11px;margin:10px 0 0">Historical payments are never deleted. Recovery, actual future-payment offsets and waivers are recorded separately.</p></div>`:'';
- $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE / NON-CANCELLED PROJECTS</div><div class="kpi-value">${p.length}</div><div class="kpi-foot">Cancelled projects are excluded from dashboard totals</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${active}</div><div class="kpi-foot">Currently ongoing</div></div><div class="card"><div class="kpi-label">TEAM MEMBERS</div><div class="kpi-value">${m.length}</div><div class="kpi-foot">Visible to your account</div></div><div class="card"><div class="kpi-label">OPEN TASKS</div><div class="kpi-value">${t.filter(x=>!['Done','Completed','Cancelled'].includes(x.status)).length}</div><div class="kpi-foot">Not yet completed</div></div><div class="card"><div class="kpi-label">CANCELLATION RECOVERY DUE</div><div class="kpi-value">${money(recoveryDue)}</div><div class="kpi-foot">Separate reconciliation balance</div></div></div>${cancellationHtml}<div class="grid two-col" style="margin-top:14px"><div class="card"><div class="card-head"><h3>Recent projects</h3><a href="projects.html">View all →</a></div>${renderTable(p.slice(0,7),['project_name','project_code','source_platform','status'])}</div><div class="card"><div class="card-head"><h3>Payment snapshot</h3><span>BDT</span></div><div class="kpi-label">Paid payments</div><div class="kpi-value">${money(total)}</div><div class="kpi-foot">Payments linked to cancelled projects are excluded; see Payment Credits for carried-forward balances</div><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><div class="kpi-label">Outstanding / pending</div><div class="kpi-value">${money(pending)}</div><div class="kpi-foot">Not marked as paid</div></div></div>`;
+ $('#page-content').innerHTML=`<div class="grid kpis"><div class="card"><div class="kpi-label">ACTIVE / NON-CANCELLED PROJECTS</div><div class="kpi-value">${p.length}</div><div class="kpi-foot">Cancelled projects are excluded from dashboard totals</div></div><div class="card"><div class="kpi-label">ACTIVE PROJECTS</div><div class="kpi-value">${active}</div><div class="kpi-foot">Currently ongoing</div></div><div class="card"><div class="kpi-label">TEAM MEMBERS</div><div class="kpi-value">${m.length}</div><div class="kpi-foot">Visible to your account</div></div><div class="card"><div class="kpi-label">OPEN TASKS</div><div class="kpi-value">${t.filter(x=>!['Done','Completed','Cancelled'].includes(x.status)).length}</div><div class="kpi-foot">Not yet completed</div></div><div class="card"><div class="kpi-label">CANCELLATION RECOVERY DUE</div><div class="kpi-value">${money(recoveryDue)}</div><div class="kpi-foot">Separate reconciliation balance</div></div></div>${cancellationHtml}<div class="grid two-col" style="margin-top:14px"><div class="card dashboard-recent-card"><div class="card-head"><h3>Recent projects</h3><a href="projects.html">View all →</a></div>${renderTable(p.slice(0,7),['project_name','project_code','source_platform','status'])}</div><div class="card dashboard-payment-card"><div class="card-head"><h3>Payment snapshot</h3><span>BDT</span></div><div class="kpi-label">Paid payments</div><div class="kpi-value">${money(total)}</div><div class="kpi-foot">Payments linked to cancelled projects are excluded; see Payment Credits for carried-forward balances</div><hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><div class="kpi-label">Outstanding / pending</div><div class="kpi-value">${money(pending)}</div><div class="kpi-foot">Not marked as paid</div></div></div>`;
  document.querySelectorAll('[data-view-record]').forEach(b=>{b.onclick=()=>{const row=p.find(r=>String(r.id)===String(b.dataset.viewId));if(row)openRecordView('Project Details',row);};});
 }
 async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=null){
@@ -6248,96 +6248,4 @@ body.teamflow-deliveries-premium #page-content>.card>.empty{
  const install=()=>{if(!document.getElementById(id)){const s=document.createElement('style');s.id=id;s.textContent=css;document.head.appendChild(s);}};
  install();
  if(document.head)new MutationObserver(install).observe(document.head,{childList:true});
-})();
-
-
-/* Dashboard mobile: targeted fixes for Recent Projects and Payment Snapshot only.
-   Added after all existing page styles so these rules win on small screens. */
-;(()=>{
-  if (document.getElementById('rootlet-dashboard-two-mobile-fixes')) return;
-  const style = document.createElement('style');
-  style.id = 'rootlet-dashboard-two-mobile-fixes';
-  style.textContent = `
-  @media screen and (max-width: 640px) {
-    body[data-page="dashboard"] #page-content > .grid.two-col {
-      display: grid !important;
-      grid-template-columns: minmax(0, 1fr) !important;
-      width: 100% !important;
-      min-width: 0 !important;
-      gap: 10px !important;
-    }
-    /* Recent Projects: keep the card fixed to the viewport and scroll only its table. */
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child {
-      width: 100% !important;
-      min-width: 0 !important;
-      max-width: 100% !important;
-      box-sizing: border-box !important;
-      overflow: hidden !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap {
-      display: block !important;
-      width: 100% !important;
-      min-width: 0 !important;
-      max-width: 100% !important;
-      overflow-x: scroll !important;
-      overflow-y: hidden !important;
-      -webkit-overflow-scrolling: touch !important;
-      overscroll-behavior-x: contain !important;
-      scrollbar-width: thin !important;
-      scrollbar-color: #8293a8 #e7edf4 !important;
-      padding-bottom: 7px !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap table {
-      width: max-content !important;
-      min-width: 660px !important;
-      max-width: none !important;
-      table-layout: auto !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar {
-      height: 8px !important;
-      display: block !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-track {
-      background: #e7edf4 !important;
-      border-radius: 8px !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:first-child .table-wrap::-webkit-scrollbar-thumb {
-      background: #8293a8 !important;
-      border-radius: 8px !important;
-      border: 1px solid #e7edf4 !important;
-    }
-    /* Payment Snapshot: compact mobile-only card typography and spacing. */
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) {
-      width: 100% !important;
-      min-width: 0 !important;
-      max-width: 100% !important;
-      box-sizing: border-box !important;
-      padding: 12px !important;
-      overflow: hidden !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .card-head {
-      margin-bottom: 10px !important;
-      gap: 8px !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-label {
-      font-size: 9px !important;
-      line-height: 1.35 !important;
-      margin-bottom: 3px !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-value {
-      font-size: 21px !important;
-      line-height: 1.2 !important;
-      margin: 3px 0 !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) .kpi-foot {
-      font-size: 10px !important;
-      line-height: 1.4 !important;
-      margin-top: 3px !important;
-    }
-    body[data-page="dashboard"] #page-content > .grid.two-col > .card:nth-child(2) hr {
-      margin: 11px 0 !important;
-    }
-  }
-  `;
-  document.head.appendChild(style);
 })();
