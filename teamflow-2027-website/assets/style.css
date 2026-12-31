@@ -1814,34 +1814,62 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 }
 
 
-/* Dashboard: targeted mobile refinements. Desktop styles remain unchanged. */
-@media (max-width:600px) {
-  body[data-page="dashboard"] .dashboard-recent-card {
-    width:100% !important; max-width:100% !important; min-width:0 !important;
-    overflow:hidden !important; box-sizing:border-box !important;
+/* Dashboard-only mobile refinements: desktop layout remains unchanged. */
+@media (max-width: 600px) {
+  #page-content .dashboard-recent-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
   }
-  body[data-page="dashboard"] .dashboard-recent-card .table-wrap {
-    display:block !important; width:100% !important; max-width:100% !important;
-    min-width:0 !important; overflow-x:scroll !important; overflow-y:hidden !important;
-    -webkit-overflow-scrolling:touch !important; scrollbar-width:auto !important;
+  #page-content .dashboard-recent-card .table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: scroll !important;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 8px;
   }
-  body[data-page="dashboard"] .dashboard-recent-card .table-wrap table {
-    min-width:620px !important;
+  #page-content .dashboard-recent-card .table-wrap table {
+    min-width: 620px;
+    width: max-content;
   }
-  body[data-page="dashboard"] .dashboard-payment-card {
-    width:100% !important; max-width:100% !important; min-width:0 !important;
-    padding:12px !important; box-sizing:border-box !important;
+  #page-content .dashboard-recent-card .table-wrap::-webkit-scrollbar {
+    height: 7px;
   }
-  body[data-page="dashboard"] .dashboard-payment-card .kpi-value {
-    font-size:20px !important; line-height:1.2 !important;
+  #page-content .dashboard-recent-card .table-wrap::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 8px;
   }
-  body[data-page="dashboard"] .dashboard-payment-card .kpi-label {
-    font-size:11px !important;
+  #page-content .dashboard-payment-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 12px;
+    box-sizing: border-box;
   }
-  body[data-page="dashboard"] .dashboard-payment-card .kpi-foot {
-    font-size:10px !important; line-height:1.4 !important;
+  #page-content .dashboard-payment-card .card-head {
+    gap: 8px;
+    margin-bottom: 10px;
   }
-  body[data-page="dashboard"] .dashboard-payment-card hr {
-    margin:10px 0 !important;
+  #page-content .dashboard-payment-card .kpi-label {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #page-content .dashboard-payment-card .kpi-value {
+    font-size: 20px;
+    line-height: 1.2;
+    margin: 5px 0;
+  }
+  #page-content .dashboard-payment-card .kpi-foot {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  #page-content .dashboard-payment-card hr {
+    margin: 10px 0 !important;
   }
 }
