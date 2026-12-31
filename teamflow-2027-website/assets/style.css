@@ -1842,3 +1842,21 @@ html body .sidebar .side-bottom b { color: #fff !important; }
   body .dashboard-payment-card .kpi-foot{font-size:10px!important;line-height:1.4!important}
   body .dashboard-payment-card hr{margin:10px 0!important}
 }
+
+
+/* PROJECTS + DELIVERIES: center only the KPI/stat cards on mobile.
+   Ordinary cards, tables, headings and rows remain unchanged. */
+@media (max-width:720px) {
+  body[data-page="projects"] #page-content .grid.kpis > .card,
+  body[data-page="deliveries"] #page-content .grid.kpis > .card {
+    text-align: center !important;
+  }
+  body[data-page="projects"] #page-content .grid.kpis > .card .kpi-label,
+  body[data-page="projects"] #page-content .grid.kpis > .card .kpi-value,
+  body[data-page="projects"] #page-content .grid.kpis > .card .kpi-foot,
+  body[data-page="deliveries"] #page-content .grid.kpis > .card .kpi-label,
+  body[data-page="deliveries"] #page-content .grid.kpis > .card .kpi-value,
+  body[data-page="deliveries"] #page-content .grid.kpis > .card .kpi-foot {
+    text-align: center !important;
+  }
+}
