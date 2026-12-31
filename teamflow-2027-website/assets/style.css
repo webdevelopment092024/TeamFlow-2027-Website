@@ -1814,149 +1814,34 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 }
 
 
-/* ROOTLET DASHBOARD MOBILE ONLY — targeted cards */
-@media screen and (max-width: 600px) {
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card,
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card {
-    box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
+/* Dashboard: targeted mobile refinements. Desktop styles remain unchanged. */
+@media (max-width:600px) {
+  body[data-page="dashboard"] .dashboard-recent-card {
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    overflow:hidden !important; box-sizing:border-box !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card .table-wrap {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: scroll !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: auto !important;
-    scrollbar-color: #8b95a5 #e7ebf1 !important;
-    padding-bottom: 7px !important;
+  body[data-page="dashboard"] .dashboard-recent-card .table-wrap {
+    display:block !important; width:100% !important; max-width:100% !important;
+    min-width:0 !important; overflow-x:scroll !important; overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch !important; scrollbar-width:auto !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card .table-wrap::-webkit-scrollbar {
-    height: 8px !important;
-    display: block !important;
+  body[data-page="dashboard"] .dashboard-recent-card .table-wrap table {
+    min-width:620px !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card .table-wrap::-webkit-scrollbar-track {
-    background: #e7ebf1 !important;
-    border-radius: 8px !important;
+  body[data-page="dashboard"] .dashboard-payment-card {
+    width:100% !important; max-width:100% !important; min-width:0 !important;
+    padding:12px !important; box-sizing:border-box !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card .table-wrap::-webkit-scrollbar-thumb {
-    background: #8b95a5 !important;
-    border-radius: 8px !important;
+  body[data-page="dashboard"] .dashboard-payment-card .kpi-value {
+    font-size:20px !important; line-height:1.2 !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-recent-card .table-wrap table {
-    min-width: 714px !important;
-    width: max-content !important;
+  body[data-page="dashboard"] .dashboard-payment-card .kpi-label {
+    font-size:11px !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card {
-    padding: 12px !important;
+  body[data-page="dashboard"] .dashboard-payment-card .kpi-foot {
+    font-size:10px !important; line-height:1.4 !important;
   }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card .card-head {
-    margin-bottom: 10px !important;
-  }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card .card-head h3 {
-    font-size: 12px !important;
-    margin: 0 !important;
-  }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card .kpi-label {
-    font-size: 10px !important;
-    line-height: 1.3 !important;
-  }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card .kpi-value {
-    font-size: 20px !important;
-    line-height: 1.2 !important;
-    margin: 6px 0 3px !important;
-  }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card .kpi-foot {
-    font-size: 10px !important;
-    line-height: 1.4 !important;
-  }
-
-  body[data-page="dashboard"] #page-content > .grid.two-col > .dashboard-payment-card hr {
-    margin: 12px 0 !important;
+  body[data-page="dashboard"] .dashboard-payment-card hr {
+    margin:10px 0 !important;
   }
 }
-
-
-/* EXTRA */
-
-/* Dashboard Mobile Only Fix */
-@media screen and (max-width: 600px) {
-
-  /* Recent Projects: horizontal scrolling */
-  #page-content .dashboard-recent-card {
-    min-width: 0 !important;
-    width: 100% !important;
-    overflow: hidden !important;
-  }
-
-  #page-content .dashboard-recent-card .table-wrap {
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: auto !important;
-    scrollbar-color: #8795a8 #e8edf3 !important;
-  }
-
-  #page-content .dashboard-recent-card .table-wrap table {
-    min-width: 620px !important;
-    width: max-content !important;
-  }
-
-  #page-content .dashboard-recent-card .table-wrap::-webkit-scrollbar {
-    height: 9px !important;
-  }
-
-  #page-content .dashboard-recent-card .table-wrap::-webkit-scrollbar-thumb {
-    background: #8795a8 !important;
-    border-radius: 10px !important;
-  }
-
-  #page-content .dashboard-recent-card .table-wrap::-webkit-scrollbar-track {
-    background: #e8edf3 !important;
-  }
-
-  /* Payment Snapshot: compact mobile size */
-  #page-content .dashboard-payment-card {
-    min-width: 0 !important;
-    width: 100% !important;
-    padding: 12px !important;
-    gap: 8px !important;
-  }
-
-  #page-content .dashboard-payment-card .kpi-value {
-    font-size: 20px !important;
-    margin: 5px 0 3px !important;
-  }
-
-  #page-content .dashboard-payment-card .kpi-label {
-    font-size: 10px !important;
-  }
-
-  #page-content .dashboard-payment-card .kpi-foot {
-    font-size: 10px !important;
-    line-height: 1.4 !important;
-  }
-
-  #page-content .dashboard-payment-card hr {
-    margin: 10px 0 !important;
-  }
-}
-
