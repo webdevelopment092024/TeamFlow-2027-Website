@@ -1820,10 +1820,19 @@ html body .sidebar .side-bottom b { color: #fff !important; }
   .sidebar{z-index:1001!important}
   .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:1000;background:rgba(12,20,35,.48);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease}
   .sidebar-backdrop.open{opacity:1;visibility:visible;pointer-events:auto}
-  body .card{ text-align:center!important }
-  body .card .card-head{justify-content:center!important;text-align:center!important;gap:10px;flex-wrap:wrap}
-  body .card .card-head h3,body .card .kpi-label,body .card .kpi-value,body .card .kpi-foot{ text-align:center!important }
-  body .card table th,body .card table td{text-align:center!important;vertical-align:middle}
+  /* Center only KPI/statistic cards; keep ordinary cards, headings and tables left-aligned. */
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card,
+  body[data-page="payment_credits"] .pc-kpi,
+  body[data-page="member_financials"] .mf-kpi {
+    text-align:center !important;
+  }
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card .kpi-label,
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card .kpi-value,
+  body[data-page="dashboard"] #page-content > .grid.kpis > .card .kpi-foot,
+  body[data-page="payment_credits"] .pc-kpi,
+  body[data-page="member_financials"] .mf-kpi {
+    text-align:center !important;
+  }
   body .dashboard-recent-card{width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
   body .dashboard-recent-card .table-wrap{display:block!important;width:100%!important;max-width:100%!important;overflow-x:scroll!important;overflow-y:hidden!important;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
   body .dashboard-recent-card .table-wrap table{min-width:620px!important;width:max-content!important}
