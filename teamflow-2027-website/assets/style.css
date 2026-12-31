@@ -1814,41 +1814,22 @@ html body .sidebar .side-bottom b { color: #fff !important; }
 }
 
 
-/* FINAL MOBILE SIDEBAR + CARD ALIGNMENT FIX */
-@media (max-width: 720px) {
-  html body .sidebar {
-    z-index: 100 !important;
-  }
-  html body .sidebar-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    background: rgba(15, 23, 42, .42);
-    -webkit-tap-highlight-color: transparent;
-  }
-  html body .sidebar-backdrop.open { display: block !important; }
-  html body .topbar { position: sticky; z-index: 110 !important; }
-  html body .mobile-menu { position: relative; z-index: 111; }
-  html body.sidebar-menu-open { overflow: hidden; }
-
-  /* Center the contents of every standard card on mobile only. */
-  html body .card { text-align: center !important; }
-  html body .card .card-head {
-    justify-content: center !important;
-    align-items: center !important;
-    flex-wrap: wrap !important;
-    text-align: center !important;
-    gap: 8px !important;
-  }
-  html body .card .card-head h3,
-  html body .card .kpi-label,
-  html body .card .kpi-value,
-  html body .card .kpi-foot,
-  html body .card > p,
-  html body .card > small,
-  html body .card > strong { text-align: center !important; }
-  html body .card .table-wrap th,
-  html body .card .table-wrap td { text-align: center !important; }
-  html body .card .table-wrap { text-align: center !important; }
+/* ROOTLET MOBILE MENU + CARD ALIGNMENT FIX (2027-01-01) */
+.sidebar-backdrop{display:none}
+@media(max-width:720px){
+  .sidebar{z-index:1001!important}
+  .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:1000;background:rgba(12,20,35,.48);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease}
+  .sidebar-backdrop.open{opacity:1;visibility:visible;pointer-events:auto}
+  body .card{ text-align:center!important }
+  body .card .card-head{justify-content:center!important;text-align:center!important;gap:10px;flex-wrap:wrap}
+  body .card .card-head h3,body .card .kpi-label,body .card .kpi-value,body .card .kpi-foot{ text-align:center!important }
+  body .card table th,body .card table td{text-align:center!important;vertical-align:middle}
+  body .dashboard-recent-card{width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
+  body .dashboard-recent-card .table-wrap{display:block!important;width:100%!important;max-width:100%!important;overflow-x:scroll!important;overflow-y:hidden!important;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
+  body .dashboard-recent-card .table-wrap table{min-width:620px!important;width:max-content!important}
+  body .dashboard-payment-card{width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:12px!important}
+  body .dashboard-payment-card .kpi-value{font-size:20px!important}
+  body .dashboard-payment-card .kpi-label{font-size:11px!important}
+  body .dashboard-payment-card .kpi-foot{font-size:10px!important;line-height:1.4!important}
+  body .dashboard-payment-card hr{margin:10px 0!important}
 }
