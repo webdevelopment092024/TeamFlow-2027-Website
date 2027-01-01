@@ -2206,3 +2206,34 @@ body[data-page="dashboard"] #page-content {
       linear-gradient(155deg, #fafbfc 0%, #f0f3f6 58%, #e9edf2 100%) !important;
   }
 }
+
+
+/* ROOTLET SQUARE IT — LUXURY SAGE WAVE WORKSPACE BACKGROUND */
+html body .shell > .main,
+html body .main {
+  min-height: 100vh;
+  background-color: #e4f1df !important;
+  background-image: url("rootlet-sage-wave-bg.webp") !important;
+  background-position: center top !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+html body .main > .topbar {
+  background: rgba(255, 255, 255, .88) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html body .main #page-content,
+html body .main .content {
+  background: transparent !important;
+}
+@media (max-width: 760px) {
+  html body .shell > .main,
+  html body .main {
+    background-attachment: scroll !important;
+    background-position: center top !important;
+    background-size: auto 100vh !important;
+    background-repeat: repeat-y !important;
+  }
+}
