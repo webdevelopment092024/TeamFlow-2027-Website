@@ -2332,3 +2332,25 @@ html body .main #page-content {
       linear-gradient(145deg, #fbfae9 0%, #eff4df 42%, #d8eed8 100%) !important;
   }
 }
+
+
+/* Use the uploaded Rootlet Sage Wave background asset from /assets */
+html body .main,
+html body main.main,
+html body .shell > .main {
+  background-color: #edf4e9 !important;
+  background-image: url('/assets/rootlet-sage-wave-bg.webp') !important;
+  background-position: center top !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+@media (max-width:720px) {
+  html body .main,
+  html body main.main,
+  html body .shell > .main {
+    background-attachment: scroll !important;
+    background-position: center top !important;
+    background-size: cover !important;
+  }
+}
