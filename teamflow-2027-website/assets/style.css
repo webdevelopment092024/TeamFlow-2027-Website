@@ -2208,32 +2208,91 @@ body[data-page="dashboard"] #page-content {
 }
 
 
-/* ROOTLET SQUARE IT — LUXURY SAGE WAVE WORKSPACE BACKGROUND */
-html body .shell > .main,
-html body .main {
-  min-height: 100vh;
-  background-color: #e4f1df !important;
-  background-image: url("rootlet-sage-wave-bg.webp") !important;
-  background-position: center top !important;
-  background-size: cover !important;
-  background-repeat: no-repeat !important;
-  background-attachment: fixed !important;
+/* ROOTLET SIDEBAR FIX — keep brand/logo and navigation visible while page scrolls */
+html, body { min-height: 100%; }
+html body .shell {
+  align-items: start;
 }
-html body .main > .topbar {
-  background: rgba(255, 255, 255, .88) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+html body .shell > .sidebar,
+html body aside#sidebar.sidebar,
+html body .sidebar {
+  position: sticky !important;
+  top: 0 !important;
+  align-self: start !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  z-index: 30 !important;
 }
-html body .main #page-content,
-html body .main .content {
-  background: transparent !important;
-}
-@media (max-width: 760px) {
-  html body .shell > .main,
-  html body .main {
-    background-attachment: scroll !important;
-    background-position: center top !important;
-    background-size: auto 100vh !important;
-    background-repeat: repeat-y !important;
+html body .sidebar::-webkit-scrollbar { width: 4px; }
+html body .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 8px; }
+@media (max-width: 720px) {
+  html body .shell > .sidebar,
+  html body aside#sidebar.sidebar,
+  html body .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    z-index: 100 !important;
   }
+}
+
+
+/* ROOTLET SIDEBAR — fully fixed, collapsible on desktop, slide-in on mobile */
+html body .shell{display:block!important;min-height:100vh}
+html body .shell>.sidebar,
+html body aside#sidebar.sidebar{
+  position:fixed!important;inset:0 auto 0 0!important;
+  width:248px!important;height:100vh!important;height:100dvh!important;
+  min-height:0!important;max-height:100vh!important;max-height:100dvh!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  box-sizing:border-box!important;z-index:100!important;
+  transition:width .22s ease,transform .22s ease!important;
+}
+html body .shell>.main{margin-left:248px!important;min-height:100vh;min-width:0;transition:margin-left .22s ease!important}
+html body .sidebar .brand{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
+html body .sidebar-collapse-btn{
+  display:grid!important;place-items:center!important;flex:none!important;
+  width:28px!important;height:28px!important;padding:0!important;
+  border:1px solid rgba(255,255,255,.28)!important;border-radius:8px!important;
+  background:rgba(255,255,255,.13)!important;color:#fff!important;
+  font-size:22px!important;line-height:1!important;cursor:pointer!important;
+}
+html body.sidebar-collapsed .shell>.sidebar,
+html body.sidebar-collapsed aside#sidebar.sidebar{width:76px!important;padding-left:10px!important;padding-right:10px!important}
+html body.sidebar-collapsed .shell>.main{margin-left:76px!important}
+html body.sidebar-collapsed .sidebar .brand{justify-content:center;padding-left:0!important;padding-right:0!important}
+html body.sidebar-collapsed .sidebar .brand img{width:48px!important}
+html body.sidebar-collapsed .sidebar .brand a{justify-content:center!important;overflow:hidden}
+html body.sidebar-collapsed .sidebar .brand a img{max-width:48px!important}
+html body.sidebar-collapsed .sidebar .brand a{width:48px!important}
+html body.sidebar-collapsed .sidebar .brand a img{height:auto!important}
+html body.sidebar-collapsed .sidebar .brand .sidebar-collapse-btn{margin-left:auto}
+html body.sidebar-collapsed .sidebar .nav-label,
+html body.sidebar-collapsed .sidebar .nav a:not(.ico),
+html body.sidebar-collapsed .sidebar .side-bottom{font-size:0!important}
+html body.sidebar-collapsed .sidebar .nav a{justify-content:center!important;gap:0!important;padding:12px 4px!important;font-size:0!important}
+html body.sidebar-collapsed .sidebar .nav .ico{width:auto!important;font-size:15px!important}
+html body.sidebar-collapsed .sidebar .nav-label{height:8px!important;overflow:hidden!important;padding:0!important;margin:5px 0!important}
+html body.sidebar-collapsed .sidebar .side-bottom{display:none!important}
+@media(max-width:720px){
+ html body .shell>.sidebar,
+ html body aside#sidebar.sidebar{
+   width:260px!important;max-width:86vw!important;
+   transform:translateX(-105%)!important;
+   padding:25px 16px!important;
+ }
+ html body .shell>.sidebar.open,
+ html body aside#sidebar.sidebar.open{transform:translateX(0)!important}
+ html body .shell>.main{margin-left:0!important}
+ html body.sidebar-collapsed .shell>.sidebar{width:260px!important}
+ html body.sidebar-collapsed .shell>.main{margin-left:0!important}
+ html body .sidebar-collapse-btn{margin-left:auto!important}
 }
