@@ -2161,3 +2161,24 @@ body[data-page="dashboard"] .dash-pro-delivery-legend b{margin-left:auto;color:#
 body[data-page="dashboard"] .dash-pro-delivery-card>.dash-pro-insight-link{margin-top:auto;}
 @media(max-width:1199px){body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5){grid-column:1/-1;display:flex;align-items:center;gap:13px;min-height:76px;padding:13px 16px;}body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5) .dash-pro-kpi-top{margin:0;flex:none}body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5) .kpi-label{flex:1}body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5) .kpi-value{margin:0;font-size:23px}body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5) .kpi-foot{display:none}}
 @media(max-width:760px){body[data-page="dashboard"] #page-content>.dash-pro-kpi-grid>.dash-pro-kpi:nth-child(5){grid-column:1/-1;min-height:68px;padding:11px 13px;}body[data-page="dashboard"] .dash-pro-delivery-legend{gap:10px;}}
+
+/* ROOTLET SQUARE IT — DASHBOARD PREMIUM CANVAS ONLY */
+body[data-page="dashboard"] .main {
+  min-height: 100vh;
+  background-color: #edf1f6 !important;
+  background-image:
+    radial-gradient(ellipse at 82% 4%, rgba(203, 218, 239, .42) 0%, rgba(203, 218, 239, 0) 36%),
+    radial-gradient(ellipse at 8% 58%, rgba(220, 228, 239, .34) 0%, rgba(220, 228, 239, 0) 38%),
+    linear-gradient(145deg, #f8fafc 0%, #eef2f7 48%, #e7edf4 100%) !important;
+  background-attachment: fixed !important;
+}
+body[data-page="dashboard"] .content,
+body[data-page="dashboard"] #page-content {
+  background: transparent !important;
+}
+@media (max-width: 720px) {
+  body[data-page="dashboard"] .main {
+    background-attachment: scroll !important;
+    background-image: linear-gradient(160deg, #f7f9fc 0%, #edf2f7 58%, #e8edf4 100%) !important;
+  }
+}
