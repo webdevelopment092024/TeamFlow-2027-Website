@@ -2182,3 +2182,27 @@ body[data-page="dashboard"] #page-content {
     background-image: linear-gradient(160deg, #f7f9fc 0%, #edf2f7 58%, #e8edf4 100%) !important;
   }
 }
+
+/* ROOTLET SQUARE IT — EXECUTIVE PEARL / PLATINUM DASHBOARD BACKGROUND */
+body[data-page="dashboard"] .main {
+  min-height: 100vh;
+  background-color: #f2f3f5 !important;
+  background-image:
+    radial-gradient(ellipse at 88% 2%, rgba(222, 215, 201, .34) 0%, rgba(222, 215, 201, 0) 34%),
+    radial-gradient(ellipse at 4% 38%, rgba(207, 220, 238, .40) 0%, rgba(207, 220, 238, 0) 39%),
+    radial-gradient(ellipse at 72% 100%, rgba(220, 226, 233, .46) 0%, rgba(220, 226, 233, 0) 42%),
+    linear-gradient(132deg, #fafbfc 0%, #f1f3f6 48%, #e9edf2 100%) !important;
+  background-attachment: fixed !important;
+}
+body[data-page="dashboard"] .content,
+body[data-page="dashboard"] #page-content {
+  background: transparent !important;
+}
+@media (max-width: 720px) {
+  body[data-page="dashboard"] .main {
+    background-attachment: scroll !important;
+    background-image:
+      radial-gradient(ellipse at 100% 0%, rgba(222, 215, 201, .25) 0%, rgba(222, 215, 201, 0) 38%),
+      linear-gradient(155deg, #fafbfc 0%, #f0f3f6 58%, #e9edf2 100%) !important;
+  }
+}
