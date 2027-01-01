@@ -2296,3 +2296,39 @@ html body.sidebar-collapsed .sidebar .side-bottom{display:none!important}
  html body.sidebar-collapsed .shell>.main{margin-left:0!important}
  html body .sidebar-collapse-btn{margin-left:auto!important}
 }
+
+
+/* RESTORE ROOTLET LUXURY SAGE GREEN FLOWING WORKSPACE BACKGROUND */
+html body .main,
+html body main.main,
+html body .shell > .main {
+  background-color: #edf4e9 !important;
+  background-image:
+    radial-gradient(ellipse 78% 38% at 100% 6%, rgba(150, 205, 151, .58) 0%, rgba(178, 219, 177, .30) 42%, transparent 76%),
+    radial-gradient(ellipse 76% 36% at 0% 58%, rgba(241, 245, 203, .78) 0%, rgba(225, 240, 202, .42) 46%, transparent 78%),
+    radial-gradient(ellipse 90% 34% at 92% 91%, rgba(109, 184, 124, .45) 0%, rgba(159, 211, 160, .25) 48%, transparent 80%),
+    radial-gradient(ellipse 68% 28% at 40% 100%, rgba(205, 235, 207, .72) 0%, transparent 75%),
+    linear-gradient(145deg, #fbfae9 0%, #eff4df 35%, #dff0d9 68%, #c8e7c8 100%) !important;
+  background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
+}
+html body .main::before,
+html body .main::after {
+  pointer-events: none;
+}
+html body .main .content,
+html body .main #page-content {
+  background: transparent !important;
+}
+@media (max-width:720px) {
+  html body .main,
+  html body main.main,
+  html body .shell > .main {
+    background-attachment: scroll !important;
+    background-image:
+      radial-gradient(ellipse 115% 34% at 100% 5%, rgba(150, 205, 151, .48) 0%, transparent 75%),
+      radial-gradient(ellipse 120% 38% at 0% 58%, rgba(241, 245, 203, .68) 0%, transparent 76%),
+      radial-gradient(ellipse 120% 32% at 95% 100%, rgba(109, 184, 124, .38) 0%, transparent 80%),
+      linear-gradient(145deg, #fbfae9 0%, #eff4df 42%, #d8eed8 100%) !important;
+  }
+}
