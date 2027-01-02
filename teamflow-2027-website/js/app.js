@@ -780,7 +780,7 @@ async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=
  if(!value)return alert('This record has no usable primary key. Refresh the page and try again.');
  const row=rowOverride||(window.__rows||[]).find(r=>String(r[key])===String(value));
  const name=row?.project_name||row?.full_name||row?.title||row?.client_name||row?.assignment_id||row?.member_id||value;
- if(!confirm(table==='projects'?'PERMANENTLY DELETE this Project and ALL linked records (assignments, deliveries, tasks, work logs, payments and cancellation audits) from every page? This cannot be undone.':'Are you sure you want to delete this item?'))return;
+ if(!confirm(table==='projects'?'Are you sure you want to delete this item?'))return;
  try{
    if(table==='projects'){
      // One atomic, privileged database operation removes the project and every
