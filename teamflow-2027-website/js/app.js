@@ -783,19 +783,24 @@ async function deleteRecord(table,key,value,rowOverride=null,refreshAfterDelete=
  if(!confirm('Do you want to delete this one?')) return;
  try{
    if(table==='projects'){
-     // One atomic, privileged database operation removes the project and every
-     // known dependent record. This avoids client-side RLS failures/partial deletes.
+     // Atomic project hard delete through the privileged database function.
      const projectRef=String(row?.project_id||row?.project_code||row?.id||value||'').trim();
      if(!projectRef)throw new Error('Project reference could not be resolved. Refresh and try again.');
-     const {data:deleteResult,error:deleteError}=await supabase.rpc('delete_project_completely',{
-       p_project_ref:projectRef
-     });
+     const {data:deleteResult,error:deleteError}=await supabase.rpc('delete_project_completely',{p_project_ref:projectRef});
      if(deleteError)throw new Error(`Project deletion failed: ${deleteError.message}. Run sql/delete-project-completely.sql in Supabase SQL Editor, then try again.`);
      if(!deleteResult||deleteResult.deleted!==true)throw new Error('The database did not confirm project deletion. No success was reported.');
+   }else if(table==='members'){
+     const memberId=String(row?.member_id||value||'').trim();
+     if(!memberId)throw new Error('Member ID could not be resolved. Refresh and try again.');
+     const {data:deleteResult,error:deleteError}=await supabase.rpc('delete_member_completely',{p_member_id:memberId});
+     if(deleteError)throw new Error(`Member deletion failed: ${deleteError.message}. Run sql/delete-member-completely.sql in Supabase SQL Editor, then try again.`);
+     if(!deleteResult||deleteResult.deleted!==true)throw new Error('The database did not confirm member deletion. No success was reported.');
    }else if(table==='assignments'){
      const {error:subErr}=await supabase.from('delivery_submissions').delete().eq('assignment_id',value);if(subErr)throw subErr;
+     const {error}=await supabase.from(table).delete().eq(key,value);if(error)throw error;
+   }else{
+     const {error}=await supabase.from(table).delete().eq(key,value);if(error)throw error;
    }
-   const {error}=await supabase.from(table).delete().eq(key,value);if(error)throw error;
    if(typeof refreshAfterDelete==='function')await refreshAfterDelete();else if(table==='projects')await advancedProjects();else await records();
  }catch(err){alert(err.message||String(err));}
 }
